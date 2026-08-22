@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { prisma } from "@/lib/db";
+import { prismaAdmin } from "@/lib/db";
 import { isAuthorizedCron } from "@/lib/cron-auth";
 import { logger } from "@/lib/logger";
 
@@ -20,13 +20,16 @@ export async function GET(req: Request) {
   if (!isAuthorizedCron(req))
     return NextResponse.json({ error: "Não autorizado." }, { status: 401 });
 
+  // Conexão dono: limpeza global das duas tabelas de token, que são as únicas
+  // sem política de RLS (são consultadas por hash antes de haver sessão, então
+  // não há empresa para comparar).
   const cutoff = new Date(Date.now() - 30 * 24 * 60 * 60_000);
 
   const [reset, verify] = await Promise.all([
-    prisma.passwordResetToken.deleteMany({
+    prismaAdmin.passwordResetToken.deleteMany({
       where: { expiresAt: { lt: cutoff } },
     }),
-    prisma.emailVerifyToken.deleteMany({
+    prismaAdmin.emailVerifyToken.deleteMany({
       where: { expiresAt: { lt: cutoff } },
     }),
   ]);

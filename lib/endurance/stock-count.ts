@@ -1,5 +1,5 @@
 import "server-only";
-import { prisma, type Tx } from "@/lib/db";
+import { prisma, type Tx, orgTx } from "@/lib/db";
 import { money } from "@/lib/endurance/money";
 import { applyStockMovement } from "@/lib/endurance/stock-ledger";
 import { resolveUserLocation } from "@/lib/endurance/locations";
@@ -34,10 +34,7 @@ export {
  */
 
 /** Número humano sequencial por org/ano: CONF-AAAA-NNNN. */
-async function nextCountNumber(
-  tx: Tx,
-  org: string,
-): Promise<string> {
+async function nextCountNumber(tx: Tx, org: string): Promise<string> {
   const year = new Date().getFullYear();
   const count = await tx.stockCount.count({
     where: {
@@ -77,7 +74,7 @@ export async function createCount(input: CreateCountInput): Promise<{
     input.locationId ??
     (await resolveUserLocation(input.org, input.createdBy.id));
 
-  return prisma.$transaction(async (tx) => {
+  return orgTx(input.org, async (tx) => {
     const number = await nextCountNumber(tx, input.org);
     const count = await tx.stockCount.create({
       data: {
@@ -102,9 +99,7 @@ export async function createCount(input: CreateCountInput): Promise<{
       const products = await tx.product.findMany({
         where: {
           organizationId: input.org,
-          ...(input.categoryFilter
-            ? { category: input.categoryFilter }
-            : {}),
+          ...(input.categoryFilter ? { category: input.categoryFilter } : {}),
         },
         select: {
           id: true,
@@ -175,7 +170,10 @@ export async function addItem(
   });
   if (!count) return { ok: false, error: "Conferência não encontrada." };
   if (count.status !== "rascunho" && count.status !== "em_conferencia")
-    return { ok: false, error: "A conferência não aceita novos itens neste status." };
+    return {
+      ok: false,
+      error: "A conferência não aceita novos itens neste status.",
+    };
 
   const p = await prisma.product.findFirst({
     where: { id: productId, organizationId: org },
@@ -276,7 +274,10 @@ export async function scanItem(
   });
   if (!count) return { ok: false, error: "Conferência não encontrada." };
   if (count.status !== "rascunho" && count.status !== "em_conferencia")
-    return { ok: false, error: "A conferência não aceita leitura neste status." };
+    return {
+      ok: false,
+      error: "A conferência não aceita leitura neste status.",
+    };
 
   const p = await prisma.product.findFirst({
     where: { organizationId: org, barcode: code },
@@ -352,7 +353,8 @@ export async function scanItem(
       await bump();
     }
   }
-  if (!item) item = await prisma.stockCountItem.findUnique({ where: uniqueWhere });
+  if (!item)
+    item = await prisma.stockCountItem.findUnique({ where: uniqueWhere });
   if (!item) return { ok: false, error: "Falha ao registrar a leitura." };
 
   if (count.status === "rascunho")
@@ -394,7 +396,10 @@ export async function setCounted(
   });
   if (!count) return { ok: false, error: "Conferência não encontrada." };
   if (count.status !== "rascunho" && count.status !== "em_conferencia")
-    return { ok: false, error: "A contagem só é editável em rascunho ou em conferência." };
+    return {
+      ok: false,
+      error: "A contagem só é editável em rascunho ou em conferência.",
+    };
 
   const qty =
     countedQty == null
@@ -463,13 +468,16 @@ export async function adjustCount(
   });
   if (!count) return { ok: false, error: "Conferência não encontrada." };
   if (count.status !== "aprovada")
-    return { ok: false, error: "Só é possível ajustar uma conferência aprovada." };
+    return {
+      ok: false,
+      error: "Só é possível ajustar uma conferência aprovada.",
+    };
 
   const divergent = count.items.filter(
     (i) => i.countedQty != null && i.countedQty !== i.systemQty,
   );
 
-  await prisma.$transaction(async (tx) => {
+  await orgTx(org, async (tx) => {
     for (const it of divergent) {
       const delta = (it.countedQty as number) - it.systemQty;
       if (delta === 0) continue;
@@ -514,7 +522,8 @@ export async function listCounts(org: string, filters: CountListFilters = {}) {
   if (filters.status) where.status = filters.status;
   if (filters.type) where.type = filters.type;
   if (filters.responsibleId) where.responsibleId = filters.responsibleId;
-  if (filters.location) where.location = { contains: filters.location, mode: "insensitive" };
+  if (filters.location)
+    where.location = { contains: filters.location, mode: "insensitive" };
   if (filters.from || filters.to)
     where.createdAt = {
       ...(filters.from ? { gte: filters.from } : {}),
@@ -537,7 +546,8 @@ export async function listCounts(org: string, filters: CountListFilters = {}) {
     const divergent = counted.filter((i) => i.countedQty !== i.systemQty);
     const divValue = divergent.reduce(
       (s, i) =>
-        s + Math.abs((i.countedQty as number) - i.systemQty) * money(i.unitCost),
+        s +
+        Math.abs((i.countedQty as number) - i.systemQty) * money(i.unitCost),
       0,
     );
     return {
@@ -558,7 +568,10 @@ export async function listCounts(org: string, filters: CountListFilters = {}) {
 }
 
 /** Resumo operacional (dashboard) do módulo. */
-export async function countDashboard(org: string, filters: CountListFilters = {}) {
+export async function countDashboard(
+  org: string,
+  filters: CountListFilters = {},
+) {
   const list = await listCounts(org, filters);
 
   const inProgress = list.filter(

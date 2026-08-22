@@ -2,7 +2,8 @@
 
 import { revalidatePath } from "next/cache";
 import { requirePermission, hashPassword, createSession } from "@/lib/auth";
-import { prisma } from "@/lib/db";
+import { prisma, prismaAdmin } from "@/lib/db";
+import { comEscopo } from "@/lib/db-rls";
 import { generateToken, hashToken } from "@/lib/tokens";
 import { sendTeamInviteEmail } from "@/lib/email";
 import {
@@ -30,7 +31,10 @@ function resolveAccess(
     permissions: perms,
   };
 }
-import { assertSubscriptionActive, checkSeatAvailability } from "@/lib/endurance/plan-limits";
+import {
+  assertSubscriptionActive,
+  checkSeatAvailability,
+} from "@/lib/endurance/plan-limits";
 import { logActivity } from "@/lib/endurance/activity-log";
 import { hit } from "@/lib/rate-limit";
 import { logger } from "@/lib/logger";
@@ -55,13 +59,18 @@ export interface CreateInviteInput {
  * Cria um convite e envia o link mágico por e-mail. Não cria User — o cadastro
  * só acontece no aceite, em /convite/[token].
  */
-export async function createInviteAction(input: CreateInviteInput): Promise<Result> {
+export async function createInviteAction(
+  input: CreateInviteInput,
+): Promise<Result> {
   const gate = await requirePermission("team.manage");
   if (!gate.ok) return gate;
   const session = gate.session;
 
   if (!(await hit(`invite:${session.org}`, 30, 60 * 60_000)).ok)
-    return { ok: false, error: "Muitos convites em pouco tempo. Aguarde uma hora." };
+    return {
+      ok: false,
+      error: "Muitos convites em pouco tempo. Aguarde uma hora.",
+    };
 
   // Gates de assinatura e seats.
   const sub = await assertSubscriptionActive(session.org);
@@ -109,7 +118,10 @@ export async function createInviteAction(input: CreateInviteInput): Promise<Resu
   });
   if (!res.ok) {
     logger.error("Convite — falha no envio", { inviteId: invite.id });
-    return { ok: false, error: "Não consegui enviar o e-mail. Tente em alguns minutos." };
+    return {
+      ok: false,
+      error: "Não consegui enviar o e-mail. Tente em alguns minutos.",
+    };
   }
 
   await logActivity(session, "invite.create", `Convidou ${email}`, invite.id);
@@ -129,14 +141,18 @@ export async function cancelInviteAction(inviteId: string): Promise<Result> {
   const invite = await prisma.invite.findUnique({ where: { id: inviteId } });
   if (!invite || invite.organizationId !== session.org)
     return { ok: false, error: "Convite não encontrado." };
-  if (invite.acceptedAt)
-    return { ok: false, error: "Convite já foi usado." };
+  if (invite.acceptedAt) return { ok: false, error: "Convite já foi usado." };
 
   await prisma.invite.update({
     where: { id: inviteId },
     data: { acceptedAt: new Date() }, // marca como consumido = invalidado
   });
-  await logActivity(session, "invite.cancel", `Cancelou convite de ${invite.email}`, inviteId);
+  await logActivity(
+    session,
+    "invite.cancel",
+    `Cancelou convite de ${invite.email}`,
+    inviteId,
+  );
   revalidatePath(`/espaco/${session.slug}/equipe`);
   return { ok: true };
 }
@@ -185,7 +201,12 @@ export async function resendInviteAction(inviteId: string): Promise<Result> {
     return { ok: false, error: "Não consegui enviar o e-mail." };
   }
 
-  await logActivity(session, "invite.resend", `Reenviou convite para ${invite.email}`, inviteId);
+  await logActivity(
+    session,
+    "invite.resend",
+    `Reenviou convite para ${invite.email}`,
+    inviteId,
+  );
   revalidatePath(`/espaco/${session.slug}/equipe`);
   return { ok: true };
 }
@@ -200,26 +221,38 @@ export interface AcceptInviteInput {
  * Aceita o convite: cria o usuário, marca o invite como usado e já loga.
  * Roda sem sessão (o usuário ainda não existe).
  */
-export async function acceptInviteAction(input: AcceptInviteInput): Promise<Result> {
+export async function acceptInviteAction(
+  input: AcceptInviteInput,
+): Promise<Result> {
   const parsed = AcceptInviteSchema.safeParse(input);
   if (!parsed.success) return { ok: false, error: firstError(parsed.error) };
   const { token, name, password } = parsed.data;
 
+  // prismaAdmin daqui em diante: aceitar convite acontece SEM sessão — quem
+  // aceita ainda não tem conta. É esta consulta que revela a empresa.
   const tokenHash = hashToken(token);
-  const invite = await prisma.invite.findUnique({ where: { tokenHash } });
+  const invite = await prismaAdmin.invite.findUnique({ where: { tokenHash } });
   if (!invite || invite.acceptedAt || invite.expiresAt < new Date())
     return { ok: false, error: "Convite inválido ou expirado." };
 
   // Pode ter race com cron de expire-trials — re-checa seats no momento do aceite.
-  const seat = await checkSeatAvailability(invite.organizationId);
+  // A empresa já é conhecida: a contagem de assentos volta a ser escopada.
+  const seat = await comEscopo(invite.organizationId, () =>
+    checkSeatAvailability(invite.organizationId),
+  );
   if (!seat.ok) return { ok: false, error: seat.error! };
 
   // E-mail pode ter sido cadastrado em outra org entre convite e aceite.
-  const existing = await prisma.user.findUnique({ where: { email: invite.email } });
-  if (existing) return { ok: false, error: "Esse e-mail já tem conta — faça login." };
+  const existing = await prismaAdmin.user.findUnique({
+    where: { email: invite.email },
+  });
+  if (existing)
+    return { ok: false, error: "Esse e-mail já tem conta — faça login." };
 
   const passwordHash = await hashPassword(password);
-  const result = await prisma.$transaction(async (tx) => {
+  // Conexão dono: cria o usuário que ainda não existe, portanto ainda não há
+  // sessão nem escopo. O que autoriza é o token do convite.
+  const result = await prismaAdmin.$transaction(async (tx) => {
     const user = await tx.user.create({
       data: {
         name,

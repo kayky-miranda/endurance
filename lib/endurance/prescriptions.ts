@@ -1,5 +1,5 @@
 import "server-only";
-import { prisma } from "@/lib/db";
+import { prisma, orgTx } from "@/lib/db";
 
 /**
  * Receituário: receitas do paciente com itens (medicamento + posologia).
@@ -91,8 +91,7 @@ export async function getPrescription(
 }
 
 export type PrescriptionResult =
-  | { ok: true; id: string }
-  | { ok: false; error: string };
+  { ok: true; id: string } | { ok: false; error: string };
 
 interface PrescriptionInput {
   customerId: string;
@@ -103,7 +102,12 @@ interface PrescriptionInput {
   cid?: string;
   cidDescription?: string;
   instructions?: string;
-  items: { medication: string; dosage?: string; quantity?: string; notes?: string }[];
+  items: {
+    medication: string;
+    dosage?: string;
+    quantity?: string;
+    notes?: string;
+  }[];
 }
 
 function normalizeItems(raw: PrescriptionInput["items"]) {
@@ -148,7 +152,11 @@ export async function createPrescription(
   const items = normalizeItems(input.items);
   if (items.length === 0)
     return { ok: false, error: "Adicione ao menos um medicamento." };
-  const prof = await resolveProfessional(org, input.professionalId, input.professional);
+  const prof = await resolveProfessional(
+    org,
+    input.professionalId,
+    input.professional,
+  );
   if ("error" in prof) return { ok: false, error: prof.error };
 
   const created = await prisma.prescription.create({
@@ -184,12 +192,16 @@ export async function updatePrescription(
   const items = normalizeItems(input.items);
   if (items.length === 0)
     return { ok: false, error: "Adicione ao menos um medicamento." };
-  const prof = await resolveProfessional(org, input.professionalId, input.professional);
+  const prof = await resolveProfessional(
+    org,
+    input.professionalId,
+    input.professional,
+  );
   if ("error" in prof) return { ok: false, error: prof.error };
 
-  await prisma.$transaction([
-    prisma.prescriptionItem.deleteMany({ where: { prescriptionId: id } }),
-    prisma.prescription.update({
+  await orgTx(org, async (tx) => {
+    await tx.prescriptionItem.deleteMany({ where: { prescriptionId: id } });
+    await tx.prescription.update({
       where: { id },
       data: {
         professionalId: prof.id,
@@ -200,8 +212,8 @@ export async function updatePrescription(
         instructions: (input.instructions ?? "").trim(),
         items: { create: items },
       },
-    }),
-  ]);
+    });
+  });
   return { ok: true, id };
 }
 
@@ -214,6 +226,9 @@ export async function deletePrescription(
     select: { id: true },
   });
   if (!existing) return { ok: false, error: "Receita não encontrada." };
-  await prisma.prescription.update({ where: { id }, data: { deletedAt: new Date() } });
+  await prisma.prescription.update({
+    where: { id },
+    data: { deletedAt: new Date() },
+  });
   return { ok: true };
 }

@@ -1,5 +1,7 @@
 import "server-only";
-import { prisma } from "@/lib/db";
+// Conexão dono: emite o token de verificação logo após o cadastro, quando
+// ainda não há sessão aberta.
+import { prismaAdmin } from "@/lib/db";
 import { generateToken } from "@/lib/tokens";
 import { sendVerificationEmail } from "@/lib/email";
 import { logger } from "@/lib/logger";
@@ -10,8 +12,10 @@ const TOKEN_TTL_MS = 7 * 24 * 60 * 60 * 1000; // 7 dias
  * Dispara um novo e-mail de verificação para o usuário. Invalida tokens
  * anteriores não usados. Idempotente — pode ser chamado várias vezes.
  */
-export async function sendVerificationFor(userId: string): Promise<{ ok: boolean }> {
-  const user = await prisma.user.findUnique({
+export async function sendVerificationFor(
+  userId: string,
+): Promise<{ ok: boolean }> {
+  const user = await prismaAdmin.user.findUnique({
     where: { id: userId },
     select: { id: true, email: true, name: true, emailVerifiedAt: true },
   });
@@ -19,13 +23,13 @@ export async function sendVerificationFor(userId: string): Promise<{ ok: boolean
   if (user.emailVerifiedAt) return { ok: true }; // já confirmado
 
   // Invalida tokens vivos anteriores.
-  await prisma.emailVerifyToken.updateMany({
+  await prismaAdmin.emailVerifyToken.updateMany({
     where: { userId, usedAt: null },
     data: { usedAt: new Date() },
   });
 
   const { plain, hash } = generateToken();
-  await prisma.emailVerifyToken.create({
+  await prismaAdmin.emailVerifyToken.create({
     data: {
       userId,
       email: user.email,

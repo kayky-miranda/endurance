@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
-import { prisma } from "@/lib/db";
+// Conexão dono: a página do convite abre sem sessão nenhuma — o link é a
+// credencial. É esta consulta que descobre a qual empresa o convite pertence.
+import { prismaAdmin } from "@/lib/db";
 import { hashToken } from "@/lib/tokens";
 import ConviteForm from "./convite-form";
 
@@ -14,7 +16,7 @@ export default async function ConvitePage({
 }) {
   const { token } = await params;
   const tokenHash = hashToken(token);
-  const invite = await prisma.invite.findUnique({
+  const invite = await prismaAdmin.invite.findUnique({
     where: { tokenHash },
     select: {
       email: true,

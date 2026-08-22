@@ -1,14 +1,10 @@
 import "server-only";
-import { prisma } from "@/lib/db";
+import { prisma, orgTx } from "@/lib/db";
 import { importSpec, type ImportEntitySpec } from "./import-spec";
 import { applyStockMovement } from "./stock-ledger";
 
 const norm = (s: string) =>
-  (s ?? "")
-    .normalize("NFD")
-    .replace(/\p{M}/gu, "")
-    .trim()
-    .toLowerCase();
+  (s ?? "").normalize("NFD").replace(/\p{M}/gu, "").trim().toLowerCase();
 
 function parseNumber(s: string): number | null {
   if (!s || !s.trim()) return null;
@@ -142,7 +138,8 @@ async function analyze(
   const spec = importSpec(entityId);
   if (!spec || !spec.available) return null;
   const matrix = parseCsv(text);
-  if (matrix.length === 0) return { spec, rows: [], ctx: await buildCtx(org, entityId) };
+  if (matrix.length === 0)
+    return { spec, rows: [], ctx: await buildCtx(org, entityId) };
 
   const headers = matrix[0].map(norm);
   // Mapeia cada coluna do spec para o índice do cabeçalho correspondente.
@@ -250,7 +247,7 @@ async function commitRow(
     case "produtos": {
       const category = (o.category ?? "").trim();
       const initial = Math.trunc(parseNumber(o.stock) ?? 0);
-      await prisma.$transaction(async (tx) => {
+      await orgTx(org, async (tx) => {
         const p = await tx.product.create({
           data: {
             organizationId: org,
@@ -293,7 +290,9 @@ async function commitRow(
       return;
     case "categorias":
       await prisma.category.upsert({
-        where: { organizationId_name: { organizationId: org, name: o.name.trim() } },
+        where: {
+          organizationId_name: { organizationId: org, name: o.name.trim() },
+        },
         create: { organizationId: org, name: o.name.trim() },
         update: {},
       });
@@ -303,7 +302,7 @@ async function commitRow(
       if (!id) throw new Error("no match");
       const target = Math.trunc(parseNumber(o.stock) ?? 0);
       // Ajuste de saldo por importação registrado no RAZÃO (delta vs. saldo atual).
-      await prisma.$transaction(async (tx) => {
+      await orgTx(org, async (tx) => {
         const cur = await tx.product.findUnique({
           where: { id },
           select: { stock: true },

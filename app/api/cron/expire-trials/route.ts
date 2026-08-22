@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { prisma } from "@/lib/db";
+import { prismaAdmin } from "@/lib/db";
 import { isAuthorizedCron } from "@/lib/cron-auth";
 import { logger } from "@/lib/logger";
 
@@ -21,8 +21,10 @@ export async function GET(req: Request) {
   if (!isAuthorizedCron(req))
     return NextResponse.json({ error: "Não autorizado." }, { status: 401 });
 
+  // Conexão dono: uma única varredura que cruza TODAS as empresas de
+  // propósito. Não há empresa a escopar aqui — o filtro é o próprio prazo.
   const now = new Date();
-  const expired = await prisma.subscription.updateMany({
+  const expired = await prismaAdmin.subscription.updateMany({
     where: {
       status: "trialing",
       trialEndsAt: { lt: now },
@@ -31,5 +33,9 @@ export async function GET(req: Request) {
   });
 
   logger.info("Cron: expire-trials", { expired: expired.count });
-  return NextResponse.json({ ok: true, expired: expired.count, ranAt: now.toISOString() });
+  return NextResponse.json({
+    ok: true,
+    expired: expired.count,
+    ranAt: now.toISOString(),
+  });
 }

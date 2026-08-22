@@ -1,5 +1,5 @@
 import "server-only";
-import { prisma } from "@/lib/db";
+import { prisma, orgTx } from "@/lib/db";
 import { parsePage, pageMeta, PAGE_SIZE, type PageMeta } from "./pagination";
 import { isValidCpf, onlyDigits } from "./patient";
 import { isValidEmail } from "./validation";
@@ -104,7 +104,9 @@ export async function listPatients(
       select: {
         insuranceName: true,
         city: true,
-        customer: { select: { id: true, name: true, phone: true, document: true } },
+        customer: {
+          select: { id: true, name: true, phone: true, document: true },
+        },
       },
     }),
   ]);
@@ -128,10 +130,18 @@ export async function getPatient(
   customerId: string,
 ): Promise<PatientDetail | null> {
   const [profile, customer, attachments] = await Promise.all([
-    prisma.patientProfile.findFirst({ where: { organizationId: org, customerId } }),
+    prisma.patientProfile.findFirst({
+      where: { organizationId: org, customerId },
+    }),
     prisma.customer.findFirst({
       where: { id: customerId, organizationId: org },
-      select: { id: true, name: true, phone: true, email: true, document: true },
+      select: {
+        id: true,
+        name: true,
+        phone: true,
+        email: true,
+        document: true,
+      },
     }),
     prisma.patientAttachment.findMany({
       where: { organizationId: org, customerId },
@@ -180,8 +190,7 @@ export async function getPatient(
 }
 
 export type PatientResult =
-  | { ok: true; id: string }
-  | { ok: false; error: string };
+  { ok: true; id: string } | { ok: false; error: string };
 
 export interface PatientInput {
   name: string;
@@ -212,7 +221,8 @@ export interface PatientInput {
 }
 
 function validate(input: PatientInput): string | null {
-  if (!input.name || !input.name.trim()) return "Nome do paciente é obrigatório.";
+  if (!input.name || !input.name.trim())
+    return "Nome do paciente é obrigatório.";
   // CPF é opcional, mas se informado precisa ser válido (dígitos verificadores).
   if (input.cpf && input.cpf.trim() && !isValidCpf(input.cpf))
     return "CPF inválido.";
@@ -287,13 +297,17 @@ export async function createPatient(
   if (input.cpf && (await cpfTaken(org, input.cpf)))
     return { ok: false, error: "Já existe um paciente com este CPF." };
 
-  const id = await prisma.$transaction(async (tx) => {
+  const id = await orgTx(org, async (tx) => {
     const customer = await tx.customer.create({
       data: { organizationId: org, ...customerData(input) },
       select: { id: true },
     });
     await tx.patientProfile.create({
-      data: { organizationId: org, customerId: customer.id, ...profileData(input) },
+      data: {
+        organizationId: org,
+        customerId: customer.id,
+        ...profileData(input),
+      },
     });
     return customer.id;
   });
@@ -316,10 +330,16 @@ export async function updatePatient(
   });
   if (!profile) return { ok: false, error: "Paciente não encontrado." };
 
-  await prisma.$transaction([
-    prisma.customer.update({ where: { id: customerId }, data: customerData(input) }),
-    prisma.patientProfile.update({ where: { id: profile.id }, data: profileData(input) }),
-  ]);
+  await orgTx(org, async (tx) => {
+    await tx.customer.update({
+      where: { id: customerId },
+      data: customerData(input),
+    });
+    await tx.patientProfile.update({
+      where: { id: profile.id },
+      data: profileData(input),
+    });
+  });
   return { ok: true, id: customerId };
 }
 
@@ -351,10 +371,17 @@ export async function deletePatient(
 export async function addAttachment(
   org: string,
   actor: { id: string; name: string },
-  input: { customerId: string; name: string; category?: string; url: string; notes?: string },
+  input: {
+    customerId: string;
+    name: string;
+    category?: string;
+    url: string;
+    notes?: string;
+  },
 ): Promise<{ ok: boolean; error?: string; id?: string }> {
   if (!input.name?.trim()) return { ok: false, error: "Dê um nome ao anexo." };
-  if (!input.url?.trim()) return { ok: false, error: "Informe o link do anexo." };
+  if (!input.url?.trim())
+    return { ok: false, error: "Informe o link do anexo." };
   const patient = await prisma.patientProfile.findFirst({
     where: { organizationId: org, customerId: input.customerId },
     select: { id: true },

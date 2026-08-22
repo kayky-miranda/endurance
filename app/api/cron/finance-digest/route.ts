@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
-import { prisma } from "@/lib/db";
+import { prisma, prismaAdmin } from "@/lib/db";
+import { comEscopo } from "@/lib/db-rls";
 import { isAuthorizedCron } from "@/lib/cron-auth";
 import { money } from "@/lib/endurance/money";
 import { sendFinanceDigestEmail, type FinanceDigestItem } from "@/lib/email";
@@ -25,8 +26,10 @@ export async function GET(req: Request) {
   horizon.setDate(horizon.getDate() + 3);
   horizon.setHours(23, 59, 59, 999);
 
+  // Conexão dono: esta varredura cruza todas as empresas de propósito, e o
+  // agrupamento por org logo abaixo é o que devolve cada pedaço ao seu escopo.
   // Uma query só: tudo que está pendente na janela, agrupável por org.
-  const entries = await prisma.financialEntry.findMany({
+  const entries = await prismaAdmin.financialEntry.findMany({
     where: { status: "pendente", dueDate: { lte: horizon } },
     orderBy: { dueDate: "asc" },
     select: {
@@ -48,10 +51,22 @@ export async function GET(req: Request) {
   let skipped = 0;
   for (const [orgId, list] of byOrg) {
     try {
-      const owner = await prisma.user.findFirst({
-        where: { organizationId: orgId, role: "OWNER", status: { not: "deleted" } },
-        select: { name: true, email: true, organization: { select: { name: true } } },
-      });
+      // Escopado nesta empresa: a busca do dono passa pelo client normal e é
+      // filtrada pelo banco, não só pelo where.
+      const owner = await comEscopo(orgId, () =>
+        prisma.user.findFirst({
+          where: {
+            organizationId: orgId,
+            role: "OWNER",
+            status: { not: "deleted" },
+          },
+          select: {
+            name: true,
+            email: true,
+            organization: { select: { name: true } },
+          },
+        }),
+      );
       if (!owner || owner.email.endsWith("@deleted.endurance.local")) {
         skipped++;
         continue;
@@ -85,5 +100,10 @@ export async function GET(req: Request) {
   }
 
   logger.info("Cron: finance-digest", { orgs: byOrg.size, sent, skipped });
-  return NextResponse.json({ ok: true, sent, skipped, ranAt: now.toISOString() });
+  return NextResponse.json({
+    ok: true,
+    sent,
+    skipped,
+    ranAt: now.toISOString(),
+  });
 }

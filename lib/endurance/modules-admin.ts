@@ -1,5 +1,5 @@
 import "server-only";
-import { prisma } from "@/lib/db";
+import { prisma, orgTx } from "@/lib/db";
 import {
   MODULES,
   NICHES,
@@ -77,7 +77,9 @@ export async function getModulesConfig(org: string): Promise<ModulesConfig> {
     new Map(rows.map((r) => [r.moduleId, r.enabled])),
   );
   const recommended = new Set(
-    VALID_NICHES.has(niche) ? modulesForNiche(niche as NicheId).map((m) => m.id) : [],
+    VALID_NICHES.has(niche)
+      ? modulesForNiche(niche as NicheId).map((m) => m.id)
+      : [],
   );
 
   const toggles: ModuleToggle[] = MODULES.map((m) => {
@@ -106,9 +108,9 @@ export async function getModulesConfig(org: string): Promise<ModulesConfig> {
     // oferecido: sem isso, a empresa que escolheu Academia veria o próprio
     // ramo sumir do seletor e não conseguiria nem reconhecer a configuração
     // dela. Ela continua onde está; só não há caminho de volta depois de sair.
-    niches: NICHES.filter(
-      (n) => n.available !== false || n.id === niche,
-    ).map((n) => ({ id: n.id, label: n.label })),
+    niches: NICHES.filter((n) => n.available !== false || n.id === niche).map(
+      (n) => ({ id: n.id, label: n.label }),
+    ),
     categories,
   };
 }
@@ -124,7 +126,10 @@ export async function setModuleEnabled(
   if (CORE_IDS.has(moduleId) && !enabled)
     return { ok: false, error: "Módulos essenciais não podem ser desligados." };
   if (enabled && !assignableIds().has(moduleId))
-    return { ok: false, error: "Este módulo não está disponível para ativação." };
+    return {
+      ok: false,
+      error: "Este módulo não está disponível para ativação.",
+    };
 
   await prisma.orgModule.upsert({
     where: { organizationId_moduleId: { organizationId: org, moduleId } },
@@ -157,18 +162,17 @@ export async function setOrgNiche(
     ...modulesForNiche(niche as NicheId).map((m) => m.id),
   ];
 
-  await prisma.$transaction([
-    prisma.organization.update({
+  await orgTx(org, async (tx) => {
+    await tx.organization.update({
       where: { id: org },
       data: { niche, nicheLabel: nicheLabel(niche as NicheId) },
-    }),
-    ...ids.map((moduleId) =>
-      prisma.orgModule.upsert({
+    });
+    for (const moduleId of ids)
+      await tx.orgModule.upsert({
         where: { organizationId_moduleId: { organizationId: org, moduleId } },
         create: { organizationId: org, moduleId, enabled: true },
         update: { enabled: true },
-      }),
-    ),
-  ]);
+      });
+  });
   return { ok: true };
 }

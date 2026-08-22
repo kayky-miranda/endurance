@@ -1,5 +1,5 @@
 import "server-only";
-import { prisma, type Tx } from "@/lib/db";
+import { prisma, type Tx, orgTx } from "@/lib/db";
 
 /**
  * Locais de estoque (matriz, filiais, depósitos, lojas).
@@ -45,7 +45,10 @@ export async function ensureDefaultLocation(
     orderBy: { createdAt: "asc" },
   });
   if (any) {
-    await db.location.update({ where: { id: any.id }, data: { isDefault: true } });
+    await db.location.update({
+      where: { id: any.id },
+      data: { isDefault: true },
+    });
     return any.id;
   }
   const created = await db.location.create({
@@ -90,7 +93,10 @@ export async function listLocations(org: string): Promise<LocationRow[]> {
     }),
   ]);
   const byLoc = new Map(
-    stocks.map((s) => [s.locationId, { skus: s._count, units: s._sum.qty ?? 0 }]),
+    stocks.map((s) => [
+      s.locationId,
+      { skus: s._count, units: s._sum.qty ?? 0 },
+    ]),
   );
   return rows.map((l) => ({
     id: l.id,
@@ -167,8 +173,12 @@ export async function updateLocation(
     where: { id },
     data: {
       ...(name ? { name } : {}),
-      ...(input.code !== undefined ? { code: input.code.trim().slice(0, 10) } : {}),
-      ...(input.city !== undefined ? { city: input.city.trim().slice(0, 60) } : {}),
+      ...(input.code !== undefined
+        ? { code: input.code.trim().slice(0, 10) }
+        : {}),
+      ...(input.city !== undefined
+        ? { city: input.city.trim().slice(0, 60) }
+        : {}),
       ...(input.state !== undefined
         ? { state: input.state.trim().slice(0, 2).toUpperCase() }
         : {}),
@@ -187,13 +197,13 @@ export async function setDefaultLocation(
     select: { id: true },
   });
   if (!loc) return { ok: false, error: "Local não encontrado ou inativo." };
-  await prisma.$transaction([
-    prisma.location.updateMany({
+  await orgTx(org, async (tx) => {
+    await tx.location.updateMany({
       where: { organizationId: org },
       data: { isDefault: false },
-    }),
-    prisma.location.update({ where: { id }, data: { isDefault: true } }),
-  ]);
+    });
+    await tx.location.update({ where: { id }, data: { isDefault: true } });
+  });
   return { ok: true };
 }
 
@@ -216,7 +226,8 @@ export async function setLocationActive(
     if (loc.isDefault)
       return {
         ok: false,
-        error: "Este é o local padrão. Defina outro como padrão antes de inativar.",
+        error:
+          "Este é o local padrão. Defina outro como padrão antes de inativar.",
       };
     const withStock = await prisma.productStock.count({
       where: { locationId: id, qty: { not: 0 } },
@@ -236,7 +247,10 @@ export async function setLocationActive(
 export async function productStockByLocation(org: string, productId: string) {
   return prisma.productStock.findMany({
     where: { organizationId: org, productId },
-    select: { qty: true, location: { select: { id: true, name: true, active: true } } },
+    select: {
+      qty: true,
+      location: { select: { id: true, name: true, active: true } },
+    },
     orderBy: { location: { name: "asc" } },
   });
 }

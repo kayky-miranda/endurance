@@ -1,5 +1,5 @@
 import "server-only";
-import { prisma } from "@/lib/db";
+import { prisma, orgTx } from "@/lib/db";
 import { getReplenishment } from "./replenishment";
 import { money } from "./money";
 
@@ -120,7 +120,10 @@ export async function getPurchasingOverview(
 
   const pedidosAbertos = orders.filter((o) => o.status === "enviado");
   const recebidoMes = orders
-    .filter((o) => o.status === "recebido" && o.receivedAt && o.receivedAt >= startMonth)
+    .filter(
+      (o) =>
+        o.status === "recebido" && o.receivedAt && o.receivedAt >= startMonth,
+    )
     .reduce((a, o) => a + money(o.total), 0);
 
   return {
@@ -268,7 +271,9 @@ export async function createPurchaseOrder(
   items: POItemInput[],
   note: string,
 ): Promise<{ ok: boolean; error?: string }> {
-  const supplier = await prisma.supplier.findUnique({ where: { id: supplierId } });
+  const supplier = await prisma.supplier.findUnique({
+    where: { id: supplierId },
+  });
   if (!supplier || supplier.organizationId !== org)
     return { ok: false, error: "Fornecedor inválido." };
 
@@ -317,20 +322,17 @@ export async function receivePurchaseOrder(
   const due = new Date();
   due.setDate(due.getDate() + 28);
 
-  await prisma.$transaction([
-    ...order.items
-      .filter((it) => it.productId)
-      .map((it) =>
-        prisma.product.update({
-          where: { id: it.productId! },
-          data: { stock: { increment: it.quantity } },
-        }),
-      ),
-    prisma.purchaseOrder.update({
+  await orgTx(org, async (tx) => {
+    for (const it of order.items.filter((i) => i.productId))
+      await tx.product.update({
+        where: { id: it.productId! },
+        data: { stock: { increment: it.quantity } },
+      });
+    await tx.purchaseOrder.update({
       where: { id: orderId },
       data: { status: "recebido", receivedAt: new Date() },
-    }),
-    prisma.financialEntry.create({
+    });
+    await tx.financialEntry.create({
       data: {
         organizationId: org,
         kind: "pagar",
@@ -340,7 +342,7 @@ export async function receivePurchaseOrder(
         status: "pendente",
         dueDate: due,
       },
-    }),
-  ]);
+    });
+  });
   return { ok: true };
 }

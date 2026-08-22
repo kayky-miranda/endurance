@@ -1,5 +1,5 @@
 import "server-only";
-import { prisma } from "@/lib/db";
+import { prisma, orgTx } from "@/lib/db";
 import { groupByMeal, isKnownMeal, type GroupedMeal } from "./meal-plan";
 
 /**
@@ -192,8 +192,7 @@ export async function getMealPlan(
 }
 
 export type PlanResult =
-  | { ok: true; id: string }
-  | { ok: false; error: string };
+  { ok: true; id: string } | { ok: false; error: string };
 
 interface PlanInput {
   customerId: string;
@@ -206,7 +205,13 @@ interface PlanInput {
 /** Normaliza + valida os itens: descarta linhas sem alimento; ordena position. */
 function normalizeItems(
   raw: PlanInput["items"],
-): { meal: string; food: string; amount: string; notes: string; position: number }[] {
+): {
+  meal: string;
+  food: string;
+  amount: string;
+  notes: string;
+  position: number;
+}[] {
   return raw
     .filter((it) => it.food && it.food.trim().length > 0)
     .map((it, i) => ({
@@ -263,9 +268,9 @@ export async function updatePlan(
     return { ok: false, error: "Adicione ao menos um alimento ao plano." };
 
   // Substitui os itens por completo (editor devolve o estado final do plano).
-  await prisma.$transaction([
-    prisma.mealPlanItem.deleteMany({ where: { planId } }),
-    prisma.mealPlan.update({
+  await orgTx(org, async (tx) => {
+    await tx.mealPlanItem.deleteMany({ where: { planId } });
+    await tx.mealPlan.update({
       where: { id: planId },
       data: {
         title: (input.title ?? "").trim() || "Plano alimentar",
@@ -273,8 +278,8 @@ export async function updatePlan(
         ...(input.active !== undefined ? { active: input.active } : {}),
         items: { create: items },
       },
-    }),
-  ]);
+    });
+  });
   return { ok: true, id: planId };
 }
 

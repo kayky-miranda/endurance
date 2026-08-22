@@ -1,4 +1,10 @@
-import { PrismaClient } from "@prisma/client";
+import { Prisma, PrismaClient } from "@prisma/client";
+import {
+  escopoAtual,
+  dentroDaTransacao,
+  rlsLigado,
+  SQL_SET_ESCOPO,
+} from "./db-rls";
 
 /**
  * Exclusão lógica global: Product, Customer e Supplier têm `deletedAt` e são
@@ -23,31 +29,113 @@ const SOFT_DELETE_MODELS = new Set([
   "LabExam",
 ]);
 
+/**
+ * URL do papel restrito (endurance_app, sem BYPASSRLS).
+ *
+ * A DATABASE_URL continua sendo a do papel dono — é onde `prisma migrate` e
+ * as ferramentas esperam encontrá-la, e é o que os caminhos que atravessam
+ * empresas de propósito usam. Ligar o RLS é acrescentar uma URL, não trocar a
+ * que já existe.
+ *
+ * Se DB_RLS=on sem a URL, o processo morre no boot. O outro caminho seria cair
+ * de volta na conexão dono, e aí o app rodaria SEM isolamento achando que tem —
+ * exatamente a falha silenciosa que o RLS existe para eliminar.
+ */
+function urlRestrita(): string {
+  const u = process.env.DATABASE_URL_RLS;
+  if (!u)
+    throw new Error(
+      "DB_RLS=on exige DATABASE_URL_RLS (papel endurance_app). Sem ela o app " +
+        "voltaria a conectar como dono, que tem BYPASSRLS — rodaria sem " +
+        "isolamento nenhum achando que está protegido.",
+    );
+  return u;
+}
+
+/** Extensão do soft-delete, compartilhada pelo client do app e pelo do dono. */
+const softDelete = Prisma.defineExtension({
+  query: {
+    $allModels: {
+      async $allOperations({ model, operation, args, query }) {
+        if (
+          model &&
+          SOFT_DELETE_MODELS.has(model) &&
+          (operation === "findMany" ||
+            operation === "findFirst" ||
+            operation === "count" ||
+            operation === "aggregate" ||
+            operation === "groupBy" ||
+            operation === "updateMany")
+        ) {
+          const a = args as { where?: Record<string, unknown> };
+          if (!a.where || !("deletedAt" in a.where))
+            a.where = { ...(a.where ?? {}), deletedAt: null };
+        }
+        return query(args);
+      },
+    },
+  },
+});
+
 function makeClient() {
-  const base = new PrismaClient();
-  return base.$extends({
+  const base = rlsLigado
+    ? new PrismaClient({ datasources: { db: { url: urlRestrita() } } })
+    : new PrismaClient();
+  const comSoftDelete = base.$extends(softDelete);
+
+  if (!rlsLigado) return comSoftDelete;
+
+  /**
+   * Carimba o escopo da empresa na conexão antes de cada consulta.
+   *
+   * Atrás de um pooler em modo transação nada de sessão sobrevive, então o
+   * `set_config(..., is_local=true)` precisa rodar na MESMA transação que a
+   * consulta. A forma-ARRAY do $transaction faz isso — mas só com promessas
+   * que o próprio client ainda não despachou.
+   *
+   * Por isso a operação é RE-DESPACHADA aqui, em vez de reaproveitar o
+   * `query(args)` do hook. Medido: o `query(args)` já saiu para outra conexão
+   * quando chega na lista, o set_config não vale para ele, e a política
+   * devolve zero linhas — o app inteiro ficava cego achando que estava
+   * isolado. Refazer a chamada em `base` produz uma PrismaPromise preguiçosa,
+   * que o $transaction consegue alistar de verdade.
+   *
+   * Sem escopo no contexto a consulta segue sem carimbo, e aí o banco devolve
+   * zero linhas: um caminho que não abriu escopo falha visível, em vez de
+   * rodar sem isolamento.
+   */
+  type Delegate = Record<string, (a: unknown) => Prisma.PrismaPromise<unknown>>;
+  const delegates = base as unknown as Record<string, Delegate>;
+
+  const escopoRls = Prisma.defineExtension({
     query: {
       $allModels: {
         async $allOperations({ model, operation, args, query }) {
-          if (
-            model &&
-            SOFT_DELETE_MODELS.has(model) &&
-            (operation === "findMany" ||
-              operation === "findFirst" ||
-              operation === "count" ||
-              operation === "aggregate" ||
-              operation === "groupBy" ||
-              operation === "updateMany")
-          ) {
-            const a = args as { where?: Record<string, unknown> };
-            if (!a.where || !("deletedAt" in a.where))
-              a.where = { ...(a.where ?? {}), deletedAt: null };
-          }
-          return query(args);
+          const escopo = escopoAtual();
+          if (!escopo || escopo.emTransacao || !model) return query(args);
+
+          // Nome do modelo → nome do delegate ("SaleItem" → "saleItem").
+          const delegate = delegates[model[0].toLowerCase() + model.slice(1)];
+          const refeita = delegate?.[operation];
+          if (!refeita) return query(args);
+
+          const [, resultado] = await base.$transaction([
+            base.$queryRawUnsafe(SQL_SET_ESCOPO, escopo.orgId),
+            refeita.call(delegate, args),
+          ]);
+          return resultado;
         },
       },
     },
   });
+
+  // O RLS fica por DENTRO do soft-delete de propósito: o hook do soft-delete
+  // roda primeiro, ajusta o `where`, e só então o RLS re-despacha em `base`.
+  // Re-despachar no client já estendido devolvia uma Promise comum em vez de
+  // uma PrismaPromise, que o $transaction não consegue alistar — a consulta
+  // escapava da transação e o escopo não valia para ela. Medido: `count`
+  // devolvia 0 onde `findMany` devolvia 6, no mesmo escopo.
+  return base.$extends(escopoRls).$extends(softDelete);
 }
 
 type ExtendedClient = ReturnType<typeof makeClient>;
@@ -66,10 +154,61 @@ export type Tx = Parameters<
 // Singleton — evita criar várias conexões no dev (hot reload do Next).
 const globalForPrisma = globalThis as unknown as {
   prisma: ExtendedClient | undefined;
+  prismaAdmin: ExtendedClient | undefined;
 };
 
 export const prisma = globalForPrisma.prisma ?? makeClient();
 
 if (process.env.NODE_ENV !== "production") {
   globalForPrisma.prisma = prisma;
+}
+
+/**
+ * Transação escopada — a ÚNICA forma segura de usar $transaction com RLS.
+ *
+ * Uma `prisma.$transaction` comum dentro de um escopo está quebrada: a
+ * extensão re-despacha cada operação para carimbar o escopo, e com isso a
+ * operação sai da transação do chamador. Medido: um create seguido de erro
+ * proposital SOBREVIVEU ao rollback. Para venda, estoque e financeiro isso é
+ * pior que o problema que o RLS resolve.
+ *
+ * Aqui o `set_config` roda dentro da própria transação, e o `dentroDaTransacao`
+ * avisa a extensão para não se meter — as operações usam o `tx` do chamador,
+ * na mesma conexão, com escopo válido e rollback funcionando.
+ */
+export function orgTx<T>(
+  orgId: string,
+  fn: (tx: Tx) => Promise<T>,
+): Promise<T> {
+  if (!rlsLigado) return prisma.$transaction((tx) => fn(tx as Tx));
+  return prisma.$transaction(async (tx) => {
+    await tx.$executeRawUnsafe(SQL_SET_ESCOPO, orgId);
+    return dentroDaTransacao(orgId, () => fn(tx as Tx));
+  });
+}
+
+/**
+ * Conexão com o papel DONO — atravessa o RLS.
+ *
+ * Existe para os caminhos que legitimamente não têm uma empresa: cron e
+ * webhook, que percorrem todas; e tudo que roda antes de haver sessão (login,
+ * cadastro, verificação de e-mail, recuperação de senha, convite, chave de
+ * API), onde a consulta é justamente o que DESCOBRE de quem é o request.
+ *
+ * Toda chamada aqui é isolamento que o banco não garante mais — o `where` é a
+ * única proteção. Use no MENOR trecho possível: descubra a empresa com este
+ * client e passe o resto para `comEscopo`, que devolve o trabalho ao papel
+ * restrito e às políticas.
+ *
+ * Quando o RLS está desligado é literalmente o mesmo objeto: não há segunda
+ * conexão nem custo, e nenhum comportamento muda.
+ */
+export const prismaAdmin: ExtendedClient = rlsLigado
+  ? (globalForPrisma.prismaAdmin ??= new PrismaClient().$extends(
+      softDelete,
+    ) as ExtendedClient)
+  : prisma;
+
+if (process.env.NODE_ENV !== "production" && rlsLigado) {
+  globalForPrisma.prismaAdmin = prismaAdmin;
 }

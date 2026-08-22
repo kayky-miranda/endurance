@@ -1,6 +1,6 @@
 import "server-only";
 import type { Prisma } from "@prisma/client";
-import { prisma } from "@/lib/db";
+import { prisma, orgTx, type Tx } from "@/lib/db";
 import { money } from "./money";
 
 const round2 = (n: number) => Math.round(n * 100) / 100;
@@ -57,7 +57,17 @@ export function parseInvoiceXml(xml: string): ParsedInvoice | null {
 
   const itemsCount = (xml.match(/<det\b/gi) ?? []).length;
 
-  return { chave, modelo, serie, numero, emitCnpj, emitNome, total, itemsCount, dhEmi };
+  return {
+    chave,
+    modelo,
+    serie,
+    numero,
+    emitCnpj,
+    emitNome,
+    total,
+    itemsCount,
+    dhEmi,
+  };
 }
 
 export interface ParsedItem {
@@ -125,7 +135,11 @@ export async function previewInvoices(
   for (const f of files) {
     const p = parseInvoiceXml(f.text);
     if (!p) {
-      rows.push({ name: f.name, ok: false, error: "XML inválido ou não é NF-e/NFC-e." });
+      rows.push({
+        name: f.name,
+        ok: false,
+        error: "XML inválido ou não é NF-e/NFC-e.",
+      });
       continue;
     }
     const duplicate = existing.has(p.chave) || seen.has(p.chave);
@@ -250,7 +264,10 @@ export async function commitInvoices(
     }
     seen.add(p.chave);
 
-    const ops: Prisma.PrismaPromise<unknown>[] = [];
+    // Funções, não promessas. Uma promessa do Prisma criada aqui já teria
+    // sido despachada quando a transação abrisse lá embaixo, e a nota entraria
+    // pela metade: estoque somado sem o registro da nota, ou o contrário.
+    const ops: ((tx: Tx) => Promise<unknown>)[] = [];
     let noteStock = 0;
     let noteCreated = 0;
     // Identificadores dos produtos criados nesta nota, para reindexar depois.
@@ -270,8 +287,8 @@ export async function commitInvoices(
       for (const { it, qty } of agg.values()) {
         const productId = matchProduct(idx, it);
         if (productId) {
-          ops.push(
-            prisma.product.update({
+          ops.push((tx) =>
+            tx.product.update({
               where: { id: productId },
               data: {
                 stock: { increment: qty },
@@ -281,8 +298,8 @@ export async function commitInvoices(
           );
           noteStock++;
         } else if (createProducts) {
-          ops.push(
-            prisma.product.create({
+          ops.push((tx) =>
+            tx.product.create({
               data: {
                 organizationId: org,
                 name: it.name.slice(0, 120),
@@ -306,12 +323,16 @@ export async function commitInvoices(
       const due = new Date();
       due.setDate(due.getDate() + 28);
       const label = p.modelo === "65" ? "NFC-e" : "NF-e";
-      ops.push(
-        prisma.financialEntry.create({
+      ops.push((tx) =>
+        tx.financialEntry.create({
           data: {
             organizationId: org,
             kind: "pagar",
-            description: `${label} ${p.numero} · ${p.emitNome || "Fornecedor"}`.slice(0, 120),
+            description:
+              `${label} ${p.numero} · ${p.emitNome || "Fornecedor"}`.slice(
+                0,
+                120,
+              ),
             category: "Mercadorias",
             amount: p.total,
             status: "pendente",
@@ -321,8 +342,8 @@ export async function commitInvoices(
       );
     }
 
-    ops.push(
-      prisma.importedInvoice.create({
+    ops.push((tx) =>
+      tx.importedInvoice.create({
         data: {
           organizationId: org,
           chave: p.chave,
@@ -342,7 +363,9 @@ export async function commitInvoices(
     );
 
     try {
-      await prisma.$transaction(ops);
+      await orgTx(org, async (tx) => {
+        for (const op of ops) await op(tx);
+      });
       imported++;
       stockUpdated += noteStock;
       productsCreated += noteCreated;
@@ -354,7 +377,11 @@ export async function commitInvoices(
           where: {
             organizationId: org,
             OR: [
-              { barcode: { in: createdKeys.map((k) => k.barcode).filter(Boolean) } },
+              {
+                barcode: {
+                  in: createdKeys.map((k) => k.barcode).filter(Boolean),
+                },
+              },
               { name: { in: createdKeys.map((k) => k.name) } },
             ],
           },
@@ -366,7 +393,14 @@ export async function commitInvoices(
       skipped++;
     }
   }
-  return { ok: true, imported, skipped, stockUpdated, productsCreated, payables };
+  return {
+    ok: true,
+    imported,
+    skipped,
+    stockUpdated,
+    productsCreated,
+    payables,
+  };
 }
 
 export interface ImportedInvoiceRow {

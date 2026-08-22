@@ -1,5 +1,5 @@
 import "server-only";
-import { prisma } from "@/lib/db";
+import { prisma, orgTx } from "@/lib/db";
 import { money } from "./money";
 import { parseOfx, type OfxTransaction } from "./ofx";
 
@@ -46,7 +46,11 @@ export interface OfxPreview {
 }
 
 const fmt = (d: Date) =>
-  d.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit", year: "numeric" });
+  d.toLocaleDateString("pt-BR", {
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+  });
 
 /**
  * Monta a prévia de conciliação: para cada transação do extrato, procura os
@@ -62,7 +66,13 @@ export async function buildOfxPreview(
   // Lançamentos pendentes da org (poucos, por natureza — são contas em aberto).
   const pending = await prisma.financialEntry.findMany({
     where: { organizationId: org, status: "pendente" },
-    select: { id: true, kind: true, description: true, amount: true, dueDate: true },
+    select: {
+      id: true,
+      kind: true,
+      description: true,
+      amount: true,
+      dueDate: true,
+    },
   });
   const pendingView = pending.map((e) => ({
     ...e,
@@ -74,7 +84,10 @@ export async function buildOfxPreview(
   const known = new Set(
     (
       await prisma.financialEntry.findMany({
-        where: { organizationId: org, externalRef: { in: stmt.transactions.map((t) => t.fitid) } },
+        where: {
+          organizationId: org,
+          externalRef: { in: stmt.transactions.map((t) => t.fitid) },
+        },
         select: { externalRef: true },
       })
     ).map((r) => r.externalRef),
@@ -98,7 +111,8 @@ export async function buildOfxPreview(
       .sort((a, b) => a.daysApart - b.daysApart);
 
     // O melhor candidato ainda não reservado por outra linha vira sugestão.
-    const suggestion = candidates.find((c) => !usedEntry.has(c.entryId)) ?? null;
+    const suggestion =
+      candidates.find((c) => !usedEntry.has(c.entryId)) ?? null;
     if (suggestion) usedEntry.add(suggestion.entryId);
 
     return {
@@ -145,10 +159,16 @@ export async function applyOfxReconciliation(
   const valid = new Set(entries.map((e) => e.id));
 
   const now = new Date();
-  const ops = clean
-    .filter((p) => valid.has(p.entryId))
-    .map((p) =>
-      prisma.financialEntry.updateMany({
+  const aplicar = clean.filter((p) => valid.has(p.entryId));
+
+  // As operações são montadas DENTRO da transação, não antes. Uma lista de
+  // promessas criada fora já teria sido despachada quando chegasse aqui, e a
+  // conciliação inteira deixaria de ser atômica — metade dos lançamentos
+  // marcados como pagos, metade não, sem nada indicando na tela.
+  const reconciled = await orgTx(org, async (tx) => {
+    let n = 0;
+    for (const p of aplicar) {
+      const r = await tx.financialEntry.updateMany({
         // Só concilia o que ainda está pendente E sem outra referência externa.
         where: { id: p.entryId, organizationId: org, status: "pendente" },
         data: {
@@ -157,9 +177,10 @@ export async function applyOfxReconciliation(
           reconciledAt: now,
           externalRef: p.fitid,
         },
-      }),
-    );
-  const results = await prisma.$transaction(ops);
-  const reconciled = results.reduce((s, r) => s + r.count, 0);
+      });
+      n += r.count;
+    }
+    return n;
+  });
   return { ok: true, reconciled };
 }

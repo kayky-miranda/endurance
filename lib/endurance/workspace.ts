@@ -1,6 +1,6 @@
 import "server-only";
 import { cache } from "react";
-import { prisma } from "@/lib/db";
+import { prisma, prismaAdmin } from "@/lib/db";
 import {
   MODULES,
   NICHES,
@@ -55,7 +55,11 @@ export async function createWorkspace(
   input: CreateWorkspaceInput,
 ): Promise<{ slug: string; userId: string; orgId: string }> {
   const email = input.owner.email.trim().toLowerCase();
-  const existing = await prisma.user.findUnique({ where: { email } });
+  // prismaAdmin daqui até a criação: nada disto tem empresa ainda — é o
+  // cadastro que a CRIA. Além disso as duas checagens são globais por
+  // natureza: e-mail é único no sistema inteiro e slug também, então
+  // precisam enxergar além de qualquer empresa.
+  const existing = await prismaAdmin.user.findUnique({ where: { email } });
   if (existing) throw new EmailTakenError();
 
   const validNiche = NICHES.some((n) => n.id === input.niche);
@@ -85,7 +89,9 @@ export async function createWorkspace(
   const base = slugify(name) || "espaco";
   let slug = base;
   for (let i = 0; i < 6; i++) {
-    const taken = await prisma.organization.findUnique({ where: { slug } });
+    const taken = await prismaAdmin.organization.findUnique({
+      where: { slug },
+    });
     if (!taken) break;
     slug = `${base}-${randomSuffix()}`;
   }
@@ -95,7 +101,7 @@ export async function createWorkspace(
   // A constante vive no catálogo — é a mesma que o card do teste anuncia.
   const trialEnd = new Date(Date.now() + TRIAL_DAYS * 86_400_000);
 
-  const org = await prisma.organization.create({
+  const org = await prismaAdmin.organization.create({
     data: {
       slug,
       name,

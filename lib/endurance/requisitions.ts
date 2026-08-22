@@ -1,5 +1,5 @@
 import "server-only";
-import { prisma } from "@/lib/db";
+import { prisma, orgTx } from "@/lib/db";
 import { money } from "./money";
 import { requiredApprovalLevel } from "./approval-rules";
 import { PAGE_SIZE, clampPage, pageMeta, type PageMeta } from "./pagination";
@@ -17,10 +17,14 @@ export type { ReqStatus } from "./requisition-status";
 
 const PRIORITY_SET = new Set<string>(PRIORITIES);
 
-const str = (v: unknown, max: number) => String(v ?? "").trim().slice(0, max);
+const str = (v: unknown, max: number) =>
+  String(v ?? "")
+    .trim()
+    .slice(0, max);
 const int = (v: unknown) => Math.max(0, Math.trunc(Number(v) || 0));
 const round2 = (n: number) => Math.round(n * 100) / 100;
-const prio = (v: unknown) => (PRIORITY_SET.has(String(v)) ? String(v) : "media");
+const prio = (v: unknown) =>
+  PRIORITY_SET.has(String(v)) ? String(v) : "media";
 
 export interface RequisitionItemInput {
   productId?: string | null;
@@ -110,12 +114,12 @@ async function nextNumber(org: string): Promise<string> {
   return `SC-${String(count + 1).padStart(5, "0")}`;
 }
 
-function normalizeItems(
-  items: RequisitionItemInput[],
-): { ok: true; items: Required<RequisitionItemInput>[]; total: number } | {
-  ok: false;
-  error: string;
-} {
+function normalizeItems(items: RequisitionItemInput[]):
+  | { ok: true; items: Required<RequisitionItemInput>[]; total: number }
+  | {
+      ok: false;
+      error: string;
+    } {
   const clean = (items ?? [])
     .map((i) => ({
       productId: i.productId || null,
@@ -282,7 +286,10 @@ export async function createRequisition(
       throw e;
     }
   }
-  return { ok: false, error: "Não foi possível gerar o número da solicitação." };
+  return {
+    ok: false,
+    error: "Não foi possível gerar o número da solicitação.",
+  };
 }
 
 export async function updateRequisition(
@@ -308,9 +315,11 @@ export async function updateRequisition(
     costCenterId = cc.id;
   }
 
-  await prisma.$transaction([
-    prisma.purchaseRequisitionItem.deleteMany({ where: { requisitionId: id } }),
-    prisma.purchaseRequisition.update({
+  await orgTx(org, async (tx) => {
+    await tx.purchaseRequisitionItem.deleteMany({
+      where: { requisitionId: id },
+    });
+    await tx.purchaseRequisition.update({
       where: { id },
       data: {
         costCenterId,
@@ -319,8 +328,8 @@ export async function updateRequisition(
         estimatedTotal: norm.total,
         items: { create: norm.items },
       },
-    }),
-  ]);
+    });
+  });
   return { ok: true };
 }
 
@@ -339,15 +348,15 @@ export async function submitForApproval(
     return { ok: false, error: "Esta solicitação já foi enviada." };
 
   const level = requiredApprovalLevel(money(r.estimatedTotal));
-  await prisma.$transaction([
-    prisma.purchaseApproval.create({
+  await orgTx(org, async (tx) => {
+    await tx.purchaseApproval.create({
       data: { requisitionId: id, level, status: "pendente" },
-    }),
-    prisma.purchaseRequisition.update({
+    });
+    await tx.purchaseRequisition.update({
       where: { id },
       data: { status: "em_aprovacao" },
-    }),
-  ]);
+    });
+  });
   return { ok: true, level };
 }
 
@@ -400,7 +409,8 @@ export async function createCostCenter(
   const exists = await prisma.costCenter.findFirst({
     where: { organizationId: org, name },
   });
-  if (exists) return { ok: false, error: "Já existe um centro de custo com esse nome." };
+  if (exists)
+    return { ok: false, error: "Já existe um centro de custo com esse nome." };
   await prisma.costCenter.create({
     data: { organizationId: org, name, code: str(input.code, 30) },
   });

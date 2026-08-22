@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { prisma } from "@/lib/db";
+import { prisma, orgTx } from "@/lib/db";
 import { requirePermission } from "@/lib/auth";
 import { logActivity } from "@/lib/endurance/activity-log";
 import { ProductSchema, StockAdjustSchema, firstError } from "@/lib/validation";
@@ -36,7 +36,15 @@ export async function createProductAction(input: NewProduct): Promise<Result> {
 
   const parsed = ProductSchema.safeParse(input);
   if (!parsed.success) return { ok: false, error: firstError(parsed.error) };
-  const { name, barcode, category, ncm, price, stock: initial, minStock } = parsed.data;
+  const {
+    name,
+    barcode,
+    category,
+    ncm,
+    price,
+    stock: initial,
+    minStock,
+  } = parsed.data;
 
   if (barcode) {
     const dup = await prisma.product.findFirst({
@@ -53,7 +61,7 @@ export async function createProductAction(input: NewProduct): Promise<Result> {
   // "saldo_inicial"), no local em que o operador trabalha, para que toda
   // existência de saldo tenha origem auditável.
   const locationId = await resolveUserLocation(s.org, s.sub);
-  const created = await prisma.$transaction(async (tx) => {
+  const created = await orgTx(s.org, async (tx) => {
     const p = await tx.product.create({
       data: {
         organizationId: s.org,
@@ -80,7 +88,12 @@ export async function createProductAction(input: NewProduct): Promise<Result> {
     return p;
   });
   revalidate(s.slug);
-  await logActivity(s, "product.create", `Cadastrou o produto ${name}`, created.id);
+  await logActivity(
+    s,
+    "product.create",
+    `Cadastrou o produto ${name}`,
+    created.id,
+  );
   return { ok: true };
 }
 
@@ -148,7 +161,10 @@ export async function deleteProductAction(id: string): Promise<Result> {
 
   // Exclusão LÓGICA: o histórico (vendas, razão de estoque) continua íntegro;
   // o produto some das listagens pela extensão global em lib/db.ts.
-  await prisma.product.update({ where: { id }, data: { deletedAt: new Date() } });
+  await prisma.product.update({
+    where: { id },
+    data: { deletedAt: new Date() },
+  });
   revalidate(s.slug);
   await logActivity(s, "product.delete", `Removeu o produto ${p.name}`, id);
   return { ok: true };
@@ -175,7 +191,7 @@ export async function adjustStockAction(
   // Ajuste manual pelo RAZÃO (entrada/saída de ajuste), com saldo e responsável.
   const locationId = await resolveUserLocation(s.org, s.sub);
   try {
-    const r = await prisma.$transaction((tx) =>
+    const r = await orgTx(s.org, (tx) =>
       applyStockMovement(tx, {
         organizationId: s.org,
         productId,

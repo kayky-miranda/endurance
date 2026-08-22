@@ -2,7 +2,7 @@
 
 import { redirect } from "next/navigation";
 import { getSession, destroySession, verifyPassword } from "@/lib/auth";
-import { prisma } from "@/lib/db";
+import { prisma, orgTx } from "@/lib/db";
 import { hit } from "@/lib/rate-limit";
 import { logger } from "@/lib/logger";
 
@@ -32,11 +32,20 @@ export async function deleteAccountAction(input: {
     return { ok: false, error: "Muitas tentativas. Aguarde uma hora." };
 
   if (input.confirmation.trim() !== "EXCLUIR MINHA CONTA")
-    return { ok: false, error: "Confirmação não confere — digite exatamente: EXCLUIR MINHA CONTA" };
+    return {
+      ok: false,
+      error: "Confirmação não confere — digite exatamente: EXCLUIR MINHA CONTA",
+    };
 
   const user = await prisma.user.findUnique({
     where: { id: session.sub },
-    select: { id: true, passwordHash: true, role: true, organizationId: true, email: true },
+    select: {
+      id: true,
+      passwordHash: true,
+      role: true,
+      organizationId: true,
+      email: true,
+    },
   });
   if (!user) return { ok: false, error: "Usuário não encontrado." };
 
@@ -63,14 +72,15 @@ export async function deleteAccountAction(input: {
     if (otherOwners === 0 && otherUsers > 0)
       return {
         ok: false,
-        error: "Você é o único responsável (OWNER). Promova outro usuário a OWNER ou encerre a organização antes.",
+        error:
+          "Você é o único responsável (OWNER). Promova outro usuário a OWNER ou encerre a organização antes.",
       };
   }
 
   // Anonimização atômica.
   const anonId = `deleted-${user.id.slice(-8)}`;
-  await prisma.$transaction([
-    prisma.user.update({
+  await orgTx(session.org, async (tx) => {
+    await tx.user.update({
       where: { id: user.id },
       data: {
         name: "Usuário excluído",
@@ -82,10 +92,10 @@ export async function deleteAccountAction(input: {
         permissions: [],
         emailVerifiedAt: null,
       },
-    }),
-    prisma.passwordResetToken.deleteMany({ where: { userId: user.id } }),
-    prisma.emailVerifyToken.deleteMany({ where: { userId: user.id } }),
-  ]);
+    });
+    await tx.passwordResetToken.deleteMany({ where: { userId: user.id } });
+    await tx.emailVerifyToken.deleteMany({ where: { userId: user.id } });
+  });
 
   logger.info("Conta excluída (LGPD)", { userId: user.id, role: user.role });
 

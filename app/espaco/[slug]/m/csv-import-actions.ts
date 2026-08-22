@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { prisma } from "@/lib/db";
+import { prisma, orgTx } from "@/lib/db";
 import { requirePermission } from "@/lib/auth";
 import { logActivity } from "@/lib/endurance/activity-log";
 import { applyStockMovement } from "@/lib/endurance/stock-ledger";
@@ -30,7 +30,7 @@ const brNumber = (raw: string): number => {
   const s = raw.trim();
   if (!s) return 0;
   const norm =
-    s.includes(",") && (s.lastIndexOf(",") > s.lastIndexOf("."))
+    s.includes(",") && s.lastIndexOf(",") > s.lastIndexOf(".")
       ? s.replace(/\./g, "").replace(",", ".")
       : s.replace(/,/g, "");
   const n = Number(norm.replace(/[^\d.-]/g, ""));
@@ -75,7 +75,9 @@ export async function importProductsCsvAction(
   for (let i = 0; i < rows.length; i++) {
     const parsed = ProductRow.safeParse(rows[i]);
     if (!parsed.success) {
-      errors.push(`Linha ${i + 2}: ${parsed.error.issues[0]?.message ?? "inválida"}`);
+      errors.push(
+        `Linha ${i + 2}: ${parsed.error.issues[0]?.message ?? "inválida"}`,
+      );
       continue;
     }
     const r = parsed.data;
@@ -117,7 +119,7 @@ export async function importProductsCsvAction(
         });
         updated++;
       } else {
-        await prisma.$transaction(async (tx) => {
+        await orgTx(s.org, async (tx) => {
           const p = await tx.product.create({
             data: {
               organizationId: s.org,
@@ -147,7 +149,9 @@ export async function importProductsCsvAction(
         created++;
       }
     } catch {
-      errors.push(`Linha ${i + 2}: erro ao gravar (código de barras duplicado?)`);
+      errors.push(
+        `Linha ${i + 2}: erro ao gravar (código de barras duplicado?)`,
+      );
     }
   }
 
@@ -169,7 +173,10 @@ const CustomerRow = z.object({
     .trim()
     .toLowerCase()
     .max(120)
-    .refine((e) => e === "" || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e), "e-mail inválido")
+    .refine(
+      (e) => e === "" || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e),
+      "e-mail inválido",
+    )
     .optional()
     .default(""),
   document: z.string().trim().max(20).optional().default(""),
@@ -193,7 +200,9 @@ export async function importCustomersCsvAction(
   for (let i = 0; i < rows.length; i++) {
     const parsed = CustomerRow.safeParse(rows[i]);
     if (!parsed.success) {
-      errors.push(`Linha ${i + 2}: ${parsed.error.issues[0]?.message ?? "inválida"}`);
+      errors.push(
+        `Linha ${i + 2}: ${parsed.error.issues[0]?.message ?? "inválida"}`,
+      );
       continue;
     }
     const r = parsed.data;
@@ -204,7 +213,9 @@ export async function importCustomersCsvAction(
           OR: [
             ...(r.document ? [{ document: r.document }] : []),
             ...(r.email ? [{ email: r.email }] : []),
-            ...(!r.document && !r.email ? [{ name: r.name, phone: r.phone }] : []),
+            ...(!r.document && !r.email
+              ? [{ name: r.name, phone: r.phone }]
+              : []),
           ],
         },
         select: { id: true },

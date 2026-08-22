@@ -1,5 +1,5 @@
 import "server-only";
-import { prisma } from "@/lib/db";
+import { prisma, orgTx } from "@/lib/db";
 import { money } from "./money";
 import { QUOTATION_STATUSES, type QuotationStatus } from "./quotation-status";
 import { PAGE_SIZE, clampPage, pageMeta, type PageMeta } from "./pagination";
@@ -10,12 +10,19 @@ import { PAGE_SIZE, clampPage, pageMeta, type PageMeta } from "./pagination";
 // com ranking (menor preço / menor prazo / melhor avaliação) → escolhe vencedor.
 // ---------------------------------------------------------------------------
 
-const str = (v: unknown, max: number) => String(v ?? "").trim().slice(0, max);
+const str = (v: unknown, max: number) =>
+  String(v ?? "")
+    .trim()
+    .slice(0, max);
 const int = (v: unknown) => Math.max(0, Math.trunc(Number(v) || 0));
 const round2 = (n: number) => Math.round(n * 100) / 100;
 
 const fmtDate = (d: Date) =>
-  d.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit", year: "numeric" });
+  d.toLocaleDateString("pt-BR", {
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+  });
 
 // ---- Listagem ----
 export interface QuotationRow {
@@ -85,8 +92,9 @@ export async function listQuotations(
     })),
     meta: pageMeta(page, total),
     kpis: {
-      abertas: all.filter((q) => q.status === "aberta" || q.status === "respondida")
-        .length,
+      abertas: all.filter(
+        (q) => q.status === "aberta" || q.status === "respondida",
+      ).length,
       fechadas: all.filter((q) => q.status === "fechada").length,
       total: all.length,
     },
@@ -123,7 +131,9 @@ export async function listActiveSuppliers(org: string) {
 }
 
 async function nextNumber(org: string): Promise<string> {
-  const count = await prisma.quotation.count({ where: { organizationId: org } });
+  const count = await prisma.quotation.count({
+    where: { organizationId: org },
+  });
   return `COT-${String(count + 1).padStart(5, "0")}`;
 }
 
@@ -350,23 +360,24 @@ export async function saveSupplierBid(
   );
   const total = round2(
     clean.reduce(
-      (a, p) => a + (qtyById.get(p.quotationItemId) ?? 0) * (Number(p.unitPrice) || 0),
+      (a, p) =>
+        a + (qtyById.get(p.quotationItemId) ?? 0) * (Number(p.unitPrice) || 0),
       0,
     ),
   );
 
-  await prisma.$transaction([
-    prisma.quotationSupplierItem.deleteMany({
+  await orgTx(org, async (tx) => {
+    await tx.quotationSupplierItem.deleteMany({
       where: { quotationSupplierId },
-    }),
-    prisma.quotationSupplierItem.createMany({
+    });
+    await tx.quotationSupplierItem.createMany({
       data: clean.map((p) => ({
         quotationSupplierId,
         quotationItemId: p.quotationItemId,
         unitPrice: round2(Number(p.unitPrice) || 0),
       })),
-    }),
-    prisma.quotationSupplier.update({
+    });
+    await tx.quotationSupplier.update({
       where: { id: quotationSupplierId },
       data: {
         paymentTerm: str(input.paymentTerm, 60),
@@ -374,12 +385,12 @@ export async function saveSupplierBid(
         total,
         respondedAt: new Date(),
       },
-    }),
-    prisma.quotation.update({
+    });
+    await tx.quotation.update({
       where: { id: qs.quotationId },
       data: { status: "respondida" },
-    }),
-  ]);
+    });
+  });
   return { ok: true };
 }
 
@@ -396,9 +407,13 @@ export async function chooseWinner(
   if (!q || q.organizationId !== org)
     return { ok: false, error: "Cotação não encontrada." };
   const bid = q.suppliers.find((s) => s.supplierId === supplierId);
-  if (!bid) return { ok: false, error: "Fornecedor não participa desta cotação." };
+  if (!bid)
+    return { ok: false, error: "Fornecedor não participa desta cotação." };
   if (Number(bid.total) <= 0)
-    return { ok: false, error: "Registre a proposta do fornecedor antes de escolhê-lo." };
+    return {
+      ok: false,
+      error: "Registre a proposta do fornecedor antes de escolhê-lo.",
+    };
 
   // Segunda trava do mesmo problema. A da criação impede abrir duas cotações
   // daqui em diante; esta protege as que já existiam antes dela — e o caso em
@@ -420,20 +435,17 @@ export async function chooseWinner(
       };
   }
 
-  await prisma.$transaction([
-    prisma.quotation.update({
+  await orgTx(org, async (tx) => {
+    await tx.quotation.update({
       where: { id: quotationId },
       data: { status: "fechada", winnerSupplierId: supplierId },
-    }),
+    });
     // Marca a solicitação de origem como convertida (quando houver).
-    ...(q.requisitionId
-      ? [
-          prisma.purchaseRequisition.update({
-            where: { id: q.requisitionId },
-            data: { status: "convertida" },
-          }),
-        ]
-      : []),
-  ]);
+    if (q.requisitionId)
+      await tx.purchaseRequisition.update({
+        where: { id: q.requisitionId },
+        data: { status: "convertida" },
+      });
+  });
   return { ok: true };
 }

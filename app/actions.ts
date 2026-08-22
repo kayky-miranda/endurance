@@ -2,7 +2,8 @@
 
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
-import { prisma } from "@/lib/db";
+import { prisma, prismaAdmin, orgTx } from "@/lib/db";
+import { comEscopo } from "@/lib/db-rls";
 import {
   createSession,
   destroySession,
@@ -32,7 +33,9 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
  * símbolos especiais — exigência mínima para passar em check de invasão de
  * dicionário.
  */
-function validatePassword(pw: string): { ok: true } | { ok: false; error: string } {
+function validatePassword(
+  pw: string,
+): { ok: true } | { ok: false; error: string } {
   const err = passwordPolicyError(pw);
   return err ? { ok: false, error: err } : { ok: true };
 }
@@ -66,7 +69,8 @@ export async function signupAction(input: SignupInput): Promise<AuthResult> {
   if (!rl.ok)
     return {
       ok: false,
-      error: "Muitas tentativas de cadastro. Tente novamente em alguns minutos.",
+      error:
+        "Muitas tentativas de cadastro. Tente novamente em alguns minutos.",
     };
 
   // Validação centralizada — Zod cobre formato, comprimento e política de senha.
@@ -132,7 +136,8 @@ export async function companySignupAction(
   if (!rl.ok)
     return {
       ok: false,
-      error: "Muitas tentativas de cadastro. Tente novamente em alguns minutos.",
+      error:
+        "Muitas tentativas de cadastro. Tente novamente em alguns minutos.",
     };
 
   const parsed = CompanySignupSchema.safeParse(input);
@@ -154,32 +159,36 @@ export async function companySignupAction(
       owner: { name: d.ownerName, email: d.email, passwordHash },
     });
 
-    if (d.phone) {
-      await prisma.user.update({
-        where: { id: userId },
-        data: { phone: d.phone },
-      });
-    }
+    // A empresa passou a existir agora: daqui em diante já há escopo, e as
+    // escritas voltam ao papel restrito.
+    await comEscopo(orgId, async () => {
+      if (d.phone) {
+        await prisma.user.update({
+          where: { id: userId },
+          data: { phone: d.phone },
+        });
+      }
 
-    // Semente da configuração fiscal. Não valida nada aqui: a prontidão
-    // fiscal continua sendo a única autoridade sobre o que falta para emitir.
-    await prisma.fiscalConfig.upsert({
-      where: { organizationId: orgId },
-      create: {
-        organizationId: orgId,
-        razaoSocial: d.razaoSocial,
-        nomeFantasia: d.nomeFantasia,
-        cnpj: d.cnpj.replace(/\D/g, ""),
-        municipio: d.cidade,
-        uf: d.estado.toUpperCase(),
-      },
-      update: {
-        razaoSocial: d.razaoSocial,
-        nomeFantasia: d.nomeFantasia,
-        cnpj: d.cnpj.replace(/\D/g, ""),
-        municipio: d.cidade,
-        uf: d.estado.toUpperCase(),
-      },
+      // Semente da configuração fiscal. Não valida nada aqui: a prontidão
+      // fiscal continua sendo a única autoridade sobre o que falta para emitir.
+      await prisma.fiscalConfig.upsert({
+        where: { organizationId: orgId },
+        create: {
+          organizationId: orgId,
+          razaoSocial: d.razaoSocial,
+          nomeFantasia: d.nomeFantasia,
+          cnpj: d.cnpj.replace(/\D/g, ""),
+          municipio: d.cidade,
+          uf: d.estado.toUpperCase(),
+        },
+        update: {
+          razaoSocial: d.razaoSocial,
+          nomeFantasia: d.nomeFantasia,
+          cnpj: d.cnpj.replace(/\D/g, ""),
+          municipio: d.cidade,
+          uf: d.estado.toUpperCase(),
+        },
+      });
     });
 
     await createSession({
@@ -218,7 +227,11 @@ export async function resendVerificationAction(): Promise<SimpleResult> {
     return { ok: false, error: "Aguarde alguns minutos antes de reenviar." };
 
   const res = await sendVerificationFor(session.sub);
-  if (!res.ok) return { ok: false, error: "Não consegui enviar o e-mail. Tente em alguns minutos." };
+  if (!res.ok)
+    return {
+      ok: false,
+      error: "Não consegui enviar o e-mail. Tente em alguns minutos.",
+    };
   return { ok: true };
 }
 
@@ -245,7 +258,10 @@ export async function loginAction(
       )} min.`,
     };
 
-  const user = await prisma.user.findUnique({
+  // prismaAdmin: é o login. Esta consulta é o que DESCOBRE a empresa — não há
+  // escopo para abrir antes dela. O e-mail é único no sistema inteiro e a
+  // senha é conferida logo abaixo; é a senha que autoriza, não a consulta.
+  const user = await prismaAdmin.user.findUnique({
     where: { email },
     include: { organization: true },
   });
@@ -276,11 +292,15 @@ export async function loginAction(
     return { ok: true, needs2fa: true };
   }
 
+  // Aqui a empresa já é conhecida, então o registro volta a passar pelo papel
+  // restrito e pelas políticas.
   // Registra o último acesso (auditoria / coluna "Último acesso").
-  await prisma.user.update({
-    where: { id: user.id },
-    data: { lastLoginAt: new Date() },
-  });
+  await comEscopo(user.organizationId, () =>
+    prisma.user.update({
+      where: { id: user.id },
+      data: { lastLoginAt: new Date() },
+    }),
+  );
 
   await createSession({
     sub: user.id,
@@ -305,17 +325,19 @@ export async function verifyTotpLoginAction(
   isBackupCode = false,
 ): Promise<AuthResult> {
   const { cookies } = await import("next/headers");
-  const { verifyTotpCode, normalizeBackupCode, hashBackupCode } = await import(
-    "@/lib/totp"
-  );
+  const { verifyTotpCode, normalizeBackupCode, hashBackupCode } =
+    await import("@/lib/totp");
   const store = await cookies();
   const userId = store.get(PENDING_2FA_COOKIE)?.value;
-  if (!userId) return { ok: false, error: "Sessão de login expirou — refaça o login." };
+  if (!userId)
+    return { ok: false, error: "Sessão de login expirou — refaça o login." };
 
   if (!(await hit(`2fa:login:${userId}`, 5, 5 * 60_000)).ok)
     return { ok: false, error: "Muitas tentativas. Aguarde alguns minutos." };
 
-  const user = await prisma.user.findUnique({
+  // prismaAdmin: segunda etapa do login, ainda sem sessão. O userId veio do
+  // passo anterior, que já conferiu a senha.
+  const user = await prismaAdmin.user.findUnique({
     where: { id: userId },
     include: { organization: true },
   });
@@ -330,13 +352,15 @@ export async function verifyTotpLoginAction(
     if (idx < 0) return { ok: false, error: "Código de recuperação inválido." };
     // Remove o código usado (single-use) + segue login.
     const remaining = user.totpBackupCodes.filter((_, i) => i !== idx);
-    await prisma.user.update({
-      where: { id: user.id },
-      data: {
-        totpBackupCodes: remaining,
-        lastLoginAt: new Date(),
-      },
-    });
+    await comEscopo(user.organizationId, () =>
+      prisma.user.update({
+        where: { id: user.id },
+        data: {
+          totpBackupCodes: remaining,
+          lastLoginAt: new Date(),
+        },
+      }),
+    );
     logger.info("Login via backup code", {
       userId: user.id,
       remaining: remaining.length,
@@ -344,10 +368,12 @@ export async function verifyTotpLoginAction(
   } else {
     if (!verifyTotpCode(user.totpSecret, code))
       return { ok: false, error: "Código incorreto." };
-    await prisma.user.update({
-      where: { id: user.id },
-      data: { lastLoginAt: new Date() },
-    });
+    await comEscopo(user.organizationId, () =>
+      prisma.user.update({
+        where: { id: user.id },
+        data: { lastLoginAt: new Date() },
+      }),
+    );
   }
 
   await createSession({
@@ -396,7 +422,11 @@ export async function addMemberAction(
   if (password.length < 6)
     return { ok: false, error: "Senha de ao menos 6 caracteres." };
 
-  const existing = await prisma.user.findUnique({ where: { email } });
+  // prismaAdmin de propósito: e-mail é único no sistema INTEIRO, não por
+  // empresa. Escopado, um e-mail já usado em outra empresa voltaria como
+  // "livre" e o cadastro morreria na constraint com erro cru, em vez da
+  // mensagem clara logo abaixo.
+  const existing = await prismaAdmin.user.findUnique({ where: { email } });
   if (existing) return { ok: false, error: "E-mail já cadastrado." };
 
   const passwordHash = await hashPassword(password);
@@ -407,7 +437,9 @@ export async function addMemberAction(
   return { ok: true };
 }
 
-export async function removeMemberAction(userId: string): Promise<SimpleResult> {
+export async function removeMemberAction(
+  userId: string,
+): Promise<SimpleResult> {
   const gate = await requirePermission("team.manage");
   if (!gate.ok) return gate;
   const session = gate.session;
@@ -422,8 +454,8 @@ export async function removeMemberAction(userId: string): Promise<SimpleResult> 
 
   // Exclusão LÓGICA: mantém o nome no histórico, bloqueia o login e libera o
   // e-mail para um novo convite (mesmo padrão de equipe-actions).
-  await prisma.$transaction([
-    prisma.user.update({
+  await orgTx(session.org, async (tx) => {
+    await tx.user.update({
       where: { id: userId },
       data: {
         email: `deleted-${userId.slice(-8)}@deleted.endurance.local`,
@@ -432,10 +464,10 @@ export async function removeMemberAction(userId: string): Promise<SimpleResult> 
         permissions: [],
         emailVerifiedAt: null,
       },
-    }),
-    prisma.passwordResetToken.deleteMany({ where: { userId } }),
-    prisma.emailVerifyToken.deleteMany({ where: { userId } }),
-  ]);
+    });
+    await tx.passwordResetToken.deleteMany({ where: { userId } });
+    await tx.emailVerifyToken.deleteMany({ where: { userId } });
+  });
   revalidatePath(`/espaco/${session.slug}/equipe`);
   return { ok: true };
 }

@@ -1,5 +1,5 @@
 import "server-only";
-import { prisma } from "@/lib/db";
+import { prisma, orgTx } from "@/lib/db";
 import { resolveUserLocation } from "./locations";
 import { money } from "./money";
 import { applyStockMovement } from "./stock-ledger";
@@ -12,7 +12,10 @@ import { PAGE_SIZE, clampPage, pageMeta, type PageMeta } from "./pagination";
 // conta a pagar no financeiro. Fecha o ciclo Compra → Estoque → Financeiro.
 // ---------------------------------------------------------------------------
 
-const str = (v: unknown, max: number) => String(v ?? "").trim().slice(0, max);
+const str = (v: unknown, max: number) =>
+  String(v ?? "")
+    .trim()
+    .slice(0, max);
 const round2 = (n: number) => Math.round(n * 100) / 100;
 const code = (id: string) => `PC-${id.slice(-6).toUpperCase()}`;
 
@@ -94,7 +97,8 @@ export async function listReceivableOrders(
       supplier: o.supplier.name,
       status: o.status,
       itemsCount: o.items.length,
-      receivedItems: o.items.filter((it) => it.receivedQty >= it.quantity).length,
+      receivedItems: o.items.filter((it) => it.receivedQty >= it.quantity)
+        .length,
       total: money(o.total),
       expectedDate: fmtDate(o.expectedDate),
     })),
@@ -183,7 +187,10 @@ export async function receiveOrder(
   if (!order || order.organizationId !== org)
     return { ok: false, error: "Pedido não encontrado." };
   if (!RECEIVABLE.has(order.status))
-    return { ok: false, error: "Este pedido não está disponível para recebimento." };
+    return {
+      ok: false,
+      error: "Este pedido não está disponível para recebimento.",
+    };
 
   const itemById = new Map(order.items.map((it) => [it.id, it]));
 
@@ -193,7 +200,10 @@ export async function receiveOrder(
       const it = itemById.get(l.orderItemId);
       if (!it) return null;
       const remaining = Math.max(0, it.quantity - it.receivedQty);
-      const qty = Math.min(remaining, Math.max(0, Math.trunc(Number(l.qtyReceived) || 0)));
+      const qty = Math.min(
+        remaining,
+        Math.max(0, Math.trunc(Number(l.qtyReceived) || 0)),
+      );
       return {
         item: it,
         qty,
@@ -206,17 +216,22 @@ export async function receiveOrder(
   if (clean.length === 0)
     return { ok: false, error: "Informe ao menos uma quantidade recebida." };
 
-  const dueDays = order.supplier.paymentTermDays > 0 ? order.supplier.paymentTermDays : 28;
+  const dueDays =
+    order.supplier.paymentTermDays > 0 ? order.supplier.paymentTermDays : 28;
   // A mercadoria entra no local em que quem recebeu trabalha.
   const locationId = await resolveUserLocation(org, receiver.id);
 
-  const result = await prisma.$transaction(async (tx) => {
+  const result = await orgTx(org, async (tx) => {
     const seq = await tx.receipt.count({ where: { organizationId: org } });
     const number = `RC-${String(seq + 1).padStart(5, "0")}`;
 
     const rejected = clean.filter((l) => !l.qualityOk).length;
     const receiptStatus =
-      rejected === 0 ? "aprovado" : rejected === clean.length ? "rejeitado" : "parcial";
+      rejected === 0
+        ? "aprovado"
+        : rejected === clean.length
+          ? "rejeitado"
+          : "parcial";
 
     const receipt = await tx.receipt.create({
       data: {
@@ -273,7 +288,11 @@ export async function receiveOrder(
     const fresh = await tx.purchaseOrderItem.findMany({ where: { orderId } });
     const allReceived = fresh.every((it) => it.receivedQty >= it.quantity);
     const anyReceived = fresh.some((it) => it.receivedQty > 0);
-    const newStatus = allReceived ? "recebido" : anyReceived ? "parcial" : order.status;
+    const newStatus = allReceived
+      ? "recebido"
+      : anyReceived
+        ? "parcial"
+        : order.status;
     await tx.purchaseOrder.update({
       where: { id: orderId },
       data: {

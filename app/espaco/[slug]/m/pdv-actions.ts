@@ -2,9 +2,14 @@
 
 import { revalidatePath } from "next/cache";
 import { withAiCredit } from "@/lib/endurance/ai-credits";
-import { prisma } from "@/lib/db";
+import { prisma, orgTx } from "@/lib/db";
 import { getSession, requirePermission } from "@/lib/auth";
-import { FinalizeSaleSchema, CustomerSchema, ProductSchema, firstError } from "@/lib/validation";
+import {
+  FinalizeSaleSchema,
+  CustomerSchema,
+  ProductSchema,
+  firstError,
+} from "@/lib/validation";
 import { suggestCrossSell, type Suggestion } from "@/lib/endurance/crosssell";
 import { getOpenSession } from "@/lib/endurance/cash";
 import { resolveUserLocation } from "@/lib/endurance/locations";
@@ -91,7 +96,9 @@ export async function finalizeSaleAction(
   // prévia (mensagem amigável) usa o saldo de lá, não o total da rede.
   const locationId = await resolveUserLocation(s.org, s.sub);
   const [products, localStocks] = await Promise.all([
-    prisma.product.findMany({ where: { id: { in: ids }, organizationId: s.org } }),
+    prisma.product.findMany({
+      where: { id: { in: ids }, organizationId: s.org },
+    }),
     prisma.productStock.findMany({
       where: { productId: { in: ids }, locationId },
       select: { productId: true, qty: true },
@@ -102,7 +109,8 @@ export async function finalizeSaleAction(
 
   for (const it of clean) {
     const p = byId.get(it.productId);
-    if (!p) return { ok: false, error: "Produto não encontrado no seu espaço." };
+    if (!p)
+      return { ok: false, error: "Produto não encontrado no seu espaço." };
     const available = qtyHere.get(it.productId) ?? 0;
     if (available < it.qty)
       return {
@@ -174,13 +182,18 @@ export async function finalizeSaleAction(
   // token e valor. O fluxo do PDV é assíncrono: gera o QR, o cliente paga, a
   // cobrança vira `pago`, e só então a venda é finalizada com este id.
   const pixTotal = round2(
-    payments.filter((p) => p.method === "pix").reduce((a, p) => a + p.amount, 0),
+    payments
+      .filter((p) => p.method === "pix")
+      .reduce((a, p) => a + p.amount, 0),
   );
   let pixCharge: { id: string; txid: string } | null = null;
   if (pixTotal > 0) {
     const chId = (input.pixChargeId ?? "").trim();
     if (!chId)
-      return { ok: false, error: "Confirme o pagamento PIX antes de finalizar." };
+      return {
+        ok: false,
+        error: "Confirme o pagamento PIX antes de finalizar.",
+      };
     const ch = await prisma.pixCharge.findUnique({ where: { id: chId } });
     if (!ch || ch.organizationId !== s.org)
       return { ok: false, error: "Cobrança PIX não encontrada." };
@@ -191,7 +204,10 @@ export async function finalizeSaleAction(
     if (ch.saleId)
       return { ok: false, error: "Cobrança PIX já vinculada a outra venda." };
     if (Math.abs(money(ch.amount) - pixTotal) > 0.01)
-      return { ok: false, error: "Valor pago em PIX difere da parcela da venda." };
+      return {
+        ok: false,
+        error: "Valor pago em PIX difere da parcela da venda.",
+      };
     pixCharge = { id: ch.id, txid: ch.txid };
   }
 
@@ -200,7 +216,7 @@ export async function finalizeSaleAction(
 
   let saleId = "";
   try {
-    saleId = await prisma.$transaction(async (tx) => {
+    saleId = await orgTx(s.org, async (tx) => {
       const sale = await tx.sale.create({
         data: {
           organizationId: s.org,
@@ -316,8 +332,7 @@ export type CustomerData = {
 };
 
 export type CustomerResult =
-  | { ok: true; customer: CustomerData }
-  | { ok: false; error: string };
+  { ok: true; customer: CustomerData } | { ok: false; error: string };
 
 /** Cadastra um cliente do espaço (usado no PDV durante a venda). */
 export async function createCustomerAction(
@@ -388,7 +403,9 @@ export async function quickCreateProductAction(input: {
   stock: number;
   barcode?: string;
   category?: string;
-}): Promise<{ ok: true; product: QuickProduct } | { ok: false; error: string }> {
+}): Promise<
+  { ok: true; product: QuickProduct } | { ok: false; error: string }
+> {
   const gate = await requirePermission("products.manage");
   if (!gate.ok) return { ok: false, error: gate.error };
   const s = gate.session;
@@ -403,11 +420,14 @@ export async function quickCreateProductAction(input: {
       select: { id: true },
     });
     if (dup)
-      return { ok: false, error: "Já existe um produto com esse código de barras." };
+      return {
+        ok: false,
+        error: "Já existe um produto com esse código de barras.",
+      };
   }
 
   const locationId = await resolveUserLocation(s.org, s.sub);
-  const created = await prisma.$transaction(async (tx) => {
+  const created = await orgTx(s.org, async (tx) => {
     const p = await tx.product.create({
       data: { organizationId: s.org, name, barcode, category, price, stock: 0 },
     });

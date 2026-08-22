@@ -1,5 +1,5 @@
 import "server-only";
-import { prisma } from "@/lib/db";
+import { prisma, orgTx } from "@/lib/db";
 import { anamneseTemplate } from "./anamnese-templates";
 
 /**
@@ -106,8 +106,7 @@ export async function listAnamnesePatients(
 }
 
 export type AnamneseResult =
-  | { ok: true; id: string }
-  | { ok: false; error: string };
+  { ok: true; id: string } | { ok: false; error: string };
 
 interface SaveInput {
   customerId: string;
@@ -151,13 +150,13 @@ export async function saveAnamnese(
   });
 
   if (existing) {
-    await prisma.$transaction([
-      prisma.anamneseItem.deleteMany({ where: { anamneseId: existing.id } }),
-      prisma.anamnese.update({
+    await orgTx(org, async (tx) => {
+      await tx.anamneseItem.deleteMany({ where: { anamneseId: existing.id } });
+      await tx.anamnese.update({
         where: { id: existing.id },
         data: { status, items: { create: items } },
-      }),
-    ]);
+      });
+    });
     return { ok: true, id: existing.id };
   }
 
@@ -165,17 +164,21 @@ export async function saveAnamnese(
   // @@unique(org, customer) impede recriar. Revive o antigo em vez de criar
   // (o `deletedAt` explícito no where escapa do filtro global de lib/db.ts).
   const soft = await prisma.anamnese.findFirst({
-    where: { organizationId: org, customerId: input.customerId, deletedAt: { not: null } },
+    where: {
+      organizationId: org,
+      customerId: input.customerId,
+      deletedAt: { not: null },
+    },
     select: { id: true },
   });
   if (soft) {
-    await prisma.$transaction([
-      prisma.anamneseItem.deleteMany({ where: { anamneseId: soft.id } }),
-      prisma.anamnese.update({
+    await orgTx(org, async (tx) => {
+      await tx.anamneseItem.deleteMany({ where: { anamneseId: soft.id } });
+      await tx.anamnese.update({
         where: { id: soft.id },
         data: { status, deletedAt: null, items: { create: items } },
-      }),
-    ]);
+      });
+    });
     return { ok: true, id: soft.id };
   }
 

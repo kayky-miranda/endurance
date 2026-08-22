@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { prisma } from "@/lib/db";
+import { prisma, orgTx } from "@/lib/db";
 import {
   requirePermission,
   hashPassword,
@@ -55,9 +55,8 @@ export async function createUserAction(input: CreateUserInput): Promise<R> {
   const session = gate.session;
 
   // Gate de assinatura: past_due / canceled / trial expirado bloqueiam mutação.
-  const { assertSubscriptionActive, checkSeatAvailability } = await import(
-    "@/lib/endurance/plan-limits"
-  );
+  const { assertSubscriptionActive, checkSeatAvailability } =
+    await import("@/lib/endurance/plan-limits");
   const sub = await assertSubscriptionActive(session.org);
   if (!sub.ok) return { ok: false, error: sub.error! };
 
@@ -230,8 +229,8 @@ export async function removeUserAction(userId: string): Promise<R> {
 
   // Exclusão LÓGICA: mantém o nome no histórico (vendas, caixa, auditoria),
   // bloqueia o login e libera o e-mail para um novo convite.
-  await prisma.$transaction([
-    prisma.user.update({
+  await orgTx(session.org, async (tx) => {
+    await tx.user.update({
       where: { id: target.id },
       data: {
         email: `deleted-${target.id.slice(-8)}@deleted.endurance.local`,
@@ -240,10 +239,10 @@ export async function removeUserAction(userId: string): Promise<R> {
         permissions: [],
         emailVerifiedAt: null,
       },
-    }),
-    prisma.passwordResetToken.deleteMany({ where: { userId: target.id } }),
-    prisma.emailVerifyToken.deleteMany({ where: { userId: target.id } }),
-  ]);
+    });
+    await tx.passwordResetToken.deleteMany({ where: { userId: target.id } });
+    await tx.emailVerifyToken.deleteMany({ where: { userId: target.id } });
+  });
   await logActivity(
     session,
     "user.delete",

@@ -1,4 +1,5 @@
 import "server-only";
+import { entrarNoEscopo } from "./db-rls";
 import { cache } from "react";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
@@ -50,8 +51,7 @@ export function sessionHasPermission(
 }
 
 export type PermissionCheck =
-  | { ok: true; session: SessionPayload }
-  | { ok: false; error: string };
+  { ok: true; session: SessionPayload } | { ok: false; error: string };
 
 /**
  * Guarda padrão das server actions mutantes: exige sessão válida, a permissão
@@ -80,9 +80,8 @@ export async function requirePermission(
   if (!allowedWhenDelinquent(permId)) {
     // Import dinâmico: plan-limits depende de db/billing e é carregado só
     // quando a checagem é necessária (mesmo padrão já usado em equipe-actions).
-    const { assertSubscriptionActive } = await import(
-      "@/lib/endurance/plan-limits"
-    );
+    const { assertSubscriptionActive } =
+      await import("@/lib/endurance/plan-limits");
     const sub = await assertSubscriptionActive(session.org);
     if (!sub.ok)
       return { ok: false, error: sub.error ?? "Assinatura indisponível." };
@@ -182,6 +181,13 @@ export async function getSession(): Promise<SessionPayload | null> {
   const store = await cookies();
   const claims = await verifySession(store.get(SESSION_COOKIE)?.value);
   if (!claims) return null;
+
+  // Escopo do RLS ANTES de reler o usuário. Parece circular e não é: o org
+  // vem do JWT, que é assinado, e a releitura abaixo continua sendo a prova.
+  // Um token que mentisse a organização passaria a não ACHAR o usuário (a
+  // política do banco filtra pela org carimbada), o que já é o resultado
+  // certo — a mesma recusa que a comparação explícita logo abaixo faz.
+  entrarNoEscopo(claims.org);
 
   const user = await loadUserForSession(claims.sub);
   // Usuário removido, movido de organização ou bloqueado → sem sessão válida.

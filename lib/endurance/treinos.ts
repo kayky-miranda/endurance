@@ -1,5 +1,5 @@
 import "server-only";
-import { prisma } from "@/lib/db";
+import { prisma, orgTx } from "@/lib/db";
 import { groupByDivision, type GroupedWorkout } from "./workout";
 
 /**
@@ -46,10 +46,18 @@ export async function listWorkoutPatients(
   });
   if (plans.length === 0) return [];
 
-  const byCustomer = new Map<string, { plans: number; hasActive: boolean; lastAt: Date }>();
+  const byCustomer = new Map<
+    string,
+    { plans: number; hasActive: boolean; lastAt: Date }
+  >();
   for (const p of plans) {
     const cur = byCustomer.get(p.customerId);
-    if (!cur) byCustomer.set(p.customerId, { plans: 1, hasActive: p.active, lastAt: p.updatedAt });
+    if (!cur)
+      byCustomer.set(p.customerId, {
+        plans: 1,
+        hasActive: p.active,
+        lastAt: p.updatedAt,
+      });
     else {
       cur.plans++;
       cur.hasActive = cur.hasActive || p.active;
@@ -113,8 +121,7 @@ export async function getPatientWorkoutsFull(
 }
 
 export type WorkoutResult =
-  | { ok: true; id: string }
-  | { ok: false; error: string };
+  { ok: true; id: string } | { ok: false; error: string };
 
 interface WorkoutInput {
   customerId: string;
@@ -189,9 +196,9 @@ export async function updateWorkout(
   if (items.length === 0)
     return { ok: false, error: "Adicione ao menos um exercício ao treino." };
 
-  await prisma.$transaction([
-    prisma.workoutItem.deleteMany({ where: { planId } }),
-    prisma.workoutPlan.update({
+  await orgTx(org, async (tx) => {
+    await tx.workoutItem.deleteMany({ where: { planId } });
+    await tx.workoutPlan.update({
       where: { id: planId },
       data: {
         title: (input.title ?? "").trim() || "Ficha de treino",
@@ -199,8 +206,8 @@ export async function updateWorkout(
         ...(input.active !== undefined ? { active: input.active } : {}),
         items: { create: items },
       },
-    }),
-  ]);
+    });
+  });
   return { ok: true, id: planId };
 }
 

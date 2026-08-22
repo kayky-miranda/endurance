@@ -1,6 +1,6 @@
 "use server";
 
-import { prisma } from "@/lib/db";
+import { prisma, orgTx } from "@/lib/db";
 import { getSession } from "@/lib/auth";
 import {
   NICHES,
@@ -36,9 +36,7 @@ export async function applyOnboardingAction(input: {
   if (!session) return { ok: false, error: "Sessão expirada. Entre de novo." };
 
   const valido = NICHES.some((n) => n.id === input.niche);
-  const niche: NicheId | "outro" = valido
-    ? (input.niche as NicheId)
-    : "outro";
+  const niche: NicheId | "outro" = valido ? (input.niche as NicheId) : "outro";
 
   // Valida contra o CATÁLOGO INTEIRO, não contra o ramo.
   //
@@ -60,7 +58,7 @@ export async function applyOnboardingAction(input: {
   ];
 
   try {
-    await prisma.$transaction(async (tx) => {
+    await orgTx(session.org, async (tx) => {
       await tx.organization.update({
         where: { id: session.org },
         data: {

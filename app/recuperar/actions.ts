@@ -1,6 +1,9 @@
 "use server";
 
-import { prisma } from "@/lib/db";
+// Conexão dono em todo o arquivo: recuperação de senha roda antes de haver
+// sessão. O e-mail e o hash do token são o que identificam o usuário; não há
+// empresa no contexto para o banco filtrar.
+import { prismaAdmin } from "@/lib/db";
 import { hit, clientIp } from "@/lib/rate-limit";
 import { generateToken, hashToken } from "@/lib/tokens";
 import { sendPasswordResetEmail } from "@/lib/email";
@@ -13,7 +16,9 @@ type Result = { ok: true } | { ok: false; error: string };
  * Solicita o link de recuperação. Por privacidade, NÃO informa se o e-mail
  * existe — devolve `{ok:true}` em qualquer caso para não permitir enumeração.
  */
-export async function requestPasswordResetAction(emailRaw: string): Promise<Result> {
+export async function requestPasswordResetAction(
+  emailRaw: string,
+): Promise<Result> {
   const email = (emailRaw ?? "").trim().toLowerCase();
   if (!email) return { ok: false, error: "Informe seu e-mail." };
 
@@ -21,17 +26,17 @@ export async function requestPasswordResetAction(emailRaw: string): Promise<Resu
   if (!(await hit(`reset:ip:${await clientIp()}`, 5, 10 * 60_000)).ok)
     return { ok: false, error: "Muitas tentativas. Aguarde alguns minutos." };
 
-  const user = await prisma.user.findUnique({ where: { email } });
+  const user = await prismaAdmin.user.findUnique({ where: { email } });
 
   if (user) {
     // Invalida tokens anteriores não usados (defesa em profundidade).
-    await prisma.passwordResetToken.updateMany({
+    await prismaAdmin.passwordResetToken.updateMany({
       where: { userId: user.id, usedAt: null },
       data: { usedAt: new Date() },
     });
 
     const { plain, hash } = generateToken();
-    await prisma.passwordResetToken.create({
+    await prismaAdmin.passwordResetToken.create({
       data: {
         userId: user.id,
         tokenHash: hash,
@@ -45,8 +50,13 @@ export async function requestPasswordResetAction(emailRaw: string): Promise<Resu
       token: plain,
     });
     if (!res.ok) {
-      logger.error("Reset de senha — falha no envio do e-mail", { userId: user.id });
-      return { ok: false, error: "Não consegui enviar o e-mail. Tente em alguns minutos." };
+      logger.error("Reset de senha — falha no envio do e-mail", {
+        userId: user.id,
+      });
+      return {
+        ok: false,
+        error: "Não consegui enviar o e-mail. Tente em alguns minutos.",
+      };
     }
   } else {
     // Pequeno atraso para igualar tempo de resposta (evita timing attack).
@@ -75,25 +85,27 @@ export async function resetPasswordAction(
     return { ok: false, error: "Muitas tentativas. Aguarde alguns minutos." };
 
   const tokenHash = hashToken(tokenPlain);
-  const token = await prisma.passwordResetToken.findUnique({ where: { tokenHash } });
+  const token = await prismaAdmin.passwordResetToken.findUnique({
+    where: { tokenHash },
+  });
   if (!token || token.usedAt || token.expiresAt < new Date())
     return { ok: false, error: "Link expirado ou já usado. Solicite outro." };
 
   const passwordHash = await hashPassword(newPassword);
 
   // Atomicidade: marca token como usado E atualiza a senha numa transação.
-  await prisma.$transaction([
-    prisma.user.update({
+  await prismaAdmin.$transaction([
+    prismaAdmin.user.update({
       where: { id: token.userId },
       data: { passwordHash },
     }),
-    prisma.passwordResetToken.update({
+    prismaAdmin.passwordResetToken.update({
       where: { id: token.id },
       data: { usedAt: new Date() },
     }),
     // Invalida outros tokens vivos do mesmo usuário (defesa: se o atacante
     // pediu reset e a vítima também, a vítima trocou — invalida o do atacante).
-    prisma.passwordResetToken.updateMany({
+    prismaAdmin.passwordResetToken.updateMany({
       where: { userId: token.userId, usedAt: null, id: { not: token.id } },
       data: { usedAt: new Date() },
     }),

@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/db";
+import { comEscopo } from "@/lib/db-rls";
 import { logger } from "@/lib/logger";
 import { hit, clientIp } from "@/lib/rate-limit";
 import { sendPaymentOverdueEmail } from "@/lib/email";
@@ -42,59 +43,72 @@ export async function POST(request: Request) {
 
   const event = String(body?.event ?? "");
   const orgId = String(
-    body?.payment?.externalReference ?? body?.subscription?.externalReference ?? "",
+    body?.payment?.externalReference ??
+      body?.subscription?.externalReference ??
+      "",
   );
   const status = mapAsaasEvent(event);
 
   if (status && orgId) {
-    // Toda a decisão (promover pendingPlan, renovar ciclo, inadimplência)
-    // vive no serviço — o webhook só valida, traduz o evento e delega.
-    let result;
-    try {
-      result = await applyGatewayEvent(orgId, status);
-    } catch (e) {
-      // Falha aqui significa assinatura parada silenciosamente — precisa
-      // chegar ao Sentry com contexto, e o 500 faz o Asaas reentregar.
-      logger.exception("Webhook billing — falha ao aplicar evento", e, {
+    // Escopo do RLS pela empresa que o payload aponta. O orgId vem de fora,
+    // mas o token do Asaas já foi conferido acima — e escopar por ele só
+    // ESTREITA o que o webhook alcança: o banco passa a recusar qualquer
+    // linha que não seja dessa empresa, inclusive se o payload mentisse.
+    const resultado = await comEscopo(orgId, async () => {
+      // Toda a decisão (promover pendingPlan, renovar ciclo, inadimplência)
+      // vive no serviço — o webhook só valida, traduz o evento e delega.
+      let result;
+      try {
+        result = await applyGatewayEvent(orgId, status);
+      } catch (e) {
+        // Falha aqui significa assinatura parada silenciosamente — precisa
+        // chegar ao Sentry com contexto, e o 500 faz o Asaas reentregar.
+        logger.exception("Webhook billing — falha ao aplicar evento", e, {
+          event,
+          orgId,
+          status,
+        });
+        // Sai do callback devolvendo a resposta; o handler a repassa. Um `return`
+        // solto aqui pararia só o callback e o webhook responderia 200 — o Asaas
+        // não reentregaria, e a assinatura ficaria parada em silêncio.
+        return Response.json({ ok: false }, { status: 500 });
+      }
+      logger.info("Webhook billing aplicado", {
         event,
         orgId,
         status,
+        rows: result.rows,
+        activatedPlan: result.activatedPlan,
+        verified: verify.verified,
       });
-      return Response.json({ ok: false }, { status: 500 });
-    }
-    logger.info("Webhook billing aplicado", {
-      event,
-      orgId,
-      status,
-      rows: result.rows,
-      activatedPlan: result.activatedPlan,
-      verified: verify.verified,
-    });
 
-    // Dunning: cobrança atrasada → avisa o dono por e-mail (best-effort;
-    // falha de e-mail não pode falhar o webhook, senão o gateway reentrega).
-    if (result.becamePastDue) {
-      try {
-        const [owner, org] = await Promise.all([
-          prisma.user.findFirst({
-            where: { organizationId: orgId, role: "OWNER" },
-            select: { name: true, email: true },
-          }),
-          prisma.organization.findUnique({
-            where: { id: orgId },
-            select: { name: true },
-          }),
-        ]);
-        if (owner)
-          await sendPaymentOverdueEmail({
-            to: owner.email,
-            name: owner.name,
-            orgName: org?.name ?? "seu espaço",
-          });
-      } catch (e) {
-        logger.exception("Dunning — falha ao enviar e-mail de atraso", e);
+      // Dunning: cobrança atrasada → avisa o dono por e-mail (best-effort;
+      // falha de e-mail não pode falhar o webhook, senão o gateway reentrega).
+      if (result.becamePastDue) {
+        try {
+          const [owner, org] = await Promise.all([
+            prisma.user.findFirst({
+              where: { organizationId: orgId, role: "OWNER" },
+              select: { name: true, email: true },
+            }),
+            prisma.organization.findUnique({
+              where: { id: orgId },
+              select: { name: true },
+            }),
+          ]);
+          if (owner)
+            await sendPaymentOverdueEmail({
+              to: owner.email,
+              name: owner.name,
+              orgName: org?.name ?? "seu espaço",
+            });
+        } catch (e) {
+          logger.exception("Dunning — falha ao enviar e-mail de atraso", e);
+        }
       }
-    }
+      return null;
+    });
+    if (resultado) return resultado;
   } else {
     logger.info("Webhook billing sem ação", { event, hasOrg: Boolean(orgId) });
   }

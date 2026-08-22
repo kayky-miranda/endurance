@@ -1,6 +1,6 @@
 import "server-only";
 import { createHash, randomBytes } from "node:crypto";
-import { prisma } from "@/lib/db";
+import { prisma, prismaAdmin } from "@/lib/db";
 
 /**
  * Chaves da API pública (/api/v1). Token no formato `edk_<48 hex>` — mostrado
@@ -63,14 +63,17 @@ export async function authenticateApiRequest(
   const token = auth.startsWith("Bearer ") ? auth.slice(7).trim() : "";
   if (!token.startsWith("edk_") || token.length < 20) return null;
 
-  const key = await prisma.apiKey.findUnique({
+  // Conexão dono: é esta consulta que DESCOBRE a empresa, então não há escopo
+  // para abrir antes dela. A busca é por hash de um segredo — o próprio token
+  // é a credencial, e o `keyHash` é único.
+  const key = await prismaAdmin.apiKey.findUnique({
     where: { keyHash: hashApiKey(token) },
     select: { id: true, organizationId: true, revokedAt: true },
   });
   if (!key || key.revokedAt) return null;
 
   // lastUsedAt melhor-esforço (não bloqueia a resposta).
-  prisma.apiKey
+  prismaAdmin.apiKey
     .update({ where: { id: key.id }, data: { lastUsedAt: new Date() } })
     .catch(() => {});
 

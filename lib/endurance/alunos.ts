@@ -1,5 +1,5 @@
 import "server-only";
-import { prisma } from "@/lib/db";
+import { prisma, orgTx } from "@/lib/db";
 import { money } from "./money";
 import { parsePage, pageMeta, PAGE_SIZE, type PageMeta } from "./pagination";
 import { isValidStudentStatus, type StudentStatus } from "./students";
@@ -30,13 +30,17 @@ export interface StudentDetail extends StudentRow {
 
 const toStatus = (s: string): StudentStatus =>
   isValidStudentStatus(s) ? s : "ativo";
-const dateInput = (d: Date | null) =>
-  d ? d.toISOString().slice(0, 10) : null;
+const dateInput = (d: Date | null) => (d ? d.toISOString().slice(0, 10) : null);
 
 export async function listStudents(
   org: string,
   opts: { term?: string; pagina?: string; status?: string } = {},
-): Promise<{ students: StudentRow[]; total: number; meta: PageMeta; counts: Record<StudentStatus, number> }> {
+): Promise<{
+  students: StudentRow[];
+  total: number;
+  meta: PageMeta;
+  counts: Record<StudentStatus, number>;
+}> {
   const page = parsePage(opts.pagina);
   const term = (opts.term ?? "").trim();
   const statusFilter = isValidStudentStatus(opts.status ?? "")
@@ -79,7 +83,11 @@ export async function listStudents(
     }),
   ]);
 
-  const counts: Record<StudentStatus, number> = { ativo: 0, inativo: 0, trancado: 0 };
+  const counts: Record<StudentStatus, number> = {
+    ativo: 0,
+    inativo: 0,
+    trancado: 0,
+  };
   for (const g of grouped) {
     if (isValidStudentStatus(g.status)) counts[g.status] = g._count._all;
   }
@@ -114,7 +122,13 @@ export async function getStudent(
       birthDate: true,
       enrolledAt: true,
       customer: {
-        select: { id: true, name: true, phone: true, email: true, document: true },
+        select: {
+          id: true,
+          name: true,
+          phone: true,
+          email: true,
+          document: true,
+        },
       },
     },
   });
@@ -136,8 +150,7 @@ export async function getStudent(
 }
 
 export type StudentResult =
-  | { ok: true; id: string }
-  | { ok: false; error: string };
+  { ok: true; id: string } | { ok: false; error: string };
 
 interface StudentInput {
   name: string;
@@ -187,7 +200,7 @@ export async function createStudent(
   const invalid = validate(input);
   if (invalid) return { ok: false, error: invalid };
 
-  const customerId = await prisma.$transaction(async (tx) => {
+  const customerId = await orgTx(org, async (tx) => {
     const customer = await tx.customer.create({
       data: {
         organizationId: org,
@@ -199,7 +212,11 @@ export async function createStudent(
       select: { id: true },
     });
     await tx.studentProfile.create({
-      data: { organizationId: org, customerId: customer.id, ...profileData(input) },
+      data: {
+        organizationId: org,
+        customerId: customer.id,
+        ...profileData(input),
+      },
     });
     return customer.id;
   });
@@ -221,8 +238,8 @@ export async function updateStudent(
   });
   if (!profile) return { ok: false, error: "Aluno não encontrado." };
 
-  await prisma.$transaction([
-    prisma.customer.update({
+  await orgTx(org, async (tx) => {
+    await tx.customer.update({
       where: { id: customerId },
       data: {
         name: input.name.trim(),
@@ -230,12 +247,12 @@ export async function updateStudent(
         email: (input.email ?? "").trim(),
         document: (input.document ?? "").trim(),
       },
-    }),
-    prisma.studentProfile.update({
+    });
+    await tx.studentProfile.update({
       where: { id: profile.id },
       data: profileData(input),
-    }),
-  ]);
+    });
+  });
   return { ok: true, id: customerId };
 }
 
@@ -251,6 +268,9 @@ export async function setStudentStatus(
     select: { id: true },
   });
   if (!profile) return { ok: false, error: "Aluno não encontrado." };
-  await prisma.studentProfile.update({ where: { id: profile.id }, data: { status } });
+  await prisma.studentProfile.update({
+    where: { id: profile.id },
+    data: { status },
+  });
   return { ok: true };
 }

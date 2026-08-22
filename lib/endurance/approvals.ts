@@ -1,5 +1,5 @@
 import "server-only";
-import { prisma } from "@/lib/db";
+import { prisma, orgTx } from "@/lib/db";
 import { money } from "./money";
 import { PAGE_SIZE, clampPage, pageMeta, type PageMeta } from "./pagination";
 
@@ -11,7 +11,10 @@ import { PAGE_SIZE, clampPage, pageMeta, type PageMeta } from "./pagination";
 
 export type ApprovalDecision = "aprovar" | "rejeitar" | "ajuste";
 
-const str = (v: unknown, max: number) => String(v ?? "").trim().slice(0, max);
+const str = (v: unknown, max: number) =>
+  String(v ?? "")
+    .trim()
+    .slice(0, max);
 const round2 = (n: number) => Math.round(n * 100) / 100;
 
 const fmtDateTime = (d: Date) =>
@@ -116,7 +119,10 @@ export async function listPendingApprovals(
     kpis: {
       pendentes: total,
       valorPendente: round2(
-        pendingAll.reduce((acc, a) => acc + money(a.requisition.estimatedTotal), 0),
+        pendingAll.reduce(
+          (acc, a) => acc + money(a.requisition.estimatedTotal),
+          0,
+        ),
       ),
       aprovadasMes: decided.filter((d) => d.status === "aprovado").length,
       rejeitadasMes: decided.filter((d) => d.status === "rejeitado").length,
@@ -150,15 +156,17 @@ export async function decideApproval(
 
   const approval = await prisma.purchaseApproval.findUnique({
     where: { id: approvalId },
-    include: { requisition: { select: { organizationId: true, status: true } } },
+    include: {
+      requisition: { select: { organizationId: true, status: true } },
+    },
   });
   if (!approval || approval.requisition.organizationId !== org)
     return { ok: false, error: "Aprovação não encontrada." };
   if (approval.status !== "pendente")
     return { ok: false, error: "Esta solicitação já foi decidida." };
 
-  await prisma.$transaction([
-    prisma.purchaseApproval.update({
+  await orgTx(org, async (tx) => {
+    await tx.purchaseApproval.update({
       where: { id: approvalId },
       data: {
         status: map.approval,
@@ -167,11 +175,11 @@ export async function decideApproval(
         note: str(note, 300),
         decidedAt: new Date(),
       },
-    }),
-    prisma.purchaseRequisition.update({
+    });
+    await tx.purchaseRequisition.update({
       where: { id: approval.requisitionId },
       data: { status: map.requisition },
-    }),
-  ]);
+    });
+  });
   return { ok: true };
 }

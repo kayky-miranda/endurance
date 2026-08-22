@@ -1,6 +1,6 @@
 import "server-only";
 import type { Prisma } from "@prisma/client";
-import { prisma, type Tx } from "@/lib/db";
+import { prisma, type Tx, orgTx } from "@/lib/db";
 import { PAGE_SIZE, clampPage, pageMeta, type PageMeta } from "./pagination";
 
 // ===========================================================================
@@ -31,22 +31,62 @@ export const STOCK_REASONS: StockReasonDef[] = [
   // Automáticos (gerados pelo sistema)
   { id: "saldo_inicial", label: "Saldo inicial", dir: "in", manual: false },
   { id: "venda", label: "Venda (PDV)", dir: "out", manual: false },
-  { id: "cancelamento_venda", label: "Cancelamento de venda", dir: "in", manual: false },
-  { id: "recebimento", label: "Recebimento de compra", dir: "in", manual: false },
-  { id: "importacao", label: "Importação em massa", dir: "both", manual: false },
+  {
+    id: "cancelamento_venda",
+    label: "Cancelamento de venda",
+    dir: "in",
+    manual: false,
+  },
+  {
+    id: "recebimento",
+    label: "Recebimento de compra",
+    dir: "in",
+    manual: false,
+  },
+  {
+    id: "importacao",
+    label: "Importação em massa",
+    dir: "both",
+    manual: false,
+  },
   // Manuais (lançados pelo operador)
   { id: "ajuste_entrada", label: "Ajuste (entrada)", dir: "in", manual: true },
   { id: "ajuste_saida", label: "Ajuste (saída)", dir: "out", manual: true },
-  { id: "devolucao_cliente", label: "Devolução de cliente", dir: "in", manual: true },
-  { id: "devolucao_fornecedor", label: "Devolução ao fornecedor", dir: "out", manual: true },
+  {
+    id: "devolucao_cliente",
+    label: "Devolução de cliente",
+    dir: "in",
+    manual: true,
+  },
+  {
+    id: "devolucao_fornecedor",
+    label: "Devolução ao fornecedor",
+    dir: "out",
+    manual: true,
+  },
   { id: "perda", label: "Perda", dir: "out", manual: true },
   { id: "avaria", label: "Avaria", dir: "out", manual: true },
   { id: "consumo_interno", label: "Consumo interno", dir: "out", manual: true },
   { id: "producao", label: "Produção (entrada)", dir: "in", manual: true },
-  { id: "consumo_materia_prima", label: "Consumo de matéria-prima", dir: "out", manual: true },
-  { id: "transferencia", label: "Transferência entre depósitos", dir: "both", manual: false },
+  {
+    id: "consumo_materia_prima",
+    label: "Consumo de matéria-prima",
+    dir: "out",
+    manual: true,
+  },
+  {
+    id: "transferencia",
+    label: "Transferência entre depósitos",
+    dir: "both",
+    manual: false,
+  },
   // Gerado ao efetivar uma conferência de estoque aprovada (ajuste de inventário).
-  { id: "inventario", label: "Ajuste de inventário", dir: "both", manual: false },
+  {
+    id: "inventario",
+    label: "Ajuste de inventário",
+    dir: "both",
+    manual: false,
+  },
 ];
 
 const REASON_BY_ID = new Map(STOCK_REASONS.map((r) => [r.id, r]));
@@ -91,7 +131,10 @@ async function defaultLocationTx(tx: Tx, org: string): Promise<string> {
     orderBy: { createdAt: "asc" },
   });
   if (any) {
-    await tx.location.update({ where: { id: any.id }, data: { isDefault: true } });
+    await tx.location.update({
+      where: { id: any.id },
+      data: { isDefault: true },
+    });
     return any.id;
   }
   const created = await tx.location.create({
@@ -208,9 +251,13 @@ export async function transferStock(
   },
 ): Promise<{ ok: boolean; error?: string }> {
   const qty = Math.trunc(Number(input.quantity) || 0);
-  if (qty <= 0) return { ok: false, error: "Informe uma quantidade maior que zero." };
+  if (qty <= 0)
+    return { ok: false, error: "Informe uma quantidade maior que zero." };
   if (input.fromLocationId === input.toLocationId)
-    return { ok: false, error: "Origem e destino devem ser locais diferentes." };
+    return {
+      ok: false,
+      error: "Origem e destino devem ser locais diferentes.",
+    };
 
   const locs = await prisma.location.findMany({
     where: {
@@ -226,7 +273,7 @@ export async function transferStock(
   const label = `${nameOf(input.fromLocationId)} → ${nameOf(input.toLocationId)}`;
 
   try {
-    await prisma.$transaction(async (tx) => {
+    await orgTx(org, async (tx) => {
       await applyStockMovement(tx, {
         organizationId: org,
         productId: input.productId,
@@ -283,15 +330,18 @@ export async function recordManualMovement(
   if (!def || !def.manual)
     return { ok: false, error: "Motivo de movimentação inválido." };
   const qty = Math.trunc(Number(input.quantity) || 0);
-  if (qty <= 0) return { ok: false, error: "Informe uma quantidade maior que zero." };
+  if (qty <= 0)
+    return { ok: false, error: "Informe uma quantidade maior que zero." };
 
-  const prod = await prisma.product.findUnique({ where: { id: input.productId } });
+  const prod = await prisma.product.findUnique({
+    where: { id: input.productId },
+  });
   if (!prod || prod.organizationId !== org)
     return { ok: false, error: "Produto não encontrado." };
 
   const delta = def.dir === "out" ? -qty : qty;
   try {
-    const r = await prisma.$transaction((tx) =>
+    const r = await orgTx(org, (tx) =>
       applyStockMovement(tx, {
         organizationId: org,
         productId: input.productId,
@@ -305,7 +355,8 @@ export async function recordManualMovement(
     );
     return { ok: true, ...r };
   } catch (e) {
-    if (e instanceof InsufficientStockError) return { ok: false, error: e.message };
+    if (e instanceof InsufficientStockError)
+      return { ok: false, error: e.message };
     throw e;
   }
 }
@@ -348,7 +399,12 @@ const DOC_LABEL: Record<string, string> = {
 
 export async function listStockMovements(
   org: string,
-  opts: { productId?: string; type?: string; reason?: string; page?: number } = {},
+  opts: {
+    productId?: string;
+    type?: string;
+    reason?: string;
+    page?: number;
+  } = {},
 ): Promise<StockLedgerResult> {
   const type = ["entrada", "saida", "ajuste"].includes(String(opts.type))
     ? opts.type
@@ -357,7 +413,9 @@ export async function listStockMovements(
     organizationId: org,
     ...(opts.productId ? { productId: opts.productId } : {}),
     ...(type ? { type } : {}),
-    ...(opts.reason && REASON_BY_ID.has(opts.reason) ? { reason: opts.reason } : {}),
+    ...(opts.reason && REASON_BY_ID.has(opts.reason)
+      ? { reason: opts.reason }
+      : {}),
   };
 
   const total = await prisma.stockMovement.count({ where });
@@ -399,7 +457,7 @@ export async function listStockMovements(
       balanceAfter: m.balanceAfter,
       document: m.refId
         ? `${DOC_LABEL[m.refType] ?? m.refType} ${m.refType === "sale" || m.refType === "receipt" ? "#" + m.refId.slice(-6).toUpperCase() : ""}`.trim()
-        : DOC_LABEL[m.refType] ?? "—",
+        : (DOC_LABEL[m.refType] ?? "—"),
       user: m.userName || "Sistema",
       note: m.note,
     })),

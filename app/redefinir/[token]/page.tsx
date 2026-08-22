@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
-import { prisma } from "@/lib/db";
+// Conexão dono: valida o token de redefinição antes de qualquer sessão.
+import { prismaAdmin } from "@/lib/db";
 import { hashToken } from "@/lib/tokens";
 import RedefinirForm from "./redefinir-form";
 
@@ -14,7 +15,7 @@ export default async function RedefinirPage({
 }) {
   const { token } = await params;
   const tokenHash = hashToken(token);
-  const found = await prisma.passwordResetToken.findUnique({
+  const found = await prismaAdmin.passwordResetToken.findUnique({
     where: { tokenHash },
     select: { usedAt: true, expiresAt: true },
   });
@@ -43,7 +44,10 @@ export default async function RedefinirPage({
             </p>
             <p className="mt-1 text-sm text-rose-800 dark:text-rose-200">
               Solicite um novo link em{" "}
-              <a href="/recuperar" className="underline underline-offset-2 font-medium">
+              <a
+                href="/recuperar"
+                className="underline underline-offset-2 font-medium"
+              >
                 Recuperar senha
               </a>
               .
