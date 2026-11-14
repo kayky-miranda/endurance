@@ -40,7 +40,9 @@ export function createMetaCloudProvider(deps: MetaCloudDeps): WhatsAppProvider {
   const fetchImpl = deps.fetchImpl ?? fetch;
   const base = deps.baseUrl.replace(/\/$/, "");
 
-  async function post(payload: Record<string, unknown>): Promise<WhatsAppSendResult> {
+  async function post(
+    payload: Record<string, unknown>,
+  ): Promise<WhatsAppSendResult> {
     try {
       const res = await fetchImpl(`${base}/${deps.phoneNumberId}/messages`, {
         method: "POST",
@@ -75,7 +77,8 @@ export function createMetaCloudProvider(deps: MetaCloudDeps): WhatsAppProvider {
 
     async sendText(to: string, body: string): Promise<WhatsAppSendResult> {
       const phone = normalizePhoneBR(to);
-      if (!phone) return { ok: false, error: "Telefone do destinatário inválido." };
+      if (!phone)
+        return { ok: false, error: "Telefone do destinatário inválido." };
       return post({
         to: phone,
         type: "text",
@@ -89,7 +92,8 @@ export function createMetaCloudProvider(deps: MetaCloudDeps): WhatsAppProvider {
       vars: string[],
     ): Promise<WhatsAppSendResult> {
       const phone = normalizePhoneBR(to);
-      if (!phone) return { ok: false, error: "Telefone do destinatário inválido." };
+      if (!phone)
+        return { ok: false, error: "Telefone do destinatário inválido." };
       const components = vars.length
         ? [
             {

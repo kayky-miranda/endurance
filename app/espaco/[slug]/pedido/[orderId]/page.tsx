@@ -113,7 +113,9 @@ export default async function PedidoPage({
         )}
 
         <p className="mt-8 border-t border-slate-200 pt-3 text-center text-[11px] text-slate-400">
-          {[marca, "pedido de compra ao fornecedor."].filter(Boolean).join(" — ")}
+          {[marca, "pedido de compra ao fornecedor."]
+            .filter(Boolean)
+            .join(" — ")}
         </p>
       </div>
     </div>

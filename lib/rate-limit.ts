@@ -82,7 +82,10 @@ async function hitRedis(
     const count = Number(data?.[0]?.result ?? 0);
     if (count > limit) {
       const resetAt = (windowStart + 1) * windowMs;
-      return { ok: false, retryAfterSec: Math.ceil((resetAt - Date.now()) / 1000) };
+      return {
+        ok: false,
+        retryAfterSec: Math.ceil((resetAt - Date.now()) / 1000),
+      };
     }
     return { ok: true, retryAfterSec: 0 };
   } catch (e) {
@@ -99,7 +102,8 @@ async function hitRedis(
  * saem do mesmo IP em minutos. Nunca ativa em produção, mesmo com a env.
  */
 const RELAXED =
-  process.env.RATE_LIMIT_RELAXED === "1" && process.env.NODE_ENV !== "production";
+  process.env.RATE_LIMIT_RELAXED === "1" &&
+  process.env.NODE_ENV !== "production";
 
 /** Consome 1 tentativa da janela e diz se ainda está dentro do limite. */
 export async function hit(

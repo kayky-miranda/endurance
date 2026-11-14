@@ -14,9 +14,15 @@ export interface CidCode {
 
 export const CID10_CATALOG: CidCode[] = [
   // Infecciosas
-  { code: "A09", description: "Diarreia e gastroenterite de origem infecciosa presumível" },
+  {
+    code: "A09",
+    description: "Diarreia e gastroenterite de origem infecciosa presumível",
+  },
   { code: "A90", description: "Dengue clássico" },
-  { code: "B34.2", description: "Infecção por coronavírus de localização não especificada" },
+  {
+    code: "B34.2",
+    description: "Infecção por coronavírus de localização não especificada",
+  },
   { code: "B01", description: "Varicela" },
   { code: "B02", description: "Herpes-zóster" },
   // Neoplasias
@@ -31,7 +37,10 @@ export const CID10_CATALOG: CidCode[] = [
   { code: "E10", description: "Diabetes mellitus tipo 1" },
   { code: "E11", description: "Diabetes mellitus tipo 2" },
   { code: "E66", description: "Obesidade" },
-  { code: "E78", description: "Distúrbios do metabolismo de lipoproteínas (dislipidemia)" },
+  {
+    code: "E78",
+    description: "Distúrbios do metabolismo de lipoproteínas (dislipidemia)",
+  },
   { code: "E86", description: "Depleção de volume (desidratação)" },
   // Transtornos mentais
   { code: "F32", description: "Episódio depressivo" },
@@ -39,7 +48,10 @@ export const CID10_CATALOG: CidCode[] = [
   { code: "F41", description: "Outros transtornos ansiosos" },
   { code: "F41.0", description: "Transtorno de pânico" },
   { code: "F41.1", description: "Ansiedade generalizada" },
-  { code: "F43", description: "Reações ao stress grave e transtornos de adaptação" },
+  {
+    code: "F43",
+    description: "Reações ao stress grave e transtornos de adaptação",
+  },
   { code: "F50", description: "Transtornos da alimentação" },
   { code: "F90", description: "Transtornos hipercinéticos (TDAH)" },
   // Neurológicas
@@ -68,9 +80,15 @@ export const CID10_CATALOG: CidCode[] = [
   { code: "K21", description: "Doença de refluxo gastroesofágico" },
   { code: "K29", description: "Gastrite e duodenite" },
   { code: "K30", description: "Dispepsia funcional" },
-  { code: "K52", description: "Outras gastroenterites e colites não infecciosas" },
+  {
+    code: "K52",
+    description: "Outras gastroenterites e colites não infecciosas",
+  },
   { code: "K58", description: "Síndrome do intestino irritável" },
-  { code: "K59", description: "Outros transtornos funcionais do intestino (constipação)" },
+  {
+    code: "K59",
+    description: "Outros transtornos funcionais do intestino (constipação)",
+  },
   // Pele
   { code: "L20", description: "Dermatite atópica" },
   { code: "L23", description: "Dermatite alérgica de contato" },
@@ -83,8 +101,14 @@ export const CID10_CATALOG: CidCode[] = [
   { code: "M79.1", description: "Mialgia" },
   { code: "M75", description: "Lesões do ombro" },
   // Geniturinárias
-  { code: "N39.0", description: "Infecção do trato urinário de localização não especificada" },
-  { code: "N76", description: "Outras afecções inflamatórias da vagina e da vulva" },
+  {
+    code: "N39.0",
+    description: "Infecção do trato urinário de localização não especificada",
+  },
+  {
+    code: "N76",
+    description: "Outras afecções inflamatórias da vagina e da vulva",
+  },
   // Gravidez
   { code: "Z34", description: "Supervisão de gravidez normal" },
   // Sintomas / sinais
@@ -102,17 +126,16 @@ export const CID10_CATALOG: CidCode[] = [
   // Nutrição
   { code: "E43", description: "Desnutrição proteico-calórica grave" },
   { code: "E44", description: "Desnutrição proteico-calórica moderada e leve" },
-  { code: "E46", description: "Desnutrição proteico-calórica não especificada" },
+  {
+    code: "E46",
+    description: "Desnutrição proteico-calórica não especificada",
+  },
   { code: "R63.4", description: "Perda de peso anormal" },
   { code: "R63.5", description: "Ganho de peso anormal" },
 ];
 
 const norm = (s: string) =>
-  s
-    .normalize("NFD")
-    .replace(/[̀-ͯ]/g, "")
-    .toLowerCase()
-    .trim();
+  s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();
 
 /** Busca por código (prefixo) ou descrição (substring), sem acento. */
 export function searchCid(term: string, limit = 12): CidCode[] {
@@ -122,7 +145,10 @@ export function searchCid(term: string, limit = 12): CidCode[] {
   const byDesc: CidCode[] = [];
   for (const c of CID10_CATALOG) {
     const code = norm(c.code);
-    if (code.startsWith(q) || c.code.toLowerCase().replace(".", "").startsWith(q.replace(".", "")))
+    if (
+      code.startsWith(q) ||
+      c.code.toLowerCase().replace(".", "").startsWith(q.replace(".", ""))
+    )
       byCode.push(c);
     else if (norm(c.description).includes(q)) byDesc.push(c);
   }

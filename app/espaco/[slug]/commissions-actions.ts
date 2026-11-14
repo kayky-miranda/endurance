@@ -10,7 +10,8 @@ import {
 
 /** Configuração de comissão — gate settings.general (é config de gestão). */
 
-export type CommissionActionResult = { ok: true } | { ok: false; error: string };
+export type CommissionActionResult =
+  { ok: true } | { ok: false; error: string };
 
 export async function setCommissionPercentAction(
   userId: string,
@@ -21,7 +22,12 @@ export async function setCommissionPercentAction(
   const s = gate.session;
   const res = await setCommissionPercent(s.org, userId, Number(percent));
   if (!res.ok) return res;
-  await logActivity(s, "commission.set", `Definiu comissão de ${percent}% para um profissional`, userId);
+  await logActivity(
+    s,
+    "commission.set",
+    `Definiu comissão de ${percent}% para um profissional`,
+    userId,
+  );
   revalidatePath(`/espaco/${s.slug}`);
   return { ok: true };
 }
@@ -35,7 +41,12 @@ export async function setProfessionalCouncilAction(
   const s = gate.session;
   const res = await setProfessionalCouncil(s.org, userId, council);
   if (!res.ok) return res;
-  await logActivity(s, "professional.council", "Definiu o registro (conselho) de um profissional", userId);
+  await logActivity(
+    s,
+    "professional.council",
+    "Definiu o registro (conselho) de um profissional",
+    userId,
+  );
   revalidatePath(`/espaco/${s.slug}`);
   return { ok: true };
 }

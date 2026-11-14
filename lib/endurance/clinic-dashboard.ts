@@ -1,10 +1,7 @@
 import "server-only";
 import { prisma } from "@/lib/db";
 import { money } from "./money";
-import {
-  isBlockingStatus,
-  type AppointmentStatus,
-} from "./scheduling";
+import { isBlockingStatus, type AppointmentStatus } from "./scheduling";
 
 /**
  * Painel da clínica (nichos de saúde): agrega a Agenda (Appointment) e o
@@ -16,7 +13,11 @@ import {
  */
 
 /** Nichos que usam o painel clínico em vez do painel de varejo. */
-export const HEALTH_NICHES = new Set(["nutricionista", "psicologia", "clinica"]);
+export const HEALTH_NICHES = new Set([
+  "nutricionista",
+  "psicologia",
+  "clinica",
+]);
 export function isHealthNiche(niche: string): boolean {
   return HEALTH_NICHES.has(niche);
 }
@@ -107,11 +108,17 @@ export async function getClinicDashboard(
   const [todays, period, faturamentoMesAgg, novosMes, novosHoje] =
     await Promise.all([
       prisma.appointment.findMany({
-        where: { organizationId: org, startsAt: { gte: todayStart, lt: todayEnd } },
+        where: {
+          organizationId: org,
+          startsAt: { gte: todayStart, lt: todayEnd },
+        },
         orderBy: { startsAt: "asc" },
       }),
       prisma.appointment.findMany({
-        where: { organizationId: org, startsAt: { gte: periodStart, lt: todayEnd } },
+        where: {
+          organizationId: org,
+          startsAt: { gte: periodStart, lt: todayEnd },
+        },
         select: {
           status: true,
           price: true,
@@ -170,7 +177,11 @@ export async function getClinicDashboard(
       if (a.professionalId) professionalsToday.add(a.professionalId);
     }
     // Em andamento: agora dentro do intervalo, ainda não finalizada.
-    if ((status === "confirmado" || status === "agendado") && nowMs >= start && nowMs < end)
+    if (
+      (status === "confirmado" || status === "agendado") &&
+      nowMs >= start &&
+      nowMs < end
+    )
       today.emAndamento++;
     // Aguardando: confirmada, horário já começou, ainda não atendida.
     if (status === "confirmado" && nowMs >= start) today.aguardando++;
@@ -181,7 +192,8 @@ export async function getClinicDashboard(
     .filter(
       (a) =>
         a.startsAt.getTime() >= nowMs &&
-        (asStatus(a.status) === "agendado" || asStatus(a.status) === "confirmado"),
+        (asStatus(a.status) === "agendado" ||
+          asStatus(a.status) === "confirmado"),
     )
     .slice(0, 6)
     .map((a) => ({
@@ -205,7 +217,10 @@ export async function getClinicDashboard(
     cancelado: 0,
   };
   const rankMap = new Map<string, { atendidos: number; faturamento: number }>();
-  const dayBuckets = new Map<string, { agendados: number; atendidos: number }>();
+  const dayBuckets = new Map<
+    string,
+    { agendados: number; atendidos: number }
+  >();
 
   // Sementes dos 14 dias do gráfico (para dias sem consulta aparecerem zerados).
   for (let i = 13; i >= 0; i--) {
@@ -238,7 +253,8 @@ export async function getClinicDashboard(
   }
 
   const finalizadas = periodAtendidos + periodFaltas;
-  const taxaFaltas = finalizadas > 0 ? round1((periodFaltas / finalizadas) * 100) : 0;
+  const taxaFaltas =
+    finalizadas > 0 ? round1((periodFaltas / finalizadas) * 100) : 0;
 
   const capacity = Math.max(1, professionalsToday.size) * WORKDAY_MINUTES;
   const taxaOcupacao = Math.min(100, round1((bookedMinutes / capacity) * 100));
@@ -258,7 +274,9 @@ export async function getClinicDashboard(
     atendidos: v.atendidos,
   }));
 
-  const statusMix: StatusSlice[] = (Object.keys(statusCount) as AppointmentStatus[])
+  const statusMix: StatusSlice[] = (
+    Object.keys(statusCount) as AppointmentStatus[]
+  )
     .map((status) => ({ status, count: statusCount[status] }))
     .filter((s) => s.count > 0);
 
@@ -281,7 +299,10 @@ export async function getClinicDashboard(
       message: `Taxa de faltas alta no período: ${taxaFaltas}%.`,
     });
   if (today.total === 0)
-    alertas.push({ level: "info", message: "Nenhuma consulta agendada para hoje." });
+    alertas.push({
+      level: "info",
+      message: "Nenhuma consulta agendada para hoje.",
+    });
 
   return {
     today,

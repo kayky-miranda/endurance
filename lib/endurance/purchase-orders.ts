@@ -11,7 +11,10 @@ import { PAGE_SIZE, clampPage, pageMeta, type PageMeta } from "./pagination";
 // "Recebimento". Tudo escopado por organizationId.
 // ---------------------------------------------------------------------------
 
-const str = (v: unknown, max: number) => String(v ?? "").trim().slice(0, max);
+const str = (v: unknown, max: number) =>
+  String(v ?? "")
+    .trim()
+    .slice(0, max);
 const round2 = (n: number) => Math.round(n * 100) / 100;
 
 const fmtDate = (d: Date | null) =>
@@ -70,7 +73,10 @@ export async function generateFromQuotation(
   if (!q || q.organizationId !== org)
     return { ok: false, error: "Cotação não encontrada." };
   if (q.status !== "fechada" || !q.winnerSupplierId)
-    return { ok: false, error: "A cotação precisa estar fechada com um vencedor." };
+    return {
+      ok: false,
+      error: "A cotação precisa estar fechada com um vencedor.",
+    };
   if (q.orders.length > 0) return { ok: true, id: q.orders[0].id };
 
   const winner = q.suppliers.find((s) => s.supplierId === q.winnerSupplierId);
@@ -140,7 +146,9 @@ export async function listPurchaseOrders(
   org: string,
   opts: { status?: string; page?: number } = {},
 ): Promise<PoListResult> {
-  const status = PO_STATUSES.includes(opts.status as PoStatus) ? opts.status : "";
+  const status = PO_STATUSES.includes(opts.status as PoStatus)
+    ? opts.status
+    : "";
   const where = { organizationId: org, ...(status ? { status } : {}) };
   const total = await prisma.purchaseOrder.count({ where });
   const page = clampPage(opts.page, total);
@@ -177,7 +185,10 @@ export async function listPurchaseOrders(
     kpis: {
       abertos: all.filter((o) => o.status === "aberto").length,
       emAndamento: all.filter(
-        (o) => o.status === "enviado" || o.status === "confirmado" || o.status === "parcial",
+        (o) =>
+          o.status === "enviado" ||
+          o.status === "confirmado" ||
+          o.status === "parcial",
       ).length,
       recebidos: all.filter((o) => o.status === "recebido").length,
       valorAberto: round2(
@@ -281,7 +292,10 @@ export async function confirmOrder(
   const o = await loadOrder(org, id);
   if (!o) return { ok: false, error: "Pedido não encontrado." };
   if (o.status !== "aberto" && o.status !== "enviado")
-    return { ok: false, error: "Só pedidos abertos ou enviados podem ser confirmados." };
+    return {
+      ok: false,
+      error: "Só pedidos abertos ou enviados podem ser confirmados.",
+    };
   await prisma.purchaseOrder.update({
     where: { id },
     data: { status: "confirmado", confirmedAt: new Date() },

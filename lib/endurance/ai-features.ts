@@ -36,7 +36,10 @@ export type BilledAiFeature = (typeof BILLED_AI_FEATURES)[number];
  * bloquearia a entrada de um cliente novo. `marketing_carousel` tem créditos
  * próprios, na assinatura de marketing.
  */
-export const UNBILLED_AI_FEATURES = ["onboarding", "marketing_carousel"] as const;
+export const UNBILLED_AI_FEATURES = [
+  "onboarding",
+  "marketing_carousel",
+] as const;
 
 export type UnbilledAiFeature = (typeof UNBILLED_AI_FEATURES)[number];
 

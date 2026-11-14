@@ -14,8 +14,7 @@ import {
 /** Ações do Cadastro de alunos. Gate `alunos.manage` em toda mutação. */
 
 export type StudentActionResult =
-  | { ok: true; id?: string }
-  | { ok: false; error: string };
+  { ok: true; id?: string } | { ok: false; error: string };
 
 interface StudentPayload {
   id?: string; // customerId (edição)
@@ -70,7 +69,12 @@ export async function setStudentStatusAction(
   const s = gate.session;
   const res = await setStudentStatus(s.org, customerId, status);
   if (!res.ok) return { ok: false, error: res.error ?? "Falha." };
-  await logActivity(s, "student.status", `Alterou a situação de um aluno para ${status}`, customerId);
+  await logActivity(
+    s,
+    "student.status",
+    `Alterou a situação de um aluno para ${status}`,
+    customerId,
+  );
   revalidatePath(`/espaco/${s.slug}/m/alunos`);
   return { ok: true };
 }

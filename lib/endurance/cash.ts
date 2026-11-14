@@ -131,7 +131,10 @@ export async function getCaixaOverview(
   const open = await getOpenSession(org, userId);
   let openView: OpenSessionView | null = null;
   if (open) {
-    const breakdown = await computeBreakdown(open.id, money(open.openingAmount));
+    const breakdown = await computeBreakdown(
+      open.id,
+      money(open.openingAmount),
+    );
     const movements = await prisma.cashMovement.findMany({
       where: { sessionId: open.id },
       orderBy: { createdAt: "desc" },
@@ -222,11 +225,15 @@ export async function openCash(
   openingAmount: number,
 ): Promise<{ ok: boolean; error?: string }> {
   const existing = await getOpenSession(org, userId);
-  if (existing)
-    return { ok: false, error: "Você já tem um caixa aberto." };
+  if (existing) return { ok: false, error: "Você já tem um caixa aberto." };
   const amount = Math.max(0, round2(Number(openingAmount) || 0));
   await prisma.cashSession.create({
-    data: { organizationId: org, userId, openingAmount: amount, status: "aberto" },
+    data: {
+      organizationId: org,
+      userId,
+      openingAmount: amount,
+      status: "aberto",
+    },
   });
   return { ok: true };
 }
@@ -241,7 +248,8 @@ export async function addMovement(
   const open = await getOpenSession(org, userId);
   if (!open) return { ok: false, error: "Você não tem caixa aberto." };
   const value = round2(Number(amount) || 0);
-  if (value <= 0) return { ok: false, error: "Informe um valor maior que zero." };
+  if (value <= 0)
+    return { ok: false, error: "Informe um valor maior que zero." };
   if (type !== "suprimento" && type !== "sangria")
     return { ok: false, error: "Tipo inválido." };
   if (type === "sangria") {

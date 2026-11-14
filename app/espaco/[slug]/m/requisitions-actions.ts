@@ -54,7 +54,12 @@ export async function updateRequisitionAction(
   const res = await updateRequisition(s.org, id, input);
   if (res.ok) {
     rev(s.slug);
-    await logActivity(s, "requisition.update", "Editou uma solicitação de compra", id);
+    await logActivity(
+      s,
+      "requisition.update",
+      "Editou uma solicitação de compra",
+      id,
+    );
   }
   return res;
 }
@@ -84,7 +89,12 @@ export async function deleteRequisitionAction(id: string): Promise<R> {
   const res = await deleteRequisition(s.org, id);
   if (res.ok) {
     rev(s.slug);
-    await logActivity(s, "requisition.delete", "Excluiu uma solicitação de compra", id);
+    await logActivity(
+      s,
+      "requisition.delete",
+      "Excluiu uma solicitação de compra",
+      id,
+    );
   }
   return res;
 }
@@ -112,7 +122,9 @@ export async function createCostCenterAction(input: {
     await logActivity(
       s,
       "costcenter.create",
-      `Cadastrou centro de custo ${String(input.name ?? "").trim().slice(0, 60)}`,
+      `Cadastrou centro de custo ${String(input.name ?? "")
+        .trim()
+        .slice(0, 60)}`,
     );
   }
   return res;

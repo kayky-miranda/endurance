@@ -1,5 +1,9 @@
 import "server-only";
-import { renderCarouselHTML, CAROUSEL_VIEW_WIDTH, CAROUSEL_VIEW_HEIGHT } from "./carousel-html";
+import {
+  renderCarouselHTML,
+  CAROUSEL_VIEW_WIDTH,
+  CAROUSEL_VIEW_HEIGHT,
+} from "./carousel-html";
 import { putObject } from "@/lib/storage";
 import type { SlideData, BrandKitData } from "./types";
 
@@ -66,7 +70,12 @@ export async function renderCarouselToPNGs(
       await page.waitForTimeout(200);
 
       const buf = await page.screenshot({
-        clip: { x: 0, y: 0, width: CAROUSEL_VIEW_WIDTH, height: CAROUSEL_VIEW_HEIGHT },
+        clip: {
+          x: 0,
+          y: 0,
+          width: CAROUSEL_VIEW_WIDTH,
+          height: CAROUSEL_VIEW_HEIGHT,
+        },
       });
       const { url } = await putObject(
         `campaigns/${campaignId}/slide_${i + 1}.png`,

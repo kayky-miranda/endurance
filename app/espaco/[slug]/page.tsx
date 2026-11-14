@@ -241,7 +241,11 @@ export default async function EspacoPage({
         </>
       )}
 
-      <ToolGrid title="O essencial — todo negócio usa" slug={slug} modules={core} />
+      <ToolGrid
+        title="O essencial — todo negócio usa"
+        slug={slug}
+        modules={core}
+      />
       {niche.length > 0 && (
         <ToolGrid
           title={`Feito para ${ws.nicheLabel}`}
@@ -263,8 +267,8 @@ function NoDashboardAccess() {
         Acesso restrito
       </h2>
       <p className="mx-auto mt-1 max-w-sm text-sm text-slate-500 dark:text-slate-400">
-        Você não tem permissão para ver a Visão geral e ainda não há nenhuma área
-        liberada para o seu perfil. Fale com o administrador do espaço.
+        Você não tem permissão para ver a Visão geral e ainda não há nenhuma
+        área liberada para o seu perfil. Fale com o administrador do espaço.
       </p>
     </div>
   );

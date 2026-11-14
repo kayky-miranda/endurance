@@ -39,7 +39,10 @@ function cssColor(v: unknown, padrao = "#6366F1"): string {
  * aspas e chaves são exatamente o que permitia sair do `font-family`.
  */
 function cssFont(v: unknown): string {
-  const limpo = String(v ?? "").replace(/[^A-Za-z0-9 ]/g, "").trim().slice(0, 40);
+  const limpo = String(v ?? "")
+    .replace(/[^A-Za-z0-9 ]/g, "")
+    .trim()
+    .slice(0, 40);
   return limpo || "Plus Jakarta Sans";
 }
 
@@ -146,7 +149,11 @@ function renderSlide(s: SlideData, brand: BrandKitData): string {
   const isHero = s.layout === "hero";
   const isCta = s.layout === "cta";
   const tagClass = isLight ? "tag-light" : isDark ? "tag-dark" : "tag-grad";
-  const hlClass = isLight ? "headline-light" : isDark ? "headline-dark" : "headline-grad";
+  const hlClass = isLight
+    ? "headline-light"
+    : isDark
+      ? "headline-dark"
+      : "headline-grad";
   const bodyClass = isLight ? "body-light" : isDark ? "body-dark" : "body-grad";
   const showArrow = s.index < TOTAL - 1;
 
@@ -179,14 +186,18 @@ function renderSlide(s: SlideData, brand: BrandKitData): string {
     inner = `
       <span class="${tagClass} sans">${esc(s.tag || "COMO FUNCIONA")}</span>
       <h2 class="serif ${hlClass}" style="font-size:24px;margin-bottom:16px">${esc(s.headline)}</h2>
-      ${steps.map((st) => `
+      ${steps
+        .map(
+          (st) => `
         <div class="step-row">
           <span class="step-num serif">${esc(st.num)}</span>
           <div>
             <p class="step-title sans">${esc(st.title)}</p>
             <p class="step-desc sans">${esc(st.desc)}</p>
           </div>
-        </div>`).join("")}`;
+        </div>`,
+        )
+        .join("")}`;
   } else {
     const bullets = (s.bullets ?? []).slice(0, 4);
     const bClass = isLight ? "b-light" : "b-dark";
@@ -195,14 +206,22 @@ function renderSlide(s: SlideData, brand: BrandKitData): string {
     inner = `
       <span class="${tagClass} sans">${esc(s.tag)}</span>
       <h2 class="serif ${hlClass}" style="font-size:24px;margin-bottom:16px">${esc(s.headline)}</h2>
-      ${bullets.length > 0 ? bullets.map((b) => `
+      ${
+        bullets.length > 0
+          ? bullets
+              .map(
+                (b) => `
         <div class="bullet-row ${bClass}">
           <span class="bullet-icon">${esc(b.icon)}</span>
           <div>
             <p class="sans ${lblClass}">${esc(b.label)}</p>
             <p class="sans ${dscClass}">${esc(b.desc)}</p>
           </div>
-        </div>`).join("") : `<p class="sans ${bodyClass}">${esc(s.body)}</p>`}`;
+        </div>`,
+              )
+              .join("")
+          : `<p class="sans ${bodyClass}">${esc(s.body)}</p>`
+      }`;
   }
 
   return `
@@ -224,7 +243,10 @@ export function renderCarouselHTML(
     : `@${(brand.logoText || "endurance").toLowerCase().replace(/\s+/g, "")}`;
 
   const dots = slides
-    .map((_, i) => `<div class="dot${i === 0 ? " active" : ""}" id="dot-${i}"></div>`)
+    .map(
+      (_, i) =>
+        `<div class="dot${i === 0 ? " active" : ""}" id="dot-${i}"></div>`,
+    )
     .join("");
 
   const slidesHtml = slides.map((s) => renderSlide(s, brand)).join("");
@@ -265,7 +287,7 @@ export function renderCarouselHTML(
   const dots = document.querySelectorAll('.dot');
   const W = ${CAROUSEL_VIEW_WIDTH};
   let cur = 0, startX = 0, dx = 0, dragging = false;
-  function go(i){ cur=Math.max(0,Math.min(${TOTAL-1},i)); track.style.transition='transform 0.3s ease'; track.style.transform='translateX('+(-cur*W)+'px)'; dots.forEach((d,j)=>d.classList.toggle('active',j===cur)); }
+  function go(i){ cur=Math.max(0,Math.min(${TOTAL - 1},i)); track.style.transition='transform 0.3s ease'; track.style.transform='translateX('+(-cur*W)+'px)'; dots.forEach((d,j)=>d.classList.toggle('active',j===cur)); }
   const vp = document.getElementById('viewport');
   vp.addEventListener('mousedown',e=>{ dragging=true; startX=e.clientX; dx=0; track.style.transition='none'; });
   window.addEventListener('mousemove',e=>{ if(!dragging) return; dx=e.clientX-startX; track.style.transform='translateX('+(-cur*W+dx)+'px)'; });

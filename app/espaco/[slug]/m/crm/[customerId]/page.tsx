@@ -55,7 +55,9 @@ export default async function ClientePage({
         </Link>
         <div className="mt-2 flex flex-wrap items-center gap-3">
           <h1 className="text-2xl font-bold tracking-tight">{c.name}</h1>
-          <span className={`rounded-full px-2.5 py-1 text-xs font-medium ${seg.cls}`}>
+          <span
+            className={`rounded-full px-2.5 py-1 text-xs font-medium ${seg.cls}`}
+          >
             {seg.label}
           </span>
         </div>
@@ -103,7 +105,8 @@ export default async function ClientePage({
         <div className="overflow-hidden rounded-2xl border border-amber-500/40 bg-amber-500/5">
           <p className="flex items-center gap-2 px-5 py-3 text-sm font-semibold text-amber-700 dark:text-amber-300">
             <AlertTriangle className="h-4 w-4" />
-            Em aberto: {brl(c.openTotal)} em {c.openEntries.length} lançamento(s)
+            Em aberto: {brl(c.openTotal)} em {c.openEntries.length}{" "}
+            lançamento(s)
           </p>
           <table className="w-full text-sm">
             <tbody>
@@ -145,7 +148,10 @@ export default async function ClientePage({
           ) : (
             <ul className="divide-y divide-slate-100 dark:divide-ink-800">
               {c.favorites.map((f) => (
-                <li key={f.name} className="flex items-center gap-3 px-5 py-2.5">
+                <li
+                  key={f.name}
+                  className="flex items-center gap-3 px-5 py-2.5"
+                >
                   <span className="min-w-0 flex-1 truncate text-sm text-slate-700 dark:text-slate-200">
                     {f.name}
                   </span>
@@ -161,7 +167,8 @@ export default async function ClientePage({
         {/* Histórico de compras */}
         <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm lg:col-span-2 dark:border-ink-700 dark:bg-ink-900">
           <p className="flex items-center gap-2 px-5 py-3 text-sm font-semibold text-slate-800 dark:text-slate-100">
-            <ShoppingBag className="h-4 w-4 text-brand-500" /> Histórico de compras
+            <ShoppingBag className="h-4 w-4 text-brand-500" /> Histórico de
+            compras
             {c.purchasesTotal > c.purchases.length && (
               <span className="font-normal text-slate-400">
                 · {c.purchases.length} mais recentes de {c.purchasesTotal}
@@ -179,9 +186,13 @@ export default async function ClientePage({
                   <tr className="border-y border-slate-100 text-left text-xs uppercase tracking-wider text-slate-400 dark:border-ink-800">
                     <th className="px-5 py-2.5 font-medium">Venda</th>
                     <th className="px-5 py-2.5 font-medium">Data</th>
-                    <th className="px-5 py-2.5 font-medium text-center">Itens</th>
+                    <th className="px-5 py-2.5 font-medium text-center">
+                      Itens
+                    </th>
                     <th className="px-5 py-2.5 font-medium">Pagamento</th>
-                    <th className="px-5 py-2.5 font-medium text-right">Total</th>
+                    <th className="px-5 py-2.5 font-medium text-right">
+                      Total
+                    </th>
                   </tr>
                 </thead>
                 <tbody>

@@ -299,7 +299,12 @@ export async function createAppointment(
       conflict,
     };
 
-  const block = await findBlockConflict(org, prof.id, input.startsAt, input.durationMin);
+  const block = await findBlockConflict(
+    org,
+    prof.id,
+    input.startsAt,
+    input.durationMin,
+  );
   if (block) return { ok: false, error: blockError(block) };
 
   const created = await prisma.appointment.create({
@@ -358,14 +363,30 @@ export async function createRecurringSeries(
     d.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" });
 
   for (const startsAt of dates) {
-    const conflict = await findConflict(org, prof.id, startsAt, input.durationMin);
+    const conflict = await findConflict(
+      org,
+      prof.id,
+      startsAt,
+      input.durationMin,
+    );
     if (conflict) {
-      skipped.push({ date: fmt(startsAt), reason: `ocupado (${conflict.startTime})` });
+      skipped.push({
+        date: fmt(startsAt),
+        reason: `ocupado (${conflict.startTime})`,
+      });
       continue;
     }
-    const block = await findBlockConflict(org, prof.id, startsAt, input.durationMin);
+    const block = await findBlockConflict(
+      org,
+      prof.id,
+      startsAt,
+      input.durationMin,
+    );
     if (block) {
-      skipped.push({ date: fmt(startsAt), reason: block.kindLabel.toLowerCase() });
+      skipped.push({
+        date: fmt(startsAt),
+        reason: block.kindLabel.toLowerCase(),
+      });
       continue;
     }
     await prisma.appointment.create({
@@ -389,7 +410,10 @@ export async function createRecurringSeries(
   }
 
   if (created === 0)
-    return { ok: false, error: "Todos os horários da série estão ocupados ou bloqueados." };
+    return {
+      ok: false,
+      error: "Todos os horários da série estão ocupados ou bloqueados.",
+    };
   return { ok: true, seriesId, created, skipped };
 }
 
@@ -425,7 +449,12 @@ export async function updateAppointment(
       conflict,
     };
 
-  const block = await findBlockConflict(org, prof.id, input.startsAt, input.durationMin);
+  const block = await findBlockConflict(
+    org,
+    prof.id,
+    input.startsAt,
+    input.durationMin,
+  );
   if (block) return { ok: false, error: blockError(block) };
 
   await prisma.appointment.update({
@@ -453,7 +482,13 @@ export async function setAppointmentStatus(
   if (!isValidStatus(status)) return { ok: false, error: "Status inválido." };
   const existing = await prisma.appointment.findFirst({
     where: { id, organizationId: org },
-    select: { id: true, status: true, price: true, customerName: true, startsAt: true },
+    select: {
+      id: true,
+      status: true,
+      price: true,
+      customerName: true,
+      startsAt: true,
+    },
   });
   if (!existing) return { ok: false, error: "Atendimento não encontrado." };
   const from = isValidStatus(existing.status) ? existing.status : "agendado";
@@ -498,18 +533,35 @@ export async function rescheduleAppointment(
   if (!existing) return { ok: false, error: "Atendimento não encontrado." };
   const status = isValidStatus(existing.status) ? existing.status : "agendado";
   if (status === "atendido" || status === "cancelado")
-    return { ok: false, error: "Atendimentos concluídos ou cancelados não podem ser remarcados." };
+    return {
+      ok: false,
+      error: "Atendimentos concluídos ou cancelados não podem ser remarcados.",
+    };
 
-  const conflict = await findConflict(org, existing.professionalId, newStartsAt, existing.durationMin, id);
+  const conflict = await findConflict(
+    org,
+    existing.professionalId,
+    newStartsAt,
+    existing.durationMin,
+    id,
+  );
   if (conflict)
     return {
       ok: false,
       error: `Conflito com ${conflict.customerName || "outro atendimento"} (${conflict.startTime}–${conflict.endTime}).`,
     };
-  const block = await findBlockConflict(org, existing.professionalId, newStartsAt, existing.durationMin);
+  const block = await findBlockConflict(
+    org,
+    existing.professionalId,
+    newStartsAt,
+    existing.durationMin,
+  );
   if (block) return { ok: false, error: blockError(block) };
 
-  await prisma.appointment.update({ where: { id }, data: { startsAt: newStartsAt } });
+  await prisma.appointment.update({
+    where: { id },
+    data: { startsAt: newStartsAt },
+  });
   return { ok: true };
 }
 

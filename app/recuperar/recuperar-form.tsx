@@ -28,7 +28,8 @@ export default function RecuperarForm() {
           E-mail enviado
         </div>
         <p className="mt-1 text-sm text-emerald-800 dark:text-emerald-200">
-          Se houver conta com esse e-mail, você receberá em breve um link para redefinir a senha. O link expira em 1 hora.
+          Se houver conta com esse e-mail, você receberá em breve um link para
+          redefinir a senha. O link expira em 1 hora.
         </p>
       </div>
     );
@@ -49,7 +50,8 @@ export default function RecuperarForm() {
             required
             autoFocus
             placeholder="seu@email.com"
-            className="ml-2 w-full bg-transparent py-2.5 text-sm focus:outline-none dark:text-white" />
+            className="ml-2 w-full bg-transparent py-2.5 text-sm focus:outline-none dark:text-white"
+          />
         </div>
       </label>
       {error && (

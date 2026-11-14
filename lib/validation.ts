@@ -37,11 +37,7 @@ export const personNameField = z
   .min(1, "Informe o nome.")
   .max(80, "Nome muito longo.");
 
-export const phoneField = z
-  .string()
-  .trim()
-  .max(20)
-  .default("");
+export const phoneField = z.string().trim().max(20).default("");
 
 // -- Compostos: cadastro e equipe ------------------------------------------
 
@@ -137,8 +133,18 @@ export const ProductSchema = z.object({
     .trim()
     .min(1, "Informe o nome do produto.")
     .max(120, "Nome do produto muito longo."),
-  barcode: z.string().trim().max(64, "Código de barras muito longo.").optional().default(""),
-  category: z.string().trim().max(80, "Categoria muito longa.").optional().default(""),
+  barcode: z
+    .string()
+    .trim()
+    .max(64, "Código de barras muito longo.")
+    .optional()
+    .default(""),
+  category: z
+    .string()
+    .trim()
+    .max(80, "Categoria muito longa.")
+    .optional()
+    .default(""),
   // NCM fiscal (8 dígitos). Opcional: vazio herda o NCM padrão da empresa na
   // emissão. Se informado, exige exatamente 8 dígitos (padrão SEFAZ).
   ncm: z
@@ -158,18 +164,18 @@ export const ProductSchema = z.object({
     .optional()
     .default("un")
     .transform((s) => (s ? s.toLowerCase() : "un")),
-  price: z
-    .coerce.number()
+  price: z.coerce
+    .number()
     .catch(0)
     .transform((n) => (Number.isFinite(n) && n > 0 ? n : 0)),
-  stock: z
-    .coerce.number()
+  stock: z.coerce
+    .number()
     .catch(0)
     .transform((n) => Math.max(0, Math.trunc(Number.isFinite(n) ? n : 0))),
   // Estoque mínimo: dispara o alerta de reposição deste produto. 0 = usa a
   // régua automática (velocidade de venda) em vez de um ponto fixo.
-  minStock: z
-    .coerce.number()
+  minStock: z.coerce
+    .number()
     .catch(0)
     .transform((n) => Math.max(0, Math.trunc(Number.isFinite(n) ? n : 0)))
     .refine((n) => n <= 1_000_000, "Estoque mínimo acima do limite."),
@@ -179,8 +185,8 @@ export type ProductInput = z.infer<typeof ProductSchema>;
 /** Ajuste manual de estoque (adjustStockAction). delta inteiro, pode ser negativo. */
 export const StockAdjustSchema = z.object({
   id: z.string().trim().min(1, "Produto inválido."),
-  delta: z
-    .coerce.number()
+  delta: z.coerce
+    .number()
     .catch(0)
     .transform((n) => Math.trunc(Number.isFinite(n) ? n : 0)),
 });
@@ -192,17 +198,19 @@ export const FinalizeSaleSchema = z.object({
   token: z.string().trim().min(8, "Token de venda ausente.").max(80),
   customerId: z.string().trim().max(40).nullish(),
   pixChargeId: z.string().trim().max(40).nullish(),
-  discount: z
-    .coerce.number()
+  discount: z.coerce
+    .number()
     .catch(0)
-    .transform((n) => (Number.isFinite(n) && n > 0 ? Math.round(n * 100) / 100 : 0))
+    .transform((n) =>
+      Number.isFinite(n) && n > 0 ? Math.round(n * 100) / 100 : 0,
+    )
     .refine((n) => n <= 9_999_999, "Desconto acima do limite."),
   items: z
     .array(
       z.object({
         productId: z.string().trim().min(1).max(40),
-        qty: z
-          .coerce.number()
+        qty: z.coerce
+          .number()
           .refine((n) => Number.isFinite(n) && n > 0, "Quantidade inválida.")
           .refine((n) => Number.isInteger(n), "Quantidade deve ser inteira.")
           .refine((n) => n <= 100_000, "Quantidade acima do limite."),
@@ -214,9 +222,12 @@ export const FinalizeSaleSchema = z.object({
     .array(
       z.object({
         method: z.enum(["dinheiro", "credito", "debito", "pix"]),
-        amount: z
-          .coerce.number()
-          .refine((n) => Number.isFinite(n) && n > 0, "Valor de pagamento inválido.")
+        amount: z.coerce
+          .number()
+          .refine(
+            (n) => Number.isFinite(n) && n > 0,
+            "Valor de pagamento inválido.",
+          )
           .refine((n) => n <= 9_999_999, "Pagamento acima do limite.")
           .transform((n) => Math.round(n * 100) / 100),
       }),
@@ -234,7 +245,12 @@ export const CustomerSchema = z.object({
     .trim()
     .min(1, "Informe o nome do cliente.")
     .max(80, "Nome muito longo."),
-  phone: z.string().trim().max(20, "Telefone muito longo.").optional().default(""),
+  phone: z
+    .string()
+    .trim()
+    .max(20, "Telefone muito longo.")
+    .optional()
+    .default(""),
   email: z
     .string()
     .trim()
@@ -246,7 +262,12 @@ export const CustomerSchema = z.object({
     )
     .optional()
     .default(""),
-  document: z.string().trim().max(20, "Documento muito longo.").optional().default(""),
+  document: z
+    .string()
+    .trim()
+    .max(20, "Documento muito longo.")
+    .optional()
+    .default(""),
 });
 export type CustomerFormInput = z.infer<typeof CustomerSchema>;
 
@@ -264,8 +285,8 @@ export const FinanceEntrySchema = z.object({
     .max(40, "Categoria muito longa.")
     .optional()
     .transform((c) => (c && c.length ? c : "Outros")),
-  amount: z
-    .coerce.number()
+  amount: z.coerce
+    .number()
     .catch(0)
     .refine((n) => n > 0, "Informe um valor válido.")
     .transform((n) => Math.round(n * 100) / 100),
@@ -314,10 +335,12 @@ export const FiscalConfigSchema = z.object({
     .optional()
     .default("")
     .transform((v) => v.replace(/\D/g, "").slice(0, 7)),
-  serie: z
-    .coerce.number()
+  serie: z.coerce
+    .number()
     .catch(1)
-    .transform((n) => Math.max(1, Math.min(999, Math.trunc(Number.isFinite(n) ? n : 1)))),
+    .transform((n) =>
+      Math.max(1, Math.min(999, Math.trunc(Number.isFinite(n) ? n : 1))),
+    ),
   ambiente: z
     .string()
     .optional()

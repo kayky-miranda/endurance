@@ -35,7 +35,8 @@ import { lookupCnpjAction } from "./lookup-actions";
 
 const inputCls =
   "w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm text-slate-800 outline-none transition focus:border-brand-500 focus:ring-2 focus:ring-brand-500/30 dark:border-ink-600 dark:bg-ink-950 dark:text-slate-100";
-const labelCls = "mb-1 block text-xs font-medium text-slate-500 dark:text-slate-400";
+const labelCls =
+  "mb-1 block text-xs font-medium text-slate-500 dark:text-slate-400";
 
 const brl = (n: number) =>
   n.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
@@ -97,7 +98,10 @@ export default function SuppliersClient({
   function onSearch(value: string) {
     setTerm(value);
     if (debounce.current) clearTimeout(debounce.current);
-    debounce.current = setTimeout(() => updateQuery({ q: value, pagina: "" }), 350);
+    debounce.current = setTimeout(
+      () => updateQuery({ q: value, pagina: "" }),
+      350,
+    );
   }
   function updateQuery(patch: Record<string, string>) {
     const params = new URLSearchParams(search.toString());
@@ -182,7 +186,8 @@ export default function SuppliersClient({
             onChange={(e) => onSearch(e.target.value)}
             placeholder="Buscar por nome ou CNPJ…"
             className={`${inputCls} pl-9`}
-           aria-label="Buscar por nome ou CNPJ" />
+            aria-label="Buscar por nome ou CNPJ"
+          />
         </div>
         <div className="flex items-center gap-2">
           <div className="flex rounded-xl border border-slate-200 p-0.5 dark:border-ink-600">
@@ -229,7 +234,9 @@ export default function SuppliersClient({
               <Truck className="h-6 w-6" />
             </div>
             <p className="mt-3 text-sm font-medium text-slate-700 dark:text-slate-200">
-              {q || status ? "Nenhum fornecedor encontrado" : "Nenhum fornecedor ainda"}
+              {q || status
+                ? "Nenhum fornecedor encontrado"
+                : "Nenhum fornecedor ainda"}
             </p>
             <p className="mt-1 text-xs text-slate-500">
               {q || status
@@ -277,7 +284,9 @@ export default function SuppliersClient({
                         {[r.city, r.state].filter(Boolean).join(" / ") || "—"}
                       </td>
                       <td className="px-5 py-3 text-slate-500 dark:text-slate-400">
-                        <div className="truncate">{r.email || r.phone || "—"}</div>
+                        <div className="truncate">
+                          {r.email || r.phone || "—"}
+                        </div>
                       </td>
                       <td className="px-5 py-3 text-slate-600 dark:text-slate-300">
                         {r.paymentTermDays ? `${r.paymentTermDays}d` : "—"}
@@ -463,7 +472,8 @@ function SupplierDrawer({
                 className={inputCls}
                 value={form.name ?? ""}
                 onChange={(e) => set("name", e.target.value)}
-                placeholder="Como o fornecedor aparece nas listas" />
+                placeholder="Como o fornecedor aparece nas listas"
+              />
             </Field>
             <Field label="Razão social">
               <input
@@ -486,7 +496,8 @@ function SupplierDrawer({
                   value={form.cnpj ?? ""}
                   onChange={(e) => set("cnpj", e.target.value)}
                   inputMode="numeric"
-                  placeholder="00.000.000/0000-00" />
+                  placeholder="00.000.000/0000-00"
+                />
                 <button
                   type="button"
                   onClick={fillFromCnpj}
@@ -593,7 +604,9 @@ function SupplierDrawer({
               <input
                 className={inputCls}
                 value={String(form.leadTimeDays ?? 0)}
-                onChange={(e) => set("leadTimeDays", Number(e.target.value) || 0)}
+                onChange={(e) =>
+                  set("leadTimeDays", Number(e.target.value) || 0)
+                }
                 inputMode="numeric"
               />
             </Field>
@@ -602,7 +615,10 @@ function SupplierDrawer({
                 className={inputCls}
                 value={String(form.creditLimit ?? 0)}
                 onChange={(e) =>
-                  set("creditLimit", Number(e.target.value.replace(",", ".")) || 0)
+                  set(
+                    "creditLimit",
+                    Number(e.target.value.replace(",", ".")) || 0,
+                  )
                 }
                 inputMode="decimal"
               />
@@ -652,7 +668,10 @@ function SupplierDrawer({
             <Section title="Histórico de alterações" icon={History}>
               <div className="sm:col-span-2 space-y-1.5">
                 {history.map((h, i) => (
-                  <div key={i} className="text-xs text-slate-500 dark:text-slate-400">
+                  <div
+                    key={i}
+                    className="text-xs text-slate-500 dark:text-slate-400"
+                  >
                     <span className="text-slate-700 dark:text-slate-300">
                       {h.detail}
                     </span>{" "}
@@ -775,25 +794,29 @@ function ContactsManager({
             value={name}
             onChange={(e) => setName(e.target.value)}
             placeholder="Nome do contato"
-           aria-label="Nome do contato" />
+            aria-label="Nome do contato"
+          />
           <input
             className={inputCls}
             value={role}
             onChange={(e) => setRole(e.target.value)}
             placeholder="Cargo (ex.: comprador)"
-           aria-label="Cargo (ex.: comprador)" />
+            aria-label="Cargo (ex.: comprador)"
+          />
           <input
             className={inputCls}
             value={phone}
             onChange={(e) => setPhone(e.target.value)}
             placeholder="Telefone / celular"
-           aria-label="Telefone / celular" />
+            aria-label="Telefone / celular"
+          />
           <input
             className={inputCls}
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             placeholder="E-mail"
-           aria-label="E-mail" />
+            aria-label="E-mail"
+          />
         </div>
         <button
           onClick={add}

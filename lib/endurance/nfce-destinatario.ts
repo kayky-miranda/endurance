@@ -20,7 +20,9 @@ const digits = (s: string) => (s ?? "").replace(/\D/g, "");
 
 export type DestinatarioKind = "ausente" | "cpf" | "cnpj" | "invalido";
 
-export function destinatarioKind(doc: string | null | undefined): DestinatarioKind {
+export function destinatarioKind(
+  doc: string | null | undefined,
+): DestinatarioKind {
   const d = digits(doc ?? "");
   if (d.length === 0) return "ausente";
   if (d.length === 11) return "cpf";

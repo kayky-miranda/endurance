@@ -17,7 +17,8 @@ export async function GET(
     return new NextResponse("Acesso restrito.", { status: 403 });
 
   const count = await getCount(session.org, id);
-  if (!count) return new NextResponse("Conferência não encontrada.", { status: 404 });
+  if (!count)
+    return new NextResponse("Conferência não encontrada.", { status: 404 });
 
   return csvResponse(
     `${count.number.toLowerCase()}.csv`,

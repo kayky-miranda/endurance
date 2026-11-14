@@ -23,7 +23,11 @@ export async function openCashAction(openingAmount: number): Promise<R> {
   const res = await openCash(s.org, s.sub, openingAmount);
   if (res.ok) {
     rev(s.slug);
-    await logActivity(s, "cash.open", `Abriu o caixa com ${brl(openingAmount)}`);
+    await logActivity(
+      s,
+      "cash.open",
+      `Abriu o caixa com ${brl(openingAmount)}`,
+    );
   }
   return res;
 }
@@ -59,7 +63,11 @@ export async function closeCashAction(
   const res = await closeCash(s.org, s.sub, countedAmount, note);
   if (res.ok) {
     rev(s.slug);
-    await logActivity(s, "cash.close", `Fechou o caixa com ${brl(countedAmount)} contados`);
+    await logActivity(
+      s,
+      "cash.close",
+      `Fechou o caixa com ${brl(countedAmount)} contados`,
+    );
   }
   return res;
 }

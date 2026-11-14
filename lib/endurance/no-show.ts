@@ -40,7 +40,13 @@ export async function getNoShowRisk(org: string): Promise<NoShowRisk[]> {
       status: { in: ["agendado", "confirmado"] },
       customerId: { not: null },
     },
-    select: { id: true, startsAt: true, customerName: true, professional: true, customerId: true },
+    select: {
+      id: true,
+      startsAt: true,
+      customerName: true,
+      professional: true,
+      customerId: true,
+    },
     orderBy: { startsAt: "asc" },
   });
   if (todays.length === 0) return [];

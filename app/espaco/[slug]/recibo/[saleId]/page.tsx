@@ -84,13 +84,14 @@ export default async function ReciboPage({
           <p className="text-sm font-bold uppercase tracking-wide">
             {sale.organization.name}
           </p>
-          {cfg.showDocument && (sale.organization.city || sale.organization.state) && (
-            <p className="text-[11px] text-slate-500">
-              {[sale.organization.city, sale.organization.state]
-                .filter(Boolean)
-                .join(" - ")}
-            </p>
-          )}
+          {cfg.showDocument &&
+            (sale.organization.city || sale.organization.state) && (
+              <p className="text-[11px] text-slate-500">
+                {[sale.organization.city, sale.organization.state]
+                  .filter(Boolean)
+                  .join(" - ")}
+              </p>
+            )}
           {cfg.headerNote && (
             <p className="text-[11px] text-slate-500">{cfg.headerNote}</p>
           )}
@@ -103,7 +104,10 @@ export default async function ReciboPage({
           <Row label="Venda" value={`#${sale.id.slice(-6).toUpperCase()}`} />
           <Row label="Data" value={when} />
           {sale.seller && <Row label="Operador" value={sale.seller.name} />}
-          <Row label="Cliente" value={sale.customer?.name ?? "Não identificado"} />
+          <Row
+            label="Cliente"
+            value={sale.customer?.name ?? "Não identificado"}
+          />
         </div>
 
         <div className="my-3 border-t border-dashed border-slate-300" />

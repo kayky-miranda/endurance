@@ -36,7 +36,11 @@ export async function salesInsightsAction(): Promise<
 
   const out = await withAiCredit(s.org, "sales_insights", async () => {
     const r = await generateSalesInsights(summary);
-    return { value: r, delivered: r.source === "ai", fallback: r.source !== "ai" };
+    return {
+      value: r,
+      delivered: r.source === "ai",
+      fallback: r.source !== "ai",
+    };
   });
   if (out.ok) return { ok: true, ...out.value };
 
@@ -54,7 +58,11 @@ export async function stockAdviceAction(): Promise<
 
   const out = await withAiCredit(s.org, "stock_advice", async () => {
     const r = await generateStockAdvice(alerts);
-    return { value: r, delivered: r.source === "ai", fallback: r.source !== "ai" };
+    return {
+      value: r,
+      delivered: r.source === "ai",
+      fallback: r.source !== "ai",
+    };
   });
   if (out.ok) return { ok: true, ...out.value };
 
@@ -71,7 +79,11 @@ export async function crmCampaignsAction(): Promise<
 
   const out = await withAiCredit(s.org, "crm_campaigns", async () => {
     const r = await generateCrmCampaigns(ci);
-    return { value: r, delivered: r.source === "ai", fallback: r.source !== "ai" };
+    return {
+      value: r,
+      delivered: r.source === "ai",
+      fallback: r.source !== "ai",
+    };
   });
   if (out.ok) return { ok: true, ...out.value };
 
@@ -88,7 +100,11 @@ export async function pricingAdviceAction(): Promise<
 
   const out = await withAiCredit(s.org, "pricing_advice", async () => {
     const r = await generatePricingAdvice(a);
-    return { value: r, delivered: r.source === "ai", fallback: r.source !== "ai" };
+    return {
+      value: r,
+      delivered: r.source === "ai",
+      fallback: r.source !== "ai",
+    };
   });
   if (out.ok) return { ok: true, ...out.value };
 

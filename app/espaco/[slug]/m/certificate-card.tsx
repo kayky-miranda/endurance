@@ -2,7 +2,13 @@
 
 import { useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { ShieldCheck, Loader2, Upload, AlertTriangle, Check } from "lucide-react";
+import {
+  ShieldCheck,
+  Loader2,
+  Upload,
+  AlertTriangle,
+  Check,
+} from "lucide-react";
 import {
   certMessage,
   certStatus,
@@ -75,9 +81,12 @@ export default function CertificateCard({
     "w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm dark:border-ink-600 dark:bg-ink-950 dark:text-slate-100";
 
   return (
-    <section className={`rounded-2xl border bg-white p-5 dark:bg-ink-900 ${TONE[status]}`}>
+    <section
+      className={`rounded-2xl border bg-white p-5 dark:bg-ink-900 ${TONE[status]}`}
+    >
       <h2 className="flex items-center gap-2 text-sm font-semibold text-slate-800 dark:text-slate-100">
-        <ShieldCheck className="h-4 w-4 text-brand-500" /> Certificado digital A1
+        <ShieldCheck className="h-4 w-4 text-brand-500" /> Certificado digital
+        A1
       </h2>
 
       <p

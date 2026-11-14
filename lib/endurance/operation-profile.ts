@@ -19,10 +19,7 @@
 
 /** Normaliza para busca: minúsculas, sem acento. */
 function norm(s: string): string {
-  return (s ?? "")
-    .toLowerCase()
-    .normalize("NFD")
-    .replace(/[̀-ͯ]/g, "");
+  return (s ?? "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
 }
 
 const has = (t: string, termos: string[]) => termos.some((k) => t.includes(k));
@@ -56,14 +53,27 @@ const KINDS: { kind: string; termos: string[] }[] = [
   {
     kind: "Indústria",
     termos: [
-      "industria", "fabrica", "fabricamos", "fabricacao", "producao propria",
-      "linha de producao", "manufatura", "montagem", "usinagem", "confeccao",
+      "industria",
+      "fabrica",
+      "fabricamos",
+      "fabricacao",
+      "producao propria",
+      "linha de producao",
+      "manufatura",
+      "montagem",
+      "usinagem",
+      "confeccao",
       "produzimos",
     ],
   },
   {
     kind: "Distribuidora",
-    termos: ["distribuidora", "distribuicao", "distribuimos", "representacao comercial"],
+    termos: [
+      "distribuidora",
+      "distribuicao",
+      "distribuimos",
+      "representacao comercial",
+    ],
   },
   {
     kind: "Atacado",
@@ -72,24 +82,52 @@ const KINDS: { kind: string; termos: string[] }[] = [
   {
     kind: "Operação logística",
     termos: [
-      "transportadora", "logistica", "frota", "entregas", "armazenagem",
-      "centro de distribuicao", "fulfillment",
+      "transportadora",
+      "logistica",
+      "frota",
+      "entregas",
+      "armazenagem",
+      "centro de distribuicao",
+      "fulfillment",
     ],
   },
   {
     kind: "Prestação de serviços",
     termos: [
-      "prestador", "prestamos servico", "prestacao de servico", "consultoria",
-      "assessoria", "agencia", "escritorio", "clinica", "consultorio",
-      "atendimento", "manutencao", "assistencia tecnica", "obra", "instalacao",
+      "prestador",
+      "prestamos servico",
+      "prestacao de servico",
+      "consultoria",
+      "assessoria",
+      "agencia",
+      "escritorio",
+      "clinica",
+      "consultorio",
+      "atendimento",
+      "manutencao",
+      "assistencia tecnica",
+      "obra",
+      "instalacao",
     ],
   },
   {
     kind: "Comércio",
     termos: [
-      "loja", "comercio", "mercado", "mercadinho", "supermercado", "varejo",
-      "mercearia", "padaria", "farmacia", "papelaria", "boutique", "balcao",
-      "e-commerce", "ecommerce", "marketplace",
+      "loja",
+      "comercio",
+      "mercado",
+      "mercadinho",
+      "supermercado",
+      "varejo",
+      "mercearia",
+      "padaria",
+      "farmacia",
+      "papelaria",
+      "boutique",
+      "balcao",
+      "e-commerce",
+      "ecommerce",
+      "marketplace",
     ],
   },
 ];
@@ -99,63 +137,161 @@ const AREAS: { id: string; label: string; termos: string[] }[] = [
   {
     id: "producao",
     label: "Produção",
-    termos: ["producao", "fabrica", "fabricacao", "manufatura", "montagem", "pcp", "ordem de producao"],
+    termos: [
+      "producao",
+      "fabrica",
+      "fabricacao",
+      "manufatura",
+      "montagem",
+      "pcp",
+      "ordem de producao",
+    ],
   },
   {
     id: "estoque",
     label: "Estoque",
-    termos: ["estoque", "almoxarifado", "inventario", "armazenagem", "deposito"],
+    termos: [
+      "estoque",
+      "almoxarifado",
+      "inventario",
+      "armazenagem",
+      "deposito",
+    ],
   },
   {
     id: "compras",
     label: "Compras",
-    termos: ["compras", "fornecedor", "fornecedores", "cotacao", "suprimentos", "insumos", "materia-prima", "materia prima"],
+    termos: [
+      "compras",
+      "fornecedor",
+      "fornecedores",
+      "cotacao",
+      "suprimentos",
+      "insumos",
+      "materia-prima",
+      "materia prima",
+    ],
   },
   {
     id: "vendas",
     label: "Vendas",
-    termos: ["venda", "vendas", "vendemos", "pedido", "pedidos", "orcamento", "proposta", "comercial"],
+    termos: [
+      "venda",
+      "vendas",
+      "vendemos",
+      "pedido",
+      "pedidos",
+      "orcamento",
+      "proposta",
+      "comercial",
+    ],
   },
   {
     id: "financeiro",
     label: "Financeiro",
-    termos: ["financeiro", "caixa", "fluxo de caixa", "contas a pagar", "contas a receber", "cobranca", "faturamento", "boleto"],
+    termos: [
+      "financeiro",
+      "caixa",
+      "fluxo de caixa",
+      "contas a pagar",
+      "contas a receber",
+      "cobranca",
+      "faturamento",
+      "boleto",
+    ],
   },
   {
     id: "fiscal",
     label: "Fiscal",
-    termos: ["fiscal", "nota fiscal", "nfe", "nf-e", "nfce", "nfc-e", "nfse", "sped", "tributa", "imposto"],
+    termos: [
+      "fiscal",
+      "nota fiscal",
+      "nfe",
+      "nf-e",
+      "nfce",
+      "nfc-e",
+      "nfse",
+      "sped",
+      "tributa",
+      "imposto",
+    ],
   },
   {
     id: "logistica",
     label: "Logística",
-    termos: ["logistica", "entrega", "entregas", "frete", "transporte", "expedicao", "frota", "romaneio"],
+    termos: [
+      "logistica",
+      "entrega",
+      "entregas",
+      "frete",
+      "transporte",
+      "expedicao",
+      "frota",
+      "romaneio",
+    ],
   },
   {
     id: "clientes",
     label: "Clientes",
-    termos: ["cliente", "clientes", "crm", "carteira de clientes", "pos-venda", "relacionamento"],
+    termos: [
+      "cliente",
+      "clientes",
+      "crm",
+      "carteira de clientes",
+      "pos-venda",
+      "relacionamento",
+    ],
   },
   {
     id: "agenda",
     label: "Agenda e atendimento",
-    termos: ["agenda", "agendamento", "consulta", "consultas", "sessao", "horario", "atendimentos"],
+    termos: [
+      "agenda",
+      "agendamento",
+      "consulta",
+      "consultas",
+      "sessao",
+      "horario",
+      "atendimentos",
+    ],
   },
   {
     id: "contratos",
     label: "Contratos",
-    termos: ["contrato", "contratos", "recorrencia", "mensalidade", "assinatura"],
+    termos: [
+      "contrato",
+      "contratos",
+      "recorrencia",
+      "mensalidade",
+      "assinatura",
+    ],
   },
 ];
 
 const B2B = [
-  "b2b", "outras empresas", "para empresas", "pessoa juridica", "revenda",
-  "revendedores", "lojistas", "atacado", "atacadista", "distribuidora",
-  "industrias", "corporativo",
+  "b2b",
+  "outras empresas",
+  "para empresas",
+  "pessoa juridica",
+  "revenda",
+  "revendedores",
+  "lojistas",
+  "atacado",
+  "atacadista",
+  "distribuidora",
+  "industrias",
+  "corporativo",
 ];
 const B2C = [
-  "b2c", "consumidor final", "consumidores", "publico final", "pessoa fisica",
-  "balcao", "varejo", "cliente final", "loja fisica",
+  "b2c",
+  "consumidor final",
+  "consumidores",
+  "publico final",
+  "pessoa fisica",
+  "balcao",
+  "varejo",
+  "cliente final",
+  "loja fisica",
 ];
 
 /** Primeiro número que aparece perto de uma palavra sobre pessoas. */
@@ -188,9 +324,19 @@ export function readOperation(description: string): OperationProfile {
   }));
 
   const headcount = findCount(t, [
-    "funcionario", "colaborador", "empregado", "pessoa", "profissional",
+    "funcionario",
+    "colaborador",
+    "empregado",
+    "pessoa",
+    "profissional",
   ]);
-  const units = findCount(t, ["filial", "filiais", "unidade", "unidades", "loja"]);
+  const units = findCount(t, [
+    "filial",
+    "filiais",
+    "unidade",
+    "unidades",
+    "loja",
+  ]);
 
   return { kind, model, areas, needs: needsSentence(areas), headcount, units };
 }
@@ -237,8 +383,20 @@ export function hasProfile(p: OperationProfile): boolean {
  */
 const AREA_MODULES: Record<string, string[]> = {
   producao: ["produtos", "estoque", "movimentacoes"],
-  estoque: ["estoque", "movimentacoes", "produtos", "conferencia", "transferencias"],
-  compras: ["compras", "fornecedores", "pedidos_compra", "recebimento", "cotacoes"],
+  estoque: [
+    "estoque",
+    "movimentacoes",
+    "produtos",
+    "conferencia",
+    "transferencias",
+  ],
+  compras: [
+    "compras",
+    "fornecedores",
+    "pedidos_compra",
+    "recebimento",
+    "cotacoes",
+  ],
   vendas: ["crm", "precificacao"],
   financeiro: ["financeiro"],
   fiscal: ["nfe", "nfce"],

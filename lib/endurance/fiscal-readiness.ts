@@ -180,11 +180,15 @@ export function evaluateReadiness(
 
   // ---- NFC-e (modelo 65): consumidor no balcão ----
   const nfcePending = [...base, ...cert];
-  if (!digits(e.ie)) nfcePending.push(req("ie", "Inscrição Estadual", "fiscal"));
-  if (!filled(e.crt)) nfcePending.push(req("crt", "Regime tributário (CRT)", "fiscal"));
+  if (!digits(e.ie))
+    nfcePending.push(req("ie", "Inscrição Estadual", "fiscal"));
+  if (!filled(e.crt))
+    nfcePending.push(req("crt", "Regime tributário (CRT)", "fiscal"));
   // CSC/CSC-ID é o que assina o QR Code da NFC-e — sem ele o cupom não valida.
   if (!filled(e.csc))
-    nfcePending.push(req("csc", "CSC (código de segurança do contribuinte)", "fiscal"));
+    nfcePending.push(
+      req("csc", "CSC (código de segurança do contribuinte)", "fiscal"),
+    );
   if (!filled(e.cscId)) nfcePending.push(req("cscId", "ID do CSC", "fiscal"));
   // Sem endereço de consulta da UF o cupom sai SEM QR Code — e um cupom sem QR
   // não permite ao consumidor conferir a nota. Como as 27 UFs estão mapeadas,
@@ -201,7 +205,8 @@ export function evaluateReadiness(
   // ---- NF-e (modelo 55): venda a empresa, transporte ----
   const nfePending = [...base, ...cert];
   if (!digits(e.ie)) nfePending.push(req("ie", "Inscrição Estadual", "fiscal"));
-  if (!filled(e.crt)) nfePending.push(req("crt", "Regime tributário (CRT)", "fiscal"));
+  if (!filled(e.crt))
+    nfePending.push(req("crt", "Regime tributário (CRT)", "fiscal"));
   if (digits(e.defaultNcm).length !== 8)
     nfePending.push(
       req("defaultNcm", "NCM padrão dos produtos (8 dígitos)", "fiscal"),
@@ -210,7 +215,9 @@ export function evaluateReadiness(
   // ---- NFS-e: serviço, competência municipal ----
   const nfsePending = [...base];
   if (!digits(e.inscricaoMunicipal))
-    nfsePending.push(req("inscricaoMunicipal", "Inscrição Municipal", "fiscal"));
+    nfsePending.push(
+      req("inscricaoMunicipal", "Inscrição Municipal", "fiscal"),
+    );
 
   const nfseSupported = opts.nfseSupported ?? false;
 
@@ -272,7 +279,11 @@ export function evaluateReadiness(
 export function blockingForEmission(
   e: EstablishmentSnapshot,
   doc: FiscalDoc,
-  opts: { now?: Date; simulated?: boolean; certificateUploadAvailable?: boolean } = {},
+  opts: {
+    now?: Date;
+    simulated?: boolean;
+    certificateUploadAvailable?: boolean;
+  } = {},
 ): Requirement[] {
   const alvo = evaluateReadiness(e, {
     now: opts.now,
@@ -287,7 +298,9 @@ export function blockingForEmission(
 /** Remove requisitos repetidos preservando a ordem (base entra em todos). */
 function dedupe(list: Requirement[]): Requirement[] {
   const seen = new Set<string>();
-  return list.filter((r) => (seen.has(r.field) ? false : (seen.add(r.field), true)));
+  return list.filter((r) =>
+    seen.has(r.field) ? false : (seen.add(r.field), true),
+  );
 }
 
 export type OverallStatus = "completo" | "pendente" | "bloqueado";

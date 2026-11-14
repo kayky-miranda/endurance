@@ -7,7 +7,13 @@ import {
   CircleDollarSign,
   Target,
 } from "lucide-react";
-import { loadModule, DeniedModule, PlanLocked, ModuleHeader, KpiCard } from "../module-kit";
+import {
+  loadModule,
+  DeniedModule,
+  PlanLocked,
+  ModuleHeader,
+  KpiCard,
+} from "../module-kit";
 import { hasPermission } from "@/lib/endurance/permissions";
 import { countDashboard } from "@/lib/endurance/stock-count";
 import { activeLocations } from "@/lib/endurance/locations";
@@ -25,7 +31,8 @@ export default async function ConferenciaPage({
 }) {
   const { slug } = await params;
   const sp = await searchParams;
-  const { mod, session, denied, planLocked, planFeature, requiredPlan } = await loadModule(slug, "conferencia");
+  const { mod, session, denied, planLocked, planFeature, requiredPlan } =
+    await loadModule(slug, "conferencia");
   if (denied) return <DeniedModule slug={slug} mod={mod} />;
   if (planLocked && planFeature)
     return (
@@ -86,7 +93,11 @@ export default async function ConferenciaPage({
 
   return (
     <div className="space-y-6">
-      <ModuleHeader slug={slug} label={mod.label} description={mod.description} />
+      <ModuleHeader
+        slug={slug}
+        label={mod.label}
+        description={mod.description}
+      />
 
       {/* Dashboard operacional */}
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">

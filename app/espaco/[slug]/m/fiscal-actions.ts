@@ -20,7 +20,12 @@ export async function emitNfceAction(saleId: string): Promise<EmitResult> {
   const res = await emitNfce(s.org, saleId);
   if (res.ok) {
     revalidatePath(`/espaco/${s.slug}/m/nfce`);
-    await logActivity(s, "nfce.emit", `Emitiu NFC-e nº ${res.numero}`, res.docId);
+    await logActivity(
+      s,
+      "nfce.emit",
+      `Emitiu NFC-e nº ${res.numero}`,
+      res.docId,
+    );
   }
   return res;
 }
@@ -101,7 +106,12 @@ export async function saveFiscalConfigAction(
  */
 export async function uploadCertificateAction(
   form: FormData,
-): Promise<{ ok: boolean; error?: string; dryRun?: boolean; validoAte?: string }> {
+): Promise<{
+  ok: boolean;
+  error?: string;
+  dryRun?: boolean;
+  validoAte?: string;
+}> {
   const gate = await requirePermissionVerified("fiscal.manage");
   if (!gate.ok) return gate;
   const s = gate.session;

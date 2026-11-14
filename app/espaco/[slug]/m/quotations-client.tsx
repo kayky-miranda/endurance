@@ -3,14 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import {
-  Plus,
-  Loader2,
-  AlertCircle,
-  X,
-  GitCompare,
-  Star,
-} from "lucide-react";
+import { Plus, Loader2, AlertCircle, X, GitCompare, Star } from "lucide-react";
 import Pager from "./pager";
 import type { PageMeta } from "@/lib/endurance/pagination";
 import type { QuotationRow } from "@/lib/endurance/quotations";
@@ -20,8 +13,18 @@ import { createQuotationAction } from "./quotations-actions";
 const brl = (n: number) =>
   n.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 
-type ReqOpt = { id: string; number: string; itemsCount: number; estimatedTotal: number };
-type SupplierOpt = { id: string; name: string; rating: number; leadTimeDays: number };
+type ReqOpt = {
+  id: string;
+  number: string;
+  itemsCount: number;
+  estimatedTotal: number;
+};
+type SupplierOpt = {
+  id: string;
+  name: string;
+  rating: number;
+  leadTimeDays: number;
+};
 
 export default function QuotationsClient({
   slug,
@@ -50,7 +53,8 @@ export default function QuotationsClient({
   async function create() {
     if (busy) return;
     if (!requisitionId) return setError("Escolha uma solicitação aprovada.");
-    if (picked.length === 0) return setError("Selecione ao menos um fornecedor.");
+    if (picked.length === 0)
+      return setError("Selecione ao menos um fornecedor.");
     setBusy(true);
     setError("");
     const res = await createQuotationAction({
@@ -181,8 +185,8 @@ export default function QuotationsClient({
                 </label>
                 {requisitions.length === 0 ? (
                   <p className="rounded-xl bg-amber-500/10 px-3 py-2.5 text-xs text-amber-600 dark:text-amber-400">
-                    Nenhuma solicitação aprovada disponível. Aprove uma solicitação
-                    primeiro.
+                    Nenhuma solicitação aprovada disponível. Aprove uma
+                    solicitação primeiro.
                   </p>
                 ) : (
                   <select
@@ -194,7 +198,8 @@ export default function QuotationsClient({
                     <option value="">— Escolha a solicitação —</option>
                     {requisitions.map((r) => (
                       <option key={r.id} value={r.id}>
-                        {r.number} · {r.itemsCount} itens · {brl(r.estimatedTotal)}
+                        {r.number} · {r.itemsCount} itens ·{" "}
+                        {brl(r.estimatedTotal)}
                       </option>
                     ))}
                   </select>
@@ -277,7 +282,9 @@ function QStatusBadge({ status }: { status: string }) {
     cancelada: "bg-red-500/15 text-red-500",
   };
   return (
-    <span className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${map[status] ?? map.aberta}`}>
+    <span
+      className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${map[status] ?? map.aberta}`}
+    >
       {quotationStatusLabel(status)}
     </span>
   );

@@ -36,8 +36,10 @@ import {
 
 const PRIORITY_STYLE: Record<Priority, string> = {
   alta: "bg-rose-500/10 text-rose-600 dark:text-rose-300 border-rose-500/30",
-  media: "bg-amber-500/10 text-amber-600 dark:text-amber-300 border-amber-500/30",
-  baixa: "bg-emerald-500/10 text-emerald-600 dark:text-emerald-300 border-emerald-500/30",
+  media:
+    "bg-amber-500/10 text-amber-600 dark:text-amber-300 border-amber-500/30",
+  baixa:
+    "bg-emerald-500/10 text-emerald-600 dark:text-emerald-300 border-emerald-500/30",
 };
 
 type Phase = "idle" | "running" | "done" | "error" | "cancelled";
@@ -61,69 +63,69 @@ export default function ClinicalAnalysisPanel({
 
   const run = useCallback(
     async (force = false) => {
-    abortRef.current?.abort();
-    const ctrl = new AbortController();
-    abortRef.current = ctrl;
+      abortRef.current?.abort();
+      const ctrl = new AbortController();
+      abortRef.current = ctrl;
 
-    setPhase("running");
-    setError("");
-    setAnalysis(null);
-    setCachedAt(null);
-    setStage("Iniciando análise");
+      setPhase("running");
+      setError("");
+      setAnalysis(null);
+      setCachedAt(null);
+      setStage("Iniciando análise");
 
-    try {
-      const res = await fetch(
-        `/espaco/${slug}/analise-clinica/${customerId}${force ? "?refazer=1" : ""}`,
-        { method: "POST", signal: ctrl.signal },
-      );
-      if (!res.ok || !res.body) {
-        setError(
-          res.status === 429
-            ? "Muitas análises seguidas. Aguarde um instante."
-            : await res.text().catch(() => "Falha ao gerar a análise."),
+      try {
+        const res = await fetch(
+          `/espaco/${slug}/analise-clinica/${customerId}${force ? "?refazer=1" : ""}`,
+          { method: "POST", signal: ctrl.signal },
         );
-        setPhase("error");
-        return;
-      }
+        if (!res.ok || !res.body) {
+          setError(
+            res.status === 429
+              ? "Muitas análises seguidas. Aguarde um instante."
+              : await res.text().catch(() => "Falha ao gerar a análise."),
+          );
+          setPhase("error");
+          return;
+        }
 
-      const reader = res.body.getReader();
-      const decoder = new TextDecoder();
-      let buf = "";
-      for (;;) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        buf += decoder.decode(value, { stream: true });
-        // NDJSON: processa as linhas completas e guarda o resto.
-        const lines = buf.split("\n");
-        buf = lines.pop() ?? "";
-        for (const raw of lines) {
-          if (!raw.trim()) continue;
-          let ev: Record<string, unknown>;
-          try {
-            ev = JSON.parse(raw);
-          } catch {
-            continue;
-          }
-          if (ev.type === "stage") setStage(String(ev.label ?? ""));
-          else if (ev.type === "partial" || ev.type === "done") {
-            setAnalysis(ev.analysis as ClinicalAnalysis);
-            if (ev.type === "done") {
-              setPhase("done");
-              if (ev.cachedAt) setCachedAt(String(ev.cachedAt));
+        const reader = res.body.getReader();
+        const decoder = new TextDecoder();
+        let buf = "";
+        for (;;) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          buf += decoder.decode(value, { stream: true });
+          // NDJSON: processa as linhas completas e guarda o resto.
+          const lines = buf.split("\n");
+          buf = lines.pop() ?? "";
+          for (const raw of lines) {
+            if (!raw.trim()) continue;
+            let ev: Record<string, unknown>;
+            try {
+              ev = JSON.parse(raw);
+            } catch {
+              continue;
             }
-          } else if (ev.type === "error") {
-            setError(String(ev.error ?? "Falha ao gerar a análise."));
-            setPhase("error");
+            if (ev.type === "stage") setStage(String(ev.label ?? ""));
+            else if (ev.type === "partial" || ev.type === "done") {
+              setAnalysis(ev.analysis as ClinicalAnalysis);
+              if (ev.type === "done") {
+                setPhase("done");
+                if (ev.cachedAt) setCachedAt(String(ev.cachedAt));
+              }
+            } else if (ev.type === "error") {
+              setError(String(ev.error ?? "Falha ao gerar a análise."));
+              setPhase("error");
+            }
           }
         }
+        setPhase((p) => (p === "running" ? "done" : p));
+      } catch (e) {
+        if ((e as Error).name === "AbortError") return; // cancelamento é esperado
+        setError("Falha de conexão ao gerar a análise.");
+        setPhase("error");
       }
-      setPhase((p) => (p === "running" ? "done" : p));
-    } catch (e) {
-      if ((e as Error).name === "AbortError") return; // cancelamento é esperado
-      setError("Falha de conexão ao gerar a análise.");
-      setPhase("error");
-    }
-  },
+    },
     [slug, customerId],
   );
 
@@ -196,7 +198,9 @@ export default function ClinicalAnalysisPanel({
             <Loader2 className="h-3.5 w-3.5 animate-spin text-brand-500" />
             {stage || "Processando…"}
             {analysis && (
-              <span className="text-slate-400">· mostrando o que já chegou</span>
+              <span className="text-slate-400">
+                · mostrando o que já chegou
+              </span>
             )}
           </p>
           <div className="mt-2 h-1 overflow-hidden rounded-full bg-brand-500/15">
@@ -248,7 +252,9 @@ function AnalysisCards({ a }: { a: ClinicalAnalysis }) {
 
       {a.resumo && (
         <Card icon={ClipboardCheck} title="1. Resumo geral">
-          <p className="text-sm text-slate-700 dark:text-slate-200">{a.resumo}</p>
+          <p className="text-sm text-slate-700 dark:text-slate-200">
+            {a.resumo}
+          </p>
         </Card>
       )}
 
@@ -261,13 +267,40 @@ function AnalysisCards({ a }: { a: ClinicalAnalysis }) {
       )}
 
       {/* Alertas primeiro entre as listas: é o que muda a conduta agora. */}
-      <ItemCard icon={ShieldAlert} title="Alertas importantes" items={a.alertas} tone="danger" />
-      <ItemCard icon={AlertTriangle} title="Alergias" items={a.alergias} tone="danger" />
-      <ItemCard icon={Pill} title="Medicamentos informados" items={a.medicamentos} />
-      <ItemCard icon={HeartPulse} title="3. Histórico clínico" items={a.historico} />
-      <ItemCard icon={Activity} title="Doenças prévias" items={a.doencasPrevias} />
+      <ItemCard
+        icon={ShieldAlert}
+        title="Alertas importantes"
+        items={a.alertas}
+        tone="danger"
+      />
+      <ItemCard
+        icon={AlertTriangle}
+        title="Alergias"
+        items={a.alergias}
+        tone="danger"
+      />
+      <ItemCard
+        icon={Pill}
+        title="Medicamentos informados"
+        items={a.medicamentos}
+      />
+      <ItemCard
+        icon={HeartPulse}
+        title="3. Histórico clínico"
+        items={a.historico}
+      />
+      <ItemCard
+        icon={Activity}
+        title="Doenças prévias"
+        items={a.doencasPrevias}
+      />
       <ItemCard icon={Activity} title="Hábitos de vida" items={a.habitos} />
-      <ItemCard icon={AlertTriangle} title="4. Fatores de risco" items={a.fatoresRisco} tone="warn" />
+      <ItemCard
+        icon={AlertTriangle}
+        title="4. Fatores de risco"
+        items={a.fatoresRisco}
+        tone="warn"
+      />
       <ItemCard
         icon={FileWarning}
         title="Sinais de inconsistência"
@@ -280,22 +313,37 @@ function AnalysisCards({ a }: { a: ClinicalAnalysis }) {
         items={a.hipoteses}
         note="Possibilidades a investigar — não são diagnóstico."
       />
-      <StringCard icon={HelpCircle} title="7. Perguntas sugeridas" items={a.perguntasSugeridas} />
+      <StringCard
+        icon={HelpCircle}
+        title="7. Perguntas sugeridas"
+        items={a.perguntasSugeridas}
+      />
       <StringCard
         icon={FlaskConical}
         title="8. Exames possivelmente indicados"
         items={a.examesSugeridos}
         note="Sugestões para o profissional avaliar."
       />
-      <StringCard icon={ListChecks} title="9. Recomendações para a consulta" items={a.recomendacoes} />
-      <StringCard icon={ListChecks} title="Ainda a investigar" items={a.aInvestigar} />
+      <StringCard
+        icon={ListChecks}
+        title="9. Recomendações para a consulta"
+        items={a.recomendacoes}
+      />
+      <StringCard
+        icon={ListChecks}
+        title="Ainda a investigar"
+        items={a.aInvestigar}
+      />
 
       {a.conclusao && (
         <Card icon={ClipboardCheck} title="10. Conclusão">
-          <p className="text-sm text-slate-700 dark:text-slate-200">{a.conclusao}</p>
+          <p className="text-sm text-slate-700 dark:text-slate-200">
+            {a.conclusao}
+          </p>
           {a.prioridadeMotivo && (
             <p className="mt-1.5 text-xs text-slate-500 dark:text-slate-400">
-              Prioridade {PRIORITY_LABEL[a.prioridade].toLowerCase()}: {a.prioridadeMotivo}
+              Prioridade {PRIORITY_LABEL[a.prioridade].toLowerCase()}:{" "}
+              {a.prioridadeMotivo}
             </p>
           )}
         </Card>
@@ -322,7 +370,9 @@ function Card({
   children: React.ReactNode;
 }) {
   return (
-    <div className={`rounded-xl border bg-white p-3.5 dark:bg-ink-900 ${TONE[tone]}`}>
+    <div
+      className={`rounded-xl border bg-white p-3.5 dark:bg-ink-900 ${TONE[tone]}`}
+    >
       <h3 className="mb-1.5 flex items-center gap-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200">
         <Icon className="h-3.5 w-3.5 text-brand-500" /> {title}
       </h3>
@@ -401,7 +451,10 @@ function StringCard({
     <Card icon={icon} title={title}>
       <ul className="space-y-1">
         {items.map((t, i) => (
-          <li key={i} className="flex items-start gap-1.5 text-sm text-slate-700 dark:text-slate-200">
+          <li
+            key={i}
+            className="flex items-start gap-1.5 text-sm text-slate-700 dark:text-slate-200"
+          >
             <span className="text-slate-300">•</span>
             <span>{t}</span>
           </li>

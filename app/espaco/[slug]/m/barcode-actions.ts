@@ -31,7 +31,11 @@ export async function generateBarcodeAction(productId: string): Promise<R> {
       g.p.id.replace(/\D/g, "") + Date.now().toString().slice(-4) + i,
     );
     const taken = await prisma.product.findFirst({
-      where: { organizationId: g.s.org, barcode: candidate, NOT: { id: g.p.id } },
+      where: {
+        organizationId: g.s.org,
+        barcode: candidate,
+        NOT: { id: g.p.id },
+      },
       select: { id: true },
     });
     if (!taken) {
@@ -39,7 +43,8 @@ export async function generateBarcodeAction(productId: string): Promise<R> {
       break;
     }
   }
-  if (!barcode) return { ok: false, error: "Não consegui gerar um código único." };
+  if (!barcode)
+    return { ok: false, error: "Não consegui gerar um código único." };
 
   await prisma.product.update({ where: { id: g.p.id }, data: { barcode } });
   revalidatePath(`/espaco/${g.s.slug}/m/codigo_barras`);

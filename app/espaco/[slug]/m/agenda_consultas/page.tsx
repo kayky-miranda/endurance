@@ -1,5 +1,14 @@
-import { CalendarCheck, CalendarClock, CheckCircle2, XCircle } from "lucide-react";
-import { getDayAgenda, getAgendaRange, listProfessionals } from "@/lib/endurance/agenda";
+import {
+  CalendarCheck,
+  CalendarClock,
+  CheckCircle2,
+  XCircle,
+} from "lucide-react";
+import {
+  getDayAgenda,
+  getAgendaRange,
+  listProfessionals,
+} from "@/lib/endurance/agenda";
 import { listBlocksRange } from "@/lib/endurance/schedule-blocks";
 import { listWaitlist } from "@/lib/endurance/waitlist";
 import {
@@ -22,7 +31,12 @@ export default async function AgendaPage({
   searchParams,
 }: {
   params: Promise<{ slug: string }>;
-  searchParams: Promise<{ view?: string; data?: string; dia?: string; prof?: string }>;
+  searchParams: Promise<{
+    view?: string;
+    data?: string;
+    dia?: string;
+    prof?: string;
+  }>;
 }) {
   const { slug } = await params;
   const sp = await searchParams;
@@ -36,7 +50,10 @@ export default async function AgendaPage({
     : "dia";
 
   const rawDate = sp.data ?? sp.dia;
-  const date = rawDate && /^\d{4}-\d{2}-\d{2}$/.test(rawDate) ? rawDate : toDateInput(new Date());
+  const date =
+    rawDate && /^\d{4}-\d{2}-\d{2}$/.test(rawDate)
+      ? rawDate
+      : toDateInput(new Date());
   const anchor = parseDate(date);
   const prof = sp.prof || undefined;
 
@@ -55,7 +72,11 @@ export default async function AgendaPage({
 
   return (
     <div className="space-y-6">
-      <ModuleHeader slug={slug} label={mod.label} description={mod.description} />
+      <ModuleHeader
+        slug={slug}
+        label={mod.label}
+        description={mod.description}
+      />
 
       {dayAgenda && (
         <>
@@ -67,15 +88,31 @@ export default async function AgendaPage({
               sub={`${dayAgenda.counts.agendado + dayAgenda.counts.confirmado} em aberto`}
               from="from-cyan-500"
             />
-            <KpiCard icon={CalendarCheck} label="Confirmados" value={String(dayAgenda.counts.confirmado)} from="from-violet-500" />
+            <KpiCard
+              icon={CalendarCheck}
+              label="Confirmados"
+              value={String(dayAgenda.counts.confirmado)}
+              from="from-violet-500"
+            />
             <KpiCard
               icon={CheckCircle2}
               label="Atendidos"
               value={String(dayAgenda.counts.atendido)}
-              sub={dayAgenda.revenue > 0 ? `R$ ${dayAgenda.revenue.toLocaleString("pt-BR", { minimumFractionDigits: 2 })}` : undefined}
+              sub={
+                dayAgenda.revenue > 0
+                  ? `R$ ${dayAgenda.revenue.toLocaleString("pt-BR", { minimumFractionDigits: 2 })}`
+                  : undefined
+              }
               from="from-emerald-500"
             />
-            <KpiCard icon={XCircle} label="Faltas / cancelados" value={String(dayAgenda.counts.faltou + dayAgenda.counts.cancelado)} from="from-rose-500" />
+            <KpiCard
+              icon={XCircle}
+              label="Faltas / cancelados"
+              value={String(
+                dayAgenda.counts.faltou + dayAgenda.counts.cancelado,
+              )}
+              from="from-rose-500"
+            />
           </div>
 
           <AgendaView
@@ -88,7 +125,12 @@ export default async function AgendaPage({
             professionals={professionals}
           />
 
-          <WaitlistPanel slug={slug} date={date} entries={waitlist} professionals={professionals} />
+          <WaitlistPanel
+            slug={slug}
+            date={date}
+            entries={waitlist}
+            professionals={professionals}
+          />
         </>
       )}
     </div>
@@ -101,7 +143,10 @@ function parseDate(s: string): Date {
 }
 
 /** Intervalo [from, to) que a visão precisa carregar. */
-function rangeFor(view: AgendaViewMode, anchor: Date): { from: Date; to: Date } {
+function rangeFor(
+  view: AgendaViewMode,
+  anchor: Date,
+): { from: Date; to: Date } {
   if (view === "semana") {
     const from = startOfWeek(anchor);
     return { from, to: addDays(from, 7) };
@@ -111,6 +156,10 @@ function rangeFor(view: AgendaViewMode, anchor: Date): { from: Date; to: Date } 
     const grid = monthGridDays(startOfMonth(anchor));
     return { from: grid[0], to: addDays(grid[41], 1) };
   }
-  const from = new Date(anchor.getFullYear(), anchor.getMonth(), anchor.getDate());
+  const from = new Date(
+    anchor.getFullYear(),
+    anchor.getMonth(),
+    anchor.getDate(),
+  );
   return { from, to: addDays(from, 1) };
 }

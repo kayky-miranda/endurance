@@ -28,7 +28,9 @@ export default async function MinhaContaPage({
   return (
     <div className="mx-auto max-w-2xl space-y-6">
       <header>
-        <h1 className="text-xl font-bold text-slate-900 dark:text-white">Minha conta</h1>
+        <h1 className="text-xl font-bold text-slate-900 dark:text-white">
+          Minha conta
+        </h1>
         <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
           Seus dados pessoais, segurança e privacidade.
         </p>

@@ -2,13 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import {
-  LayoutGrid,
-  Loader2,
-  AlertCircle,
-  Sparkles,
-  Lock,
-} from "lucide-react";
+import { LayoutGrid, Loader2, AlertCircle, Sparkles, Lock } from "lucide-react";
 import type { ModulesConfig } from "@/lib/endurance/modules-admin";
 import { setModuleEnabledAction, setOrgNicheAction } from "./modules-actions";
 
@@ -52,7 +46,8 @@ export default function ModulesSection({ config }: { config: ModulesConfig }) {
   return (
     <section className="rounded-2xl border border-slate-200 bg-white p-5 dark:border-ink-700 dark:bg-ink-900">
       <h2 className="flex items-center gap-2 text-sm font-semibold text-slate-800 dark:text-slate-100">
-        <LayoutGrid className="h-4 w-4 text-brand-500" /> Ramo de atuação e módulos
+        <LayoutGrid className="h-4 w-4 text-brand-500" /> Ramo de atuação e
+        módulos
       </h2>
       <p className="mt-1 text-xs text-slate-500">
         O ramo define quais módulos o sistema recomenda. Você pode ligar ou
@@ -135,7 +130,9 @@ export default function ModulesSection({ config }: { config: ModulesConfig }) {
                         </span>
                       )}
                     </p>
-                    <p className="truncate text-xs text-slate-400">{m.description}</p>
+                    <p className="truncate text-xs text-slate-400">
+                      {m.description}
+                    </p>
                   </div>
 
                   {pendingId === m.id ? (
@@ -148,7 +145,9 @@ export default function ModulesSection({ config }: { config: ModulesConfig }) {
                       disabled={m.core || busy}
                       onClick={() => toggle(m.id, !m.enabled)}
                       className={`relative h-5 w-9 shrink-0 rounded-full transition ${
-                        m.enabled ? "bg-brand-500" : "bg-slate-300 dark:bg-ink-700"
+                        m.enabled
+                          ? "bg-brand-500"
+                          : "bg-slate-300 dark:bg-ink-700"
                       } ${m.core ? "cursor-not-allowed opacity-60" : ""}`}
                     >
                       <span

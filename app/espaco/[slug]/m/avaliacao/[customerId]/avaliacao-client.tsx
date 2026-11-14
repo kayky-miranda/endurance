@@ -4,13 +4,12 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Plus, Loader2, AlertCircle, Trash2, X, Activity } from "lucide-react";
 import { useModalA11y } from "../../../use-modal-a11y";
-import {
-  computeImc,
-  imcClass,
-  IMC_LABEL,
-} from "@/lib/endurance/assessment";
+import { computeImc, imcClass, IMC_LABEL } from "@/lib/endurance/assessment";
 import type { AssessmentRow } from "@/lib/endurance/avaliacao";
-import { addAssessmentAction, deleteAssessmentAction } from "../avaliacao-actions";
+import {
+  addAssessmentAction,
+  deleteAssessmentAction,
+} from "../avaliacao-actions";
 
 type MetricKey =
   | "weightKg"
@@ -25,12 +24,22 @@ type MetricKey =
   | "thighCm"
   | "restingHr";
 
-const METRICS: { key: MetricKey; label: string; unit: string; higherIsBetter?: boolean }[] = [
+const METRICS: {
+  key: MetricKey;
+  label: string;
+  unit: string;
+  higherIsBetter?: boolean;
+}[] = [
   { key: "weightKg", label: "Peso", unit: "kg" },
   { key: "heightCm", label: "Altura", unit: "cm" },
   { key: "imc", label: "IMC", unit: "" },
   { key: "bodyFatPct", label: "% Gordura", unit: "%" },
-  { key: "muscleMassKg", label: "Massa magra", unit: "kg", higherIsBetter: true },
+  {
+    key: "muscleMassKg",
+    label: "Massa magra",
+    unit: "kg",
+    higherIsBetter: true,
+  },
   { key: "waistCm", label: "Cintura", unit: "cm" },
   { key: "hipCm", label: "Quadril", unit: "cm" },
   { key: "chestCm", label: "Peitoral", unit: "cm" },
@@ -72,7 +81,11 @@ export default function AvaliacaoClient({
   const cls = imcClass(latestImc);
 
   const fmtDate = (iso: string) =>
-    new Date(iso).toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit", year: "2-digit" });
+    new Date(iso).toLocaleDateString("pt-BR", {
+      day: "2-digit",
+      month: "2-digit",
+      year: "2-digit",
+    });
 
   return (
     <div className="space-y-4">
@@ -100,8 +113,8 @@ export default function AvaliacaoClient({
       {assessments.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-slate-300 bg-white px-6 py-14 text-center dark:border-ink-700 dark:bg-ink-900">
           <p className="text-sm text-slate-500 dark:text-slate-400">
-            Nenhuma avaliação ainda. Clique em <strong>Nova avaliação</strong> para
-            registrar as medidas do aluno.
+            Nenhuma avaliação ainda. Clique em <strong>Nova avaliação</strong>{" "}
+            para registrar as medidas do aluno.
           </p>
         </div>
       ) : (
@@ -116,7 +129,8 @@ export default function AvaliacaoClient({
                   IMC {fmt(latestImc)}
                 </p>
                 <p className="text-xs text-slate-500 dark:text-slate-400">
-                  {IMC_LABEL[cls]} · última avaliação em {fmtDate(latest.assessedAt)}
+                  {IMC_LABEL[cls]} · última avaliação em{" "}
+                  {fmtDate(latest.assessedAt)}
                 </p>
               </div>
             </div>
@@ -128,7 +142,10 @@ export default function AvaliacaoClient({
                 <tr className="border-b border-slate-100 text-left text-xs uppercase tracking-wide text-slate-400 dark:border-ink-800">
                   <th className="px-4 py-2.5 font-medium">Medida</th>
                   {assessments.map((a) => (
-                    <th key={a.id} className="px-3 py-2.5 text-right font-medium">
+                    <th
+                      key={a.id}
+                      className="px-3 py-2.5 text-right font-medium"
+                    >
                       {fmtDate(a.assessedAt)}
                     </th>
                   ))}
@@ -139,19 +156,31 @@ export default function AvaliacaoClient({
                   <tr key={m.key}>
                     <td className="px-4 py-2 font-medium text-slate-600 dark:text-slate-300">
                       {m.label}
-                      {m.unit && <span className="ml-1 text-xs text-slate-400">({m.unit})</span>}
+                      {m.unit && (
+                        <span className="ml-1 text-xs text-slate-400">
+                          ({m.unit})
+                        </span>
+                      )}
                     </td>
                     {assessments.map((a) => (
-                      <td key={a.id} className="px-3 py-2 text-right text-slate-700 dark:text-slate-200">
+                      <td
+                        key={a.id}
+                        className="px-3 py-2 text-right text-slate-700 dark:text-slate-200"
+                      >
                         {fmt(a[m.key])}
                       </td>
                     ))}
                   </tr>
                 ))}
                 <tr>
-                  <td className="px-4 py-2 text-xs text-slate-400">Avaliador</td>
+                  <td className="px-4 py-2 text-xs text-slate-400">
+                    Avaliador
+                  </td>
                   {assessments.map((a) => (
-                    <td key={a.id} className="px-3 py-2 text-right text-xs text-slate-400">
+                    <td
+                      key={a.id}
+                      className="px-3 py-2 text-right text-xs text-slate-400"
+                    >
                       {a.evaluator || "—"}
                     </td>
                   ))}
@@ -184,8 +213,13 @@ export default function AvaliacaoClient({
               {assessments
                 .filter((a) => a.notes)
                 .map((a) => (
-                  <p key={a.id} className="text-xs text-slate-500 dark:text-slate-400">
-                    <span className="font-medium">{fmtDate(a.assessedAt)}:</span>{" "}
+                  <p
+                    key={a.id}
+                    className="text-xs text-slate-500 dark:text-slate-400"
+                  >
+                    <span className="font-medium">
+                      {fmtDate(a.assessedAt)}:
+                    </span>{" "}
                     {a.notes}
                   </p>
                 ))}
@@ -275,7 +309,10 @@ function AssessmentModal({
         className="max-h-[92vh] w-full overflow-y-auto rounded-t-3xl bg-white p-5 dark:bg-ink-900 sm:max-w-lg sm:rounded-3xl"
       >
         <div className="mb-4 flex items-center justify-between">
-          <h2 id="aval-modal-title" className="text-base font-bold text-slate-900 dark:text-white">
+          <h2
+            id="aval-modal-title"
+            className="text-base font-bold text-slate-900 dark:text-white"
+          >
             Nova avaliação
           </h2>
           <button
@@ -290,12 +327,20 @@ function AssessmentModal({
         <div className="space-y-3.5">
           <label className="block text-xs font-medium text-slate-500">
             Data da avaliação
-            <input type="date" value={date} onChange={(e) => setDate(e.target.value)} className={inputCls} />
+            <input
+              type="date"
+              value={date}
+              onChange={(e) => setDate(e.target.value)}
+              className={inputCls}
+            />
           </label>
 
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
             {FIELDS.map((f) => (
-              <label key={f.key} className="block text-xs font-medium text-slate-500">
+              <label
+                key={f.key}
+                className="block text-xs font-medium text-slate-500"
+              >
                 {f.label} ({f.unit})
                 <input
                   inputMode="decimal"
@@ -310,13 +355,19 @@ function AssessmentModal({
 
           {previewImc !== null && (
             <p className="rounded-lg bg-brand-500/5 px-3 py-2 text-xs text-slate-500 dark:text-slate-400">
-              IMC calculado: <strong>{previewImc.toLocaleString("pt-BR")}</strong>
+              IMC calculado:{" "}
+              <strong>{previewImc.toLocaleString("pt-BR")}</strong>
             </p>
           )}
 
           <label className="block text-xs font-medium text-slate-500">
             Observações
-            <textarea value={notes} onChange={(e) => setNotes(e.target.value)} rows={2} className={`${inputCls} resize-none`} />
+            <textarea
+              value={notes}
+              onChange={(e) => setNotes(e.target.value)}
+              rows={2}
+              className={`${inputCls} resize-none`}
+            />
           </label>
 
           {error && (
@@ -327,7 +378,10 @@ function AssessmentModal({
         </div>
 
         <div className="mt-5 flex items-center justify-end gap-2">
-          <button onClick={onClose} className="rounded-xl px-4 py-2.5 text-sm font-semibold text-slate-500 hover:text-slate-700 dark:hover:text-slate-300">
+          <button
+            onClick={onClose}
+            className="rounded-xl px-4 py-2.5 text-sm font-semibold text-slate-500 hover:text-slate-700 dark:hover:text-slate-300"
+          >
             Cancelar
           </button>
           <button

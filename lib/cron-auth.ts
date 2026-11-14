@@ -16,7 +16,9 @@ export function isAuthorizedCron(req: Request): boolean {
   const secret = process.env.CRON_SECRET;
   if (!secret) {
     if (process.env.NODE_ENV === "production") {
-      logger.error("Cron endpoint chamado sem CRON_SECRET definido — bloqueando");
+      logger.error(
+        "Cron endpoint chamado sem CRON_SECRET definido — bloqueando",
+      );
       return false;
     }
     logger.warn("Cron endpoint sem CRON_SECRET — liberando em dev");

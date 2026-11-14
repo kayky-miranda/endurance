@@ -17,12 +17,31 @@ import { savePatientAction, deletePatientAction } from "../pacientes-actions";
 type FormState = Omit<PatientDetail, "id" | "attachments">;
 
 const EMPTY: FormState = {
-  name: "", phone: "", email: "", cpf: "", rg: "", birthDate: null, sex: "",
-  maritalStatus: "", profession: "", cep: "", street: "", number: "",
-  complement: "", district: "", city: "", state: "", insuranceName: "",
-  insurancePlan: "", insuranceCard: "", insuranceValidity: null,
-  responsibleName: "", responsiblePhone: "", responsibleRelation: "",
-  photoUrl: "", notes: "",
+  name: "",
+  phone: "",
+  email: "",
+  cpf: "",
+  rg: "",
+  birthDate: null,
+  sex: "",
+  maritalStatus: "",
+  profession: "",
+  cep: "",
+  street: "",
+  number: "",
+  complement: "",
+  district: "",
+  city: "",
+  state: "",
+  insuranceName: "",
+  insurancePlan: "",
+  insuranceCard: "",
+  insuranceValidity: null,
+  responsibleName: "",
+  responsiblePhone: "",
+  responsibleRelation: "",
+  photoUrl: "",
+  notes: "",
 };
 
 const inputCls =
@@ -109,7 +128,11 @@ export default function PatientForm({
     <div className="space-y-5">
       <Section title="Dados pessoais">
         <Field label="Nome completo*" className="sm:col-span-2">
-          <input value={f.name} onChange={(e) => set("name", e.target.value)} className={inputCls} />
+          <input
+            value={f.name}
+            onChange={(e) => set("name", e.target.value)}
+            className={inputCls}
+          />
         </Field>
         <Field label="CPF">
           <input
@@ -120,11 +143,17 @@ export default function PatientForm({
             className={`${inputCls} ${cpfTouched && !cpfValid ? "border-rose-400" : ""}`}
           />
           {cpfTouched && !cpfValid && (
-            <span className="mt-1 block text-[11px] text-rose-500">CPF inválido</span>
+            <span className="mt-1 block text-[11px] text-rose-500">
+              CPF inválido
+            </span>
           )}
         </Field>
         <Field label="RG">
-          <input value={f.rg} onChange={(e) => set("rg", e.target.value)} className={inputCls} />
+          <input
+            value={f.rg}
+            onChange={(e) => set("rg", e.target.value)}
+            className={inputCls}
+          />
         </Field>
         <Field label="Nascimento">
           <input
@@ -134,99 +163,198 @@ export default function PatientForm({
             className={inputCls}
           />
           {age !== null && (
-            <span className="mt-1 block text-[11px] text-slate-400">{age} anos</span>
+            <span className="mt-1 block text-[11px] text-slate-400">
+              {age} anos
+            </span>
           )}
         </Field>
         <Field label="Sexo">
-          <select value={f.sex} onChange={(e) => set("sex", e.target.value)} className={inputCls}>
+          <select
+            value={f.sex}
+            onChange={(e) => set("sex", e.target.value)}
+            className={inputCls}
+          >
             <option value="">—</option>
             {SEX_OPTIONS.map((o) => (
-              <option key={o.value} value={o.value}>{o.label}</option>
+              <option key={o.value} value={o.value}>
+                {o.label}
+              </option>
             ))}
           </select>
         </Field>
         <Field label="Estado civil">
-          <select value={f.maritalStatus} onChange={(e) => set("maritalStatus", e.target.value)} className={inputCls}>
+          <select
+            value={f.maritalStatus}
+            onChange={(e) => set("maritalStatus", e.target.value)}
+            className={inputCls}
+          >
             <option value="">—</option>
             {MARITAL_OPTIONS.map((o) => (
-              <option key={o} value={o}>{o}</option>
+              <option key={o} value={o}>
+                {o}
+              </option>
             ))}
           </select>
         </Field>
         <Field label="Profissão">
-          <input value={f.profession} onChange={(e) => set("profession", e.target.value)} className={inputCls} />
+          <input
+            value={f.profession}
+            onChange={(e) => set("profession", e.target.value)}
+            className={inputCls}
+          />
         </Field>
       </Section>
 
       <Section title="Contato">
         <Field label="Telefone / celular">
-          <input value={f.phone} onChange={(e) => set("phone", e.target.value)} className={inputCls} />
+          <input
+            value={f.phone}
+            onChange={(e) => set("phone", e.target.value)}
+            className={inputCls}
+          />
         </Field>
         <Field label="E-mail" className="sm:col-span-2">
-          <input value={f.email} onChange={(e) => set("email", e.target.value)} className={inputCls} />
+          <input
+            value={f.email}
+            onChange={(e) => set("email", e.target.value)}
+            className={inputCls}
+          />
         </Field>
       </Section>
 
       <Section title="Endereço">
         <Field label="CEP">
           <div className="relative">
-            <input value={f.cep} onChange={(e) => set("cep", e.target.value)} onBlur={onCepBlur} placeholder="00000-000" className={inputCls} />
-            {cepLoading && <Loader2 className="absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 animate-spin text-slate-400" />}
+            <input
+              value={f.cep}
+              onChange={(e) => set("cep", e.target.value)}
+              onBlur={onCepBlur}
+              placeholder="00000-000"
+              className={inputCls}
+            />
+            {cepLoading && (
+              <Loader2 className="absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 animate-spin text-slate-400" />
+            )}
           </div>
         </Field>
         <Field label="Logradouro" className="sm:col-span-2">
-          <input value={f.street} onChange={(e) => set("street", e.target.value)} className={inputCls} />
+          <input
+            value={f.street}
+            onChange={(e) => set("street", e.target.value)}
+            className={inputCls}
+          />
         </Field>
         <Field label="Número">
-          <input value={f.number} onChange={(e) => set("number", e.target.value)} className={inputCls} />
+          <input
+            value={f.number}
+            onChange={(e) => set("number", e.target.value)}
+            className={inputCls}
+          />
         </Field>
         <Field label="Complemento">
-          <input value={f.complement} onChange={(e) => set("complement", e.target.value)} className={inputCls} />
+          <input
+            value={f.complement}
+            onChange={(e) => set("complement", e.target.value)}
+            className={inputCls}
+          />
         </Field>
         <Field label="Bairro">
-          <input value={f.district} onChange={(e) => set("district", e.target.value)} className={inputCls} />
+          <input
+            value={f.district}
+            onChange={(e) => set("district", e.target.value)}
+            className={inputCls}
+          />
         </Field>
         <Field label="Cidade">
-          <input value={f.city} onChange={(e) => set("city", e.target.value)} className={inputCls} />
+          <input
+            value={f.city}
+            onChange={(e) => set("city", e.target.value)}
+            className={inputCls}
+          />
         </Field>
         <Field label="UF">
-          <input value={f.state} maxLength={2} onChange={(e) => set("state", e.target.value.toUpperCase())} className={inputCls} />
+          <input
+            value={f.state}
+            maxLength={2}
+            onChange={(e) => set("state", e.target.value.toUpperCase())}
+            className={inputCls}
+          />
         </Field>
       </Section>
 
       <Section title="Convênio">
         <Field label="Convênio">
-          <input value={f.insuranceName} onChange={(e) => set("insuranceName", e.target.value)} className={inputCls} />
+          <input
+            value={f.insuranceName}
+            onChange={(e) => set("insuranceName", e.target.value)}
+            className={inputCls}
+          />
         </Field>
         <Field label="Plano">
-          <input value={f.insurancePlan} onChange={(e) => set("insurancePlan", e.target.value)} className={inputCls} />
+          <input
+            value={f.insurancePlan}
+            onChange={(e) => set("insurancePlan", e.target.value)}
+            className={inputCls}
+          />
         </Field>
         <Field label="Carteirinha">
-          <input value={f.insuranceCard} onChange={(e) => set("insuranceCard", e.target.value)} className={inputCls} />
+          <input
+            value={f.insuranceCard}
+            onChange={(e) => set("insuranceCard", e.target.value)}
+            className={inputCls}
+          />
         </Field>
         <Field label="Validade">
-          <input type="date" value={f.insuranceValidity ?? ""} onChange={(e) => set("insuranceValidity", e.target.value || null)} className={inputCls} />
+          <input
+            type="date"
+            value={f.insuranceValidity ?? ""}
+            onChange={(e) => set("insuranceValidity", e.target.value || null)}
+            className={inputCls}
+          />
         </Field>
       </Section>
 
       <Section title="Responsável (menores / dependentes)">
         <Field label="Nome do responsável">
-          <input value={f.responsibleName} onChange={(e) => set("responsibleName", e.target.value)} className={inputCls} />
+          <input
+            value={f.responsibleName}
+            onChange={(e) => set("responsibleName", e.target.value)}
+            className={inputCls}
+          />
         </Field>
         <Field label="Telefone">
-          <input value={f.responsiblePhone} onChange={(e) => set("responsiblePhone", e.target.value)} className={inputCls} />
+          <input
+            value={f.responsiblePhone}
+            onChange={(e) => set("responsiblePhone", e.target.value)}
+            className={inputCls}
+          />
         </Field>
         <Field label="Parentesco">
-          <input value={f.responsibleRelation} onChange={(e) => set("responsibleRelation", e.target.value)} placeholder="Mãe, pai, tutor…" className={inputCls} />
+          <input
+            value={f.responsibleRelation}
+            onChange={(e) => set("responsibleRelation", e.target.value)}
+            placeholder="Mãe, pai, tutor…"
+            className={inputCls}
+          />
         </Field>
       </Section>
 
       <Section title="Outros">
         <Field label="Foto (link)" className="sm:col-span-2">
-          <input value={f.photoUrl} onChange={(e) => set("photoUrl", e.target.value)} placeholder="https://…" className={inputCls} />
+          <input
+            value={f.photoUrl}
+            onChange={(e) => set("photoUrl", e.target.value)}
+            placeholder="https://…"
+            className={inputCls}
+          />
         </Field>
         <Field label="Observações" className="sm:col-span-3">
-          <textarea value={f.notes} onChange={(e) => set("notes", e.target.value)} rows={3} className={`${inputCls} resize-y`} />
+          <textarea
+            value={f.notes}
+            onChange={(e) => set("notes", e.target.value)}
+            rows={3}
+            className={`${inputCls} resize-y`}
+          />
         </Field>
       </Section>
 
@@ -256,7 +384,11 @@ export default function PatientForm({
           disabled={busy}
           className="inline-flex items-center gap-2 rounded-xl bg-brand-500 px-6 py-2.5 text-sm font-semibold text-ink-950 hover:bg-brand-400 disabled:opacity-40"
         >
-          {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
+          {busy ? (
+            <Loader2 className="h-4 w-4 animate-spin" />
+          ) : (
+            <Save className="h-4 w-4" />
+          )}
           {patient ? "Salvar ficha" : "Cadastrar paciente"}
         </button>
       </div>
@@ -269,10 +401,18 @@ function stripId(p: PatientDetail): FormState {
   return rest;
 }
 
-function Section({ title, children }: { title: string; children: React.ReactNode }) {
+function Section({
+  title,
+  children,
+}: {
+  title: string;
+  children: React.ReactNode;
+}) {
   return (
     <section className="rounded-2xl border border-slate-200 bg-white p-5 dark:border-ink-700 dark:bg-ink-900">
-      <h2 className="mb-3 text-sm font-semibold text-slate-800 dark:text-slate-100">{title}</h2>
+      <h2 className="mb-3 text-sm font-semibold text-slate-800 dark:text-slate-100">
+        {title}
+      </h2>
       <div className="grid gap-3 sm:grid-cols-3">{children}</div>
     </section>
   );

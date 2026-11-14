@@ -43,7 +43,11 @@ export default function ApiKeysSection({ keys }: { keys: ApiKeyRow[] }) {
   }
 
   function revoke(id: string) {
-    if (!confirm("Revogar esta chave? Integrações que a usam param imediatamente."))
+    if (
+      !confirm(
+        "Revogar esta chave? Integrações que a usam param imediatamente.",
+      )
+    )
       return;
     startTransition(async () => {
       const res = await revokeApiKeyAction(id);
@@ -91,7 +95,11 @@ export default function ApiKeysSection({ keys }: { keys: ApiKeyRow[] }) {
               className="grid h-8 w-8 shrink-0 place-items-center rounded-lg border border-emerald-500/40 text-emerald-600 hover:bg-emerald-500/10"
               title="Copiar"
             >
-              {copied ? <CheckCircle2 className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
+              {copied ? (
+                <CheckCircle2 className="h-4 w-4" />
+              ) : (
+                <Copy className="h-4 w-4" />
+              )}
             </button>
           </div>
         </div>
@@ -105,13 +113,18 @@ export default function ApiKeysSection({ keys }: { keys: ApiKeyRow[] }) {
           onKeyDown={(e) => e.key === "Enter" && create()}
           placeholder="Nome da chave (ex.: Integração ecommerce)"
           className="min-w-0 flex-1 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/30 dark:border-ink-600 dark:bg-ink-950 dark:text-slate-100"
-         aria-label="Nome da chave (ex.: Integração ecommerce)" />
+          aria-label="Nome da chave (ex.: Integração ecommerce)"
+        />
         <button
           onClick={create}
           disabled={busy || !name.trim()}
           className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-brand-500 px-3.5 py-2 text-sm font-semibold text-ink-950 hover:bg-brand-400 disabled:opacity-40"
         >
-          {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />}
+          {busy ? (
+            <Loader2 className="h-4 w-4 animate-spin" />
+          ) : (
+            <Plus className="h-4 w-4" />
+          )}
           Criar
         </button>
       </div>
@@ -127,12 +140,14 @@ export default function ApiKeysSection({ keys }: { keys: ApiKeyRow[] }) {
           {keys.map((k) => (
             <div key={k.id} className="flex items-center gap-3 py-2.5">
               <div className="min-w-0 flex-1">
-                <p className={`truncate text-sm font-medium ${k.revokedAt ? "text-slate-400 line-through" : "text-slate-700 dark:text-slate-200"}`}>
+                <p
+                  className={`truncate text-sm font-medium ${k.revokedAt ? "text-slate-400 line-through" : "text-slate-700 dark:text-slate-200"}`}
+                >
                   {k.name}
                 </p>
                 <p className="truncate font-mono text-[11px] text-slate-400">
-                  {k.prefix}… · criada {fmt(k.createdAt)} por {k.createdByName || "—"} ·
-                  último uso {fmt(k.lastUsedAt)}
+                  {k.prefix}… · criada {fmt(k.createdAt)} por{" "}
+                  {k.createdByName || "—"} · último uso {fmt(k.lastUsedAt)}
                 </p>
               </div>
               {k.revokedAt ? (

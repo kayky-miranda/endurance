@@ -59,7 +59,10 @@ export function resolveWhatsAppProvider(
 
   const token = process.env.WHATSAPP_TOKEN;
   if (!token)
-    return { kind: "error", error: "Token do WhatsApp não configurado no servidor." };
+    return {
+      kind: "error",
+      error: "Token do WhatsApp não configurado no servidor.",
+    };
   if (!cfg.phoneNumberId)
     return {
       kind: "error",

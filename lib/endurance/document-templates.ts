@@ -15,7 +15,12 @@ export interface TemplateRow {
   content: string;
 }
 
-function toRow(t: { id: string; type: string; title: string; content: string }): TemplateRow {
+function toRow(t: {
+  id: string;
+  type: string;
+  title: string;
+  content: string;
+}): TemplateRow {
   return {
     id: t.id,
     type: t.type,
@@ -33,14 +38,17 @@ export async function listTemplates(
   const rows = await prisma.documentTemplate.findMany({
     where: {
       organizationId: org,
-      ...(opts.type && isValidTemplateType(opts.type) ? { type: opts.type } : {}),
+      ...(opts.type && isValidTemplateType(opts.type)
+        ? { type: opts.type }
+        : {}),
     },
     orderBy: [{ type: "asc" }, { title: "asc" }],
   });
   return rows.map(toRow);
 }
 
-export type TemplateResult = { ok: true; id: string } | { ok: false; error: string };
+export type TemplateResult =
+  { ok: true; id: string } | { ok: false; error: string };
 
 interface TemplateInput {
   type?: string;
@@ -50,7 +58,8 @@ interface TemplateInput {
 
 function validate(input: TemplateInput): string | null {
   if (!input.title || !input.title.trim()) return "Dê um título ao modelo.";
-  if (!input.content || !input.content.trim()) return "O modelo não pode ficar vazio.";
+  if (!input.content || !input.content.trim())
+    return "O modelo não pode ficar vazio.";
   return null;
 }
 
@@ -105,6 +114,9 @@ export async function deleteTemplate(
     select: { id: true },
   });
   if (!existing) return { ok: false, error: "Modelo não encontrado." };
-  await prisma.documentTemplate.update({ where: { id }, data: { deletedAt: new Date() } });
+  await prisma.documentTemplate.update({
+    where: { id },
+    data: { deletedAt: new Date() },
+  });
   return { ok: true };
 }

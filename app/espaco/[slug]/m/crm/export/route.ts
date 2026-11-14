@@ -39,7 +39,15 @@ export async function GET(
   const today = new Date().toISOString().slice(0, 10);
   return csvResponse(
     `clientes-${slug}-${today}.csv`,
-    ["Nome", "Telefone", "E-mail", "Documento", "Compras", "Total comprado", "Cliente desde"],
+    [
+      "Nome",
+      "Telefone",
+      "E-mail",
+      "Documento",
+      "Compras",
+      "Total comprado",
+      "Cliente desde",
+    ],
     customers.map((c) => {
       const s = stats.get(c.id);
       return [

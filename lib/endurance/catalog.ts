@@ -170,7 +170,8 @@ export const MODULES: ModuleDef[] = [
   {
     id: "marketing",
     label: "Marketing com IA",
-    description: "Crie carrosséis profissionais para Instagram em segundos com IA.",
+    description:
+      "Crie carrosséis profissionais para Instagram em segundos com IA.",
     scope: "core",
   },
   {
@@ -206,7 +207,8 @@ export const MODULES: ModuleDef[] = [
   {
     id: "importacao",
     label: "Importação em massa",
-    description: "Importe fornecedores, produtos, clientes e mais via CSV/Excel.",
+    description:
+      "Importe fornecedores, produtos, clientes e mais via CSV/Excel.",
     scope: "core",
   },
 
@@ -232,13 +234,15 @@ export const MODULES: ModuleDef[] = [
   {
     id: "transferencias",
     label: "Transferências entre locais",
-    description: "Mova estoque entre matriz, filiais e depósitos, com rastro no razão.",
+    description:
+      "Mova estoque entre matriz, filiais e depósitos, com rastro no razão.",
     scope: ["mercado_varejo"],
   },
   {
     id: "conferencia",
     label: "Conferência de Estoque",
-    description: "Contagem física com aprovação de divergências antes do ajuste.",
+    description:
+      "Contagem física com aprovação de divergências antes do ajuste.",
     scope: ["mercado_varejo"],
   },
   {

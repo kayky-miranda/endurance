@@ -17,7 +17,10 @@ export async function previewInvoicesAction(
 ): Promise<{ ok: boolean; error?: string; rows?: InvoicePreviewRow[] }> {
   const gate = await requirePermission("fiscal.manage");
   if (!gate.ok) return gate;
-  const rows = await previewInvoices(gate.session.org, (files ?? []).slice(0, 200));
+  const rows = await previewInvoices(
+    gate.session.org,
+    (files ?? []).slice(0, 200),
+  );
   return { ok: true, rows };
 }
 

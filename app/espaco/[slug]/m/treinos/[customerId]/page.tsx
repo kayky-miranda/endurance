@@ -65,7 +65,11 @@ export default async function StudentWorkoutsPage({
         </div>
       </div>
 
-      <TreinosClient slug={slug} customerId={customerId} workouts={data.workouts} />
+      <TreinosClient
+        slug={slug}
+        customerId={customerId}
+        workouts={data.workouts}
+      />
     </div>
   );
 }

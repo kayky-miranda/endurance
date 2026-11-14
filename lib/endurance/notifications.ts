@@ -31,18 +31,27 @@ const brl = (n: number) =>
  * acionáveis (automações por regra). Cada item já vem com uma mensagem pronta
  * para enviar por WhatsApp/e-mail.
  */
-export async function getNotifications(org: string): Promise<NotificationsData> {
+export async function getNotifications(
+  org: string,
+): Promise<NotificationsData> {
   const today = new Date();
   today.setHours(23, 59, 59, 999);
 
   const [alerts, finance, crm, orgRow] = await Promise.all([
     getStockAlerts(org, 14),
     prisma.financialEntry.findMany({
-      where: { organizationId: org, status: "pendente", dueDate: { lte: today } },
+      where: {
+        organizationId: org,
+        status: "pendente",
+        dueDate: { lte: today },
+      },
       orderBy: { dueDate: "asc" },
     }),
     getCustomerInsights(org),
-    prisma.organization.findUnique({ where: { id: org }, select: { name: true } }),
+    prisma.organization.findUnique({
+      where: { id: org },
+      select: { name: true },
+    }),
   ]);
   const negocio = orgRow?.name ?? "nosso estabelecimento";
 

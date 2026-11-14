@@ -95,7 +95,10 @@ const ORDER = [
 const GEMINI_SCHEMA = {
   type: Type.OBJECT,
   properties: {
-    niche: { type: Type.STRING, enum: [...availableNiches().map((n) => n.id), "outro"] },
+    niche: {
+      type: Type.STRING,
+      enum: [...availableNiches().map((n) => n.id), "outro"],
+    },
     confidence: { type: Type.NUMBER },
     businessName: { type: Type.STRING },
     city: { type: Type.STRING },
@@ -150,7 +153,9 @@ const SYSTEM = `Você é o motor de onboarding do ENDURANCE, um ERP em SaaS para
 O cliente descreve o negócio em texto livre e você precisa: (1) classificar o nicho, (2) extrair os dados disponíveis e (3) escolher quais módulos do sistema ativar.
 
 NICHOS SUPORTADOS NO MVP:
-${availableNiches().map((n) => `- ${n.id}: ${n.label}`).join("\n")}
+${availableNiches()
+  .map((n) => `- ${n.id}: ${n.label}`)
+  .join("\n")}
 - outro: quando o negócio não se encaixa em nenhum dos acima.
 
 CATÁLOGO DE MÓDULOS (só pode escolher ids desta lista):
@@ -359,9 +364,7 @@ function normalize(
 
   const allowed = new Set<string>([
     ...coreModules().map((m) => m.id),
-    ...(niche !== "outro"
-      ? modulesForNiche(niche).map((m) => m.id)
-      : []),
+    ...(niche !== "outro" ? modulesForNiche(niche).map((m) => m.id) : []),
   ]);
   // Mantém só módulos permitidos para o nicho; garante todo o core presente.
   const picked = new Set<string>(coreModules().map((m) => m.id));

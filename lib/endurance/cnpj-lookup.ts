@@ -28,8 +28,7 @@ export interface CnpjData {
 }
 
 export type CnpjLookupResult =
-  | { ok: true; data: CnpjData }
-  | { ok: false; error: string };
+  { ok: true; data: CnpjData } | { ok: false; error: string };
 
 interface BrasilApiCnpj {
   cnpj?: string;
@@ -80,7 +79,10 @@ export async function lookupCnpj(
     if (res.status === 404)
       return { ok: false, error: "CNPJ não encontrado na Receita." };
     if (!res.ok)
-      return { ok: false, error: "Consulta indisponível agora. Tente de novo." };
+      return {
+        ok: false,
+        error: "Consulta indisponível agora. Tente de novo.",
+      };
 
     const r = (await res.json()) as BrasilApiCnpj;
     return {
@@ -125,8 +127,7 @@ export interface CepData {
 }
 
 export type CepLookupResult =
-  | { ok: true; data: CepData }
-  | { ok: false; error: string };
+  { ok: true; data: CepData } | { ok: false; error: string };
 
 interface ViaCep {
   erro?: boolean;
@@ -141,7 +142,8 @@ export async function lookupCep(
   opts: { fetchImpl?: typeof fetch; timeoutMs?: number } = {},
 ): Promise<CepLookupResult> {
   const digits = onlyDigits(rawCep);
-  if (digits.length !== 8) return { ok: false, error: "CEP inválido (8 dígitos)." };
+  if (digits.length !== 8)
+    return { ok: false, error: "CEP inválido (8 dígitos)." };
 
   const fetchImpl = opts.fetchImpl ?? fetch;
   try {
@@ -150,7 +152,10 @@ export async function lookupCep(
       signal: AbortSignal.timeout(opts.timeoutMs ?? 8000),
     });
     if (!res.ok)
-      return { ok: false, error: "Consulta indisponível agora. Tente de novo." };
+      return {
+        ok: false,
+        error: "Consulta indisponível agora. Tente de novo.",
+      };
     const r = (await res.json()) as ViaCep;
     if (r.erro) return { ok: false, error: "CEP não encontrado." };
     return {

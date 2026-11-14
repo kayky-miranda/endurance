@@ -4,7 +4,10 @@ import {
   ArrowUpRight,
   Banknote,
 } from "lucide-react";
-import { getFinanceOverview, FINANCE_SORT_FIELDS } from "@/lib/endurance/finance";
+import {
+  getFinanceOverview,
+  FINANCE_SORT_FIELDS,
+} from "@/lib/endurance/finance";
 import { parseSort } from "@/lib/endurance/sorting";
 import { getReconciliationOverview } from "@/lib/endurance/reconciliation";
 import { parsePage } from "@/lib/endurance/pagination";
@@ -55,7 +58,9 @@ export default async function FinanceiroPage({
         slug={slug}
         label={mod.label}
         description={mod.description}
-        action={<ExportCsvButton href={`/espaco/${slug}/m/financeiro/export`} />}
+        action={
+          <ExportCsvButton href={`/espaco/${slug}/m/financeiro/export`} />
+        }
       />
       {!fin ? (
         <EmptyCard>Sessão expirada.</EmptyCard>

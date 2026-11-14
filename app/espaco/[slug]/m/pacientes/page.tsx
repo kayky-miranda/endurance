@@ -21,7 +21,11 @@ export default async function PacientesPage({
 
   return (
     <div className="space-y-6">
-      <ModuleHeader slug={slug} label={mod.label} description={mod.description} />
+      <ModuleHeader
+        slug={slug}
+        label={mod.label}
+        description={mod.description}
+      />
       {data && (
         <PatientsClient
           slug={slug}

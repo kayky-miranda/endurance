@@ -34,7 +34,9 @@ export async function createSupplierAction(
     await logActivity(
       s,
       "supplier.create",
-      `Cadastrou o fornecedor ${String(input.name ?? "").trim().slice(0, 80)}`,
+      `Cadastrou o fornecedor ${String(input.name ?? "")
+        .trim()
+        .slice(0, 80)}`,
       res.id,
     );
   }
@@ -54,7 +56,9 @@ export async function updateSupplierAction(
     await logActivity(
       s,
       "supplier.update",
-      `Editou o fornecedor ${String(input.name ?? "").trim().slice(0, 80)}`,
+      `Editou o fornecedor ${String(input.name ?? "")
+        .trim()
+        .slice(0, 80)}`,
       id,
     );
   }
@@ -86,7 +90,9 @@ export async function addSupplierContactAction(
     await logActivity(
       s,
       "supplier.contact.add",
-      `Adicionou contato ${String(contact.name ?? "").trim().slice(0, 60)}`,
+      `Adicionou contato ${String(contact.name ?? "")
+        .trim()
+        .slice(0, 60)}`,
       supplierId,
     );
   }

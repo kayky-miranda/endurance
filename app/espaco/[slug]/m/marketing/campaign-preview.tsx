@@ -65,7 +65,9 @@ export function CampaignPreview({ campaign }: { campaign: Campaign }) {
             className="aspect-[4/5] w-full rounded-xl object-cover"
           />
         ) : (
-          <SlideTextPreview slide={slide ?? { headline: "", layout: "", index: cur }} />
+          <SlideTextPreview
+            slide={slide ?? { headline: "", layout: "", index: cur }}
+          />
         )}
         {/* Navegação */}
         <button
@@ -91,11 +93,17 @@ export function CampaignPreview({ campaign }: { campaign: Campaign }) {
             key={i}
             onClick={() => setCur(i)}
             className={`relative h-14 w-11 shrink-0 overflow-hidden rounded-lg border-2 transition ${
-              i === cur ? "border-brand-500" : "border-transparent opacity-60 hover:opacity-100"
+              i === cur
+                ? "border-brand-500"
+                : "border-transparent opacity-60 hover:opacity-100"
             }`}
           >
             {s.imageUrl ? (
-              <img src={s.imageUrl} alt="" className="h-full w-full object-cover" />
+              <img
+                src={s.imageUrl}
+                alt=""
+                className="h-full w-full object-cover"
+              />
             ) : (
               <div className="flex h-full w-full items-center justify-center bg-brand-500/20">
                 <ImageIcon className="h-4 w-4 text-brand-500" />

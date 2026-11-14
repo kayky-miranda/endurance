@@ -50,7 +50,11 @@ export type Widget =
       b: { label: string; value: string };
       deltaPct: number;
     }
-  | { type: "bars"; title: string; bars: { label: string; value: number; display: string }[] };
+  | {
+      type: "bars";
+      title: string;
+      bars: { label: string; value: number; display: string }[];
+    };
 
 /**
  * Eventos do assistente em streaming (NDJSON na rota /api/assistant):
@@ -138,10 +142,18 @@ function periodRange(period: PeriodId): {
       };
     }
     case "ultimos_7_dias":
-      return { since: addDays(today, -6), until: addDays(today, 1), label: "últimos 7 dias" };
+      return {
+        since: addDays(today, -6),
+        until: addDays(today, 1),
+        label: "últimos 7 dias",
+      };
     case "ultimos_30_dias":
     default:
-      return { since: addDays(today, -29), until: addDays(today, 1), label: "últimos 30 dias" };
+      return {
+        since: addDays(today, -29),
+        until: addDays(today, 1),
+        label: "últimos 30 dias",
+      };
   }
 }
 
@@ -168,7 +180,7 @@ async function salesMetrics(org: string, since: Date, until: Date) {
     faturamento += money(s.total);
     itens += s.itemsCount;
     for (const it of s.items) {
-      const c = it.productId ? costById.get(it.productId) ?? 0 : 0;
+      const c = it.productId ? (costById.get(it.productId) ?? 0) : 0;
       cmv += c * it.quantity;
     }
   }
@@ -244,7 +256,11 @@ const TOOLS: Record<
         period: label,
         items: [
           { label: "Receita", value: brl(m.faturamento) },
-          { label: "Lucro bruto", value: brl(m.lucroBruto), sub: `Margem ${m.margem}%` },
+          {
+            label: "Lucro bruto",
+            value: brl(m.lucroBruto),
+            sub: `Margem ${m.margem}%`,
+          },
           { label: "Despesas", value: brl(despesas) },
           { label: "Resultado", value: brl(resultado) },
         ],
@@ -261,13 +277,21 @@ const TOOLS: Record<
       salesMetrics(org, b.since, b.until),
     ]);
     const pick = (m: Awaited<ReturnType<typeof salesMetrics>>) =>
-      metric === "lucro" ? m.lucroBruto : metric === "vendas" ? m.vendas : m.faturamento;
+      metric === "lucro"
+        ? m.lucroBruto
+        : metric === "vendas"
+          ? m.vendas
+          : m.faturamento;
     const va = pick(ma);
     const vb = pick(mb);
     const deltaPct = vb > 0 ? round2(((va - vb) / vb) * 100) : 0;
     const fmt = (v: number) => (metric === "vendas" ? String(v) : brl(v));
     const metricLabel =
-      metric === "lucro" ? "Lucro bruto" : metric === "vendas" ? "Nº de vendas" : "Faturamento";
+      metric === "lucro"
+        ? "Lucro bruto"
+        : metric === "vendas"
+          ? "Nº de vendas"
+          : "Faturamento";
     return {
       data: {
         metrica: metricLabel,
@@ -291,7 +315,9 @@ const TOOLS: Record<
     const limit = Math.min(Math.max(Number(args.limit) || 5, 1), 20);
     const { since, until, label } = periodRange(period);
     const items = await prisma.saleItem.findMany({
-      where: { sale: { organizationId: org, createdAt: { gte: since, lt: until } } },
+      where: {
+        sale: { organizationId: org, createdAt: { gte: since, lt: until } },
+      },
       select: { name: true, quantity: true, unitPrice: true },
     });
     const agg = new Map<string, { qty: number; revenue: number }>();
@@ -311,7 +337,12 @@ const TOOLS: Record<
         type: "table",
         title: `Produtos mais vendidos — ${label}`,
         columns: ["#", "Produto", "Qtd", "Receita"],
-        rows: top.map((p, i) => [String(i + 1), p.name, String(p.qty), brl(p.revenue)]),
+        rows: top.map((p, i) => [
+          String(i + 1),
+          p.name,
+          String(p.qty),
+          brl(p.revenue),
+        ]),
       },
     };
   },
@@ -326,12 +357,23 @@ const TOOLS: Record<
         customerId: { not: null },
         createdAt: { gte: since },
       },
-      select: { customerId: true, total: true, customer: { select: { name: true } } },
+      select: {
+        customerId: true,
+        total: true,
+        customer: { select: { name: true } },
+      },
     });
-    const agg = new Map<string, { name: string; orders: number; total: number }>();
+    const agg = new Map<
+      string,
+      { name: string; orders: number; total: number }
+    >();
     for (const s of sales) {
       const k = s.customerId as string;
-      const e = agg.get(k) ?? { name: s.customer?.name ?? "—", orders: 0, total: 0 };
+      const e = agg.get(k) ?? {
+        name: s.customer?.name ?? "—",
+        orders: 0,
+        total: 0,
+      };
       e.orders += 1;
       e.total += money(s.total);
       agg.set(k, e);
@@ -346,14 +388,21 @@ const TOOLS: Record<
         type: "table",
         title: `Melhores clientes — últimos ${days} dias`,
         columns: ["#", "Cliente", "Compras", "Total"],
-        rows: top.map((c, i) => [String(i + 1), c.name, String(c.orders), brl(c.total)]),
+        rows: top.map((c, i) => [
+          String(i + 1),
+          c.name,
+          String(c.orders),
+          brl(c.total),
+        ]),
       },
     };
   },
 
   async estoque_critico(org) {
     const alerts = await getStockAlerts(org, 14);
-    const crit = alerts.filter((a) => a.level !== "atencao" || a.stock <= 5).slice(0, 12);
+    const crit = alerts
+      .filter((a) => a.level !== "atencao" || a.stock <= 5)
+      .slice(0, 12);
     return {
       data: {
         total: alerts.length,
@@ -376,7 +425,8 @@ const TOOLS: Record<
               : `${a.stock} un` +
                 (a.daysLeft != null ? ` · ~${a.daysLeft} dias` : "") +
                 ` · repor ${a.suggestedReorder} un`,
-          tone: a.level === "rompido" || a.level === "critico" ? "danger" : "warn",
+          tone:
+            a.level === "rompido" || a.level === "critico" ? "danger" : "warn",
         })),
       },
     };
@@ -387,7 +437,10 @@ const TOOLS: Record<
       where: { organizationId: org, status: "enviado" },
       include: { supplier: { select: { name: true } } },
     });
-    const agg = new Map<string, { name: string; pedidos: number; valor: number }>();
+    const agg = new Map<
+      string,
+      { name: string; pedidos: number; valor: number }
+    >();
     for (const o of orders) {
       const e = agg.get(o.supplierId) ?? {
         name: o.supplier?.name ?? "—",
@@ -575,7 +628,10 @@ const FUNCTION_DECLARATIONS: FunctionDeclaration[] = [
     parameters: {
       type: Type.OBJECT,
       properties: {
-        when: { type: Type.STRING, enum: ["hoje", "atrasadas", "proximos_7_dias"] },
+        when: {
+          type: Type.STRING,
+          enum: ["hoje", "atrasadas", "proximos_7_dias"],
+        },
         kind: { type: Type.STRING, enum: ["pagar", "receber", "ambos"] },
       },
     },
@@ -588,7 +644,9 @@ const FUNCTION_DECLARATIONS: FunctionDeclaration[] = [
   },
 ];
 
-const SYSTEM = (ctx: AssistantContext) => `Você é o **Mr. Chippy**, o assistente virtual do ENDURANCE — um ERP em SaaS para pequenos negócios brasileiros. Você atende o negócio "${ctx.orgName}" (nicho ${ctx.nicheLabel}). Módulos ativos: ${ctx.modules.join(", ") || "—"}.
+const SYSTEM = (
+  ctx: AssistantContext,
+) => `Você é o **Mr. Chippy**, o assistente virtual do ENDURANCE — um ERP em SaaS para pequenos negócios brasileiros. Você atende o negócio "${ctx.orgName}" (nicho ${ctx.nicheLabel}). Módulos ativos: ${ctx.modules.join(", ") || "—"}.
 
 QUEM É VOCÊ:
 - Seu nome é uma homenagem a Mrs. Chippy, o gato que acompanhou a tripulação do navio Endurance na expedição de Shackleton (1914–1916) — um companheiro de viagem fiel mesmo nas travessias mais difíceis. É exatamente esse o seu papel: o companheiro de bordo do empreendedor na jornada do negócio dele.
@@ -685,7 +743,8 @@ async function* streamTurn(
     const u = chunk.usageMetadata;
     if (u) {
       inputTokens = u.promptTokenCount ?? 0;
-      outputTokens = (u.candidatesTokenCount ?? 0) + (u.thoughtsTokenCount ?? 0);
+      outputTokens =
+        (u.candidatesTokenCount ?? 0) + (u.thoughtsTokenCount ?? 0);
     }
   }
   return { parts, calls, text, inputTokens, outputTokens };
@@ -704,17 +763,16 @@ export async function* askAssistantStream(
   if (!apiKey) {
     yield {
       type: "error",
-      error: "O assistente precisa de uma chave de IA (GEMINI_API_KEY) configurada.",
+      error:
+        "O assistente precisa de uma chave de IA (GEMINI_API_KEY) configurada.",
     };
     return;
   }
 
-  const contents: Content[] = messages
-    .slice(-12)
-    .map((m) => ({
-      role: m.role === "assistant" ? "model" : "user",
-      parts: [{ text: m.content }],
-    }));
+  const contents: Content[] = messages.slice(-12).map((m) => ({
+    role: m.role === "assistant" ? "model" : "user",
+    parts: [{ text: m.content }],
+  }));
   while (contents.length && contents[0].role === "model") contents.shift();
   if (contents.length === 0) {
     yield { type: "error", error: "Envie uma pergunta." };
@@ -783,7 +841,10 @@ export async function* askAssistantStream(
               let out: ToolOut;
               try {
                 out = fn
-                  ? await fn(ctx.orgId, (call.args ?? {}) as Record<string, unknown>)
+                  ? await fn(
+                      ctx.orgId,
+                      (call.args ?? {}) as Record<string, unknown>,
+                    )
                   : { data: { erro: "ferramenta desconhecida" } };
               } catch (e) {
                 console.error("[assistant:tool]", name, e);

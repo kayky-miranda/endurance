@@ -120,8 +120,7 @@ export async function getPatientAssessments(
 }
 
 export type AssessmentResult =
-  | { ok: true; id: string }
-  | { ok: false; error: string };
+  { ok: true; id: string } | { ok: false; error: string };
 
 export interface AssessmentInput {
   customerId: string;

@@ -177,7 +177,9 @@ function MetricCard({
           </p>
         </div>
         {stats && (
-          <span className={`inline-flex items-center gap-1 text-xs font-medium ${trendColor}`}>
+          <span
+            className={`inline-flex items-center gap-1 text-xs font-medium ${trendColor}`}
+          >
             <TrendIcon className="h-3.5 w-3.5" />
             {stats.delta > 0 ? "+" : ""}
             {formatMetric(stats.delta, s.decimals)} {s.unit}
@@ -279,7 +281,9 @@ function MeasurementModal({
   const [busy, startTransition] = useTransition();
   const [error, setError] = useState("");
 
-  const [metricKey, setMetricKey] = useState(initialMetric ?? METRIC_PRESETS[0].metric);
+  const [metricKey, setMetricKey] = useState(
+    initialMetric ?? METRIC_PRESETS[0].metric,
+  );
   const [customLabel, setCustomLabel] = useState("");
   const [customUnit, setCustomUnit] = useState("");
   const [value, setValue] = useState("");

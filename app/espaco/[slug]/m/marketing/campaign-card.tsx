@@ -18,7 +18,11 @@ export function CampaignCard({
         ? "bg-red-100 text-red-700"
         : "bg-amber-100 text-amber-700";
   const statusLabel =
-    c.status === "ready" ? "Pronto" : c.status === "error" ? "Erro" : "Renderizando";
+    c.status === "ready"
+      ? "Pronto"
+      : c.status === "error"
+        ? "Erro"
+        : "Renderizando";
 
   return (
     <button

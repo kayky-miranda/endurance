@@ -32,7 +32,14 @@ export default function MrChippy({
     >
       <title>{title}</title>
       <defs>
-        <linearGradient id="chippy-fur" x1="12" y1="8" x2="36" y2="44" gradientUnits="userSpaceOnUse">
+        <linearGradient
+          id="chippy-fur"
+          x1="12"
+          y1="8"
+          x2="36"
+          y2="44"
+          gradientUnits="userSpaceOnUse"
+        >
           <stop stopColor="#67e8f9" />
           <stop offset="1" stopColor="#06b6d4" />
         </linearGradient>
@@ -63,8 +70,18 @@ export default function MrChippy({
       {/* Olhos */}
       {mood === "happy" ? (
         <>
-          <path d="M16.5 24.5q2.5-2.4 5 0" stroke="#0a0f1d" strokeWidth="2.2" strokeLinecap="round" />
-          <path d="M26.5 24.5q2.5-2.4 5 0" stroke="#0a0f1d" strokeWidth="2.2" strokeLinecap="round" />
+          <path
+            d="M16.5 24.5q2.5-2.4 5 0"
+            stroke="#0a0f1d"
+            strokeWidth="2.2"
+            strokeLinecap="round"
+          />
+          <path
+            d="M26.5 24.5q2.5-2.4 5 0"
+            stroke="#0a0f1d"
+            strokeWidth="2.2"
+            strokeLinecap="round"
+          />
         </>
       ) : (
         <>
@@ -77,7 +94,12 @@ export default function MrChippy({
 
       {/* Nariz + boca */}
       <path d="M22.6 28.2h2.8L24 29.9Z" fill="#f59e0b" />
-      <path d="M24 29.9v1.4m0 0q-1.6 1.3-3.1 0m3.1 0q1.6 1.3 3.1 0" stroke="#0a0f1d" strokeWidth="1.4" strokeLinecap="round" />
+      <path
+        d="M24 29.9v1.4m0 0q-1.6 1.3-3.1 0m3.1 0q1.6 1.3 3.1 0"
+        stroke="#0a0f1d"
+        strokeWidth="1.4"
+        strokeLinecap="round"
+      />
 
       {/* Bigodes */}
       <g stroke="#0a0f1d" strokeWidth="1.2" strokeLinecap="round" opacity="0.8">

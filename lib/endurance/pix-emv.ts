@@ -65,7 +65,9 @@ export function buildPixBrCode(input: PixBrCodeInput): string {
   const key = ascii(input.pixKey);
   const nome = ascii(input.nome || "RECEBEDOR").slice(0, 25) || "RECEBEDOR";
   const cidade = ascii(input.cidade || "SAO PAULO").slice(0, 15) || "SAO PAULO";
-  const txid = (ascii(input.txid || "").replace(/[^A-Za-z0-9]/g, "") || "***").slice(0, 25);
+  const txid = (
+    ascii(input.txid || "").replace(/[^A-Za-z0-9]/g, "") || "***"
+  ).slice(0, 25);
 
   const mai = tlv("00", "br.gov.bcb.pix") + tlv("01", key);
   const addData = tlv("05", txid);

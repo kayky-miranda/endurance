@@ -45,7 +45,14 @@ const SUGGESTIONS = [
 /** Saudação curta conforme o horário — dá o tom de "companheiro de bordo". */
 function greeting(name?: string): string {
   const h = new Date().getHours();
-  const part = h < 6 ? "Boa madrugada" : h < 12 ? "Bom dia" : h < 18 ? "Boa tarde" : "Boa noite";
+  const part =
+    h < 6
+      ? "Boa madrugada"
+      : h < 12
+        ? "Bom dia"
+        : h < 18
+          ? "Boa tarde"
+          : "Boa noite";
   const first = (name ?? "").trim().split(/\s+/)[0];
   return first ? `${part}, ${first}!` : `${part}!`;
 }
@@ -121,7 +128,10 @@ export default function AssistantWidget({ userName }: { userName?: string }) {
             setStatus(`${TOOL_LABEL[ev.name] ?? "consultando os dados"}…`);
           } else if (ev.type === "widget") {
             const w = ev.widget;
-            patch((last) => ({ ...last, widgets: [...(last.widgets ?? []), w] }));
+            patch((last) => ({
+              ...last,
+              widgets: [...(last.widgets ?? []), w],
+            }));
           } else if (ev.type === "delta") {
             setStatus("");
             const t = ev.text;
@@ -337,9 +347,7 @@ export default function AssistantWidget({ userName }: { userName?: string }) {
 
           {/* Conversa */}
           <div className="flex-1 space-y-4 overflow-y-auto p-4">
-            {msgs.length === 0 && (
-              <Welcome onPick={send} userName={userName} />
-            )}
+            {msgs.length === 0 && <Welcome onPick={send} userName={userName} />}
 
             {msgs.map((m, i) => (
               <MessageRow key={i} msg={m} />
@@ -379,7 +387,8 @@ export default function AssistantWidget({ userName }: { userName?: string }) {
                 rows={1}
                 placeholder="Pergunte sobre vendas, lucro, estoque, clientes…"
                 className="max-h-28 flex-1 resize-none bg-transparent text-sm text-slate-800 outline-none placeholder:text-slate-400 dark:text-slate-100"
-               aria-label="Pergunte sobre vendas, lucro, estoque, clientes" />
+                aria-label="Pergunte sobre vendas, lucro, estoque, clientes"
+              />
               <button
                 onClick={() => send()}
                 disabled={busy || !input.trim()}
@@ -437,7 +446,8 @@ function Welcome({
       </div>
       <p className="mt-4 text-[11px] leading-relaxed text-slate-400 dark:text-slate-500">
         Novo por aqui? É só perguntar &ldquo;como faço uma venda?&rdquo; ou
-        &ldquo;como cadastro um produto?&rdquo; — eu te oriento passo a passo. ⚓
+        &ldquo;como cadastro um produto?&rdquo; — eu te oriento passo a passo.
+        ⚓
       </p>
     </div>
   );
@@ -526,7 +536,10 @@ function WidgetView({ w }: { w: Widget }) {
         <Header icon={CircleDollarSign} title={w.title} sub={w.period} />
         <div className="mt-2 grid grid-cols-2 gap-2">
           {w.items.map((it, i) => (
-            <div key={i} className="rounded-lg bg-slate-50 p-2.5 dark:bg-ink-950/60">
+            <div
+              key={i}
+              className="rounded-lg bg-slate-50 p-2.5 dark:bg-ink-950/60"
+            >
               <p className="text-[11px] text-slate-500">{it.label}</p>
               <p className="mt-0.5 text-base font-bold text-slate-800 dark:text-slate-100">
                 {it.value}
@@ -554,13 +567,19 @@ function WidgetView({ w }: { w: Widget }) {
         <div className="mt-2 flex items-center gap-2">
           <div className="flex-1 rounded-lg bg-slate-50 p-2.5 dark:bg-ink-950/60">
             <p className="text-[11px] text-slate-500">{w.a.label}</p>
-            <p className="text-sm font-bold text-slate-800 dark:text-slate-100">{w.a.value}</p>
+            <p className="text-sm font-bold text-slate-800 dark:text-slate-100">
+              {w.a.value}
+            </p>
           </div>
           <div className="flex-1 rounded-lg bg-slate-50 p-2.5 dark:bg-ink-950/60">
             <p className="text-[11px] text-slate-500">{w.b.label}</p>
-            <p className="text-sm font-bold text-slate-800 dark:text-slate-100">{w.b.value}</p>
+            <p className="text-sm font-bold text-slate-800 dark:text-slate-100">
+              {w.b.value}
+            </p>
           </div>
-          <div className={`flex items-center gap-1 rounded-lg px-2 py-1.5 text-sm font-semibold ${tone}`}>
+          <div
+            className={`flex items-center gap-1 rounded-lg px-2 py-1.5 text-sm font-semibold ${tone}`}
+          >
             <DeltaIcon className="h-4 w-4" />
             {w.deltaPct > 0 ? "+" : ""}
             {w.deltaPct}%
@@ -577,13 +596,18 @@ function WidgetView({ w }: { w: Widget }) {
           <Header icon={BarChart3} title={w.title} />
         </div>
         {w.rows.length === 0 ? (
-          <p className="px-3 py-4 text-center text-xs text-slate-400">Sem dados no período.</p>
+          <p className="px-3 py-4 text-center text-xs text-slate-400">
+            Sem dados no período.
+          </p>
         ) : (
           <table className="w-full text-xs">
             <thead>
               <tr className="text-left text-[10px] uppercase tracking-wider text-slate-400">
                 {w.columns.map((c, i) => (
-                  <th key={i} className={`px-3 py-1.5 font-medium ${i >= 2 ? "text-right" : ""}`}>
+                  <th
+                    key={i}
+                    className={`px-3 py-1.5 font-medium ${i >= 2 ? "text-right" : ""}`}
+                  >
                     {c}
                   </th>
                 ))}
@@ -591,7 +615,10 @@ function WidgetView({ w }: { w: Widget }) {
             </thead>
             <tbody>
               {w.rows.map((row, ri) => (
-                <tr key={ri} className="border-t border-slate-50 dark:border-ink-800">
+                <tr
+                  key={ri}
+                  className="border-t border-slate-50 dark:border-ink-800"
+                >
                   {row.map((cell, ci) => (
                     <td
                       key={ci}
@@ -630,12 +657,16 @@ function WidgetView({ w }: { w: Widget }) {
                     : "bg-emerald-500";
               return (
                 <li key={i} className="flex items-start gap-2">
-                  <span className={`mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full ${dot}`} />
+                  <span
+                    className={`mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full ${dot}`}
+                  />
                   <div className="min-w-0">
                     <p className="text-sm font-medium text-slate-800 dark:text-slate-100">
                       {it.title}
                     </p>
-                    {it.sub && <p className="text-[11px] text-slate-500">{it.sub}</p>}
+                    {it.sub && (
+                      <p className="text-[11px] text-slate-500">{it.sub}</p>
+                    )}
                   </div>
                 </li>
               );
@@ -661,7 +692,9 @@ function Header({
   return (
     <div className="flex items-center gap-1.5">
       <Icon className="h-3.5 w-3.5 text-brand-500" />
-      <span className="text-xs font-semibold text-slate-700 dark:text-slate-200">{title}</span>
+      <span className="text-xs font-semibold text-slate-700 dark:text-slate-200">
+        {title}
+      </span>
       {sub && <span className="text-[11px] text-slate-400">· {sub}</span>}
     </div>
   );

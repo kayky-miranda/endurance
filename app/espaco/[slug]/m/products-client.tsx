@@ -27,16 +27,37 @@ import CsvImportModal, { type CsvField } from "./csv-import-modal";
 import { SortableTh, type SortState } from "./sortable-header";
 
 const PRODUCT_CSV_FIELDS: CsvField[] = [
-  { key: "name", label: "Nome", required: true, hints: ["nome", "produto", "descri"] },
-  { key: "barcode", label: "Código de barras", hints: ["barra", "ean", "gtin"] },
+  {
+    key: "name",
+    label: "Nome",
+    required: true,
+    hints: ["nome", "produto", "descri"],
+  },
+  {
+    key: "barcode",
+    label: "Código de barras",
+    hints: ["barra", "ean", "gtin"],
+  },
   { key: "sku", label: "SKU", hints: ["sku", "codigo interno", "referencia"] },
-  { key: "category", label: "Categoria", hints: ["categoria", "grupo", "setor"] },
+  {
+    key: "category",
+    label: "Categoria",
+    hints: ["categoria", "grupo", "setor"],
+  },
   { key: "unit", label: "Unidade", hints: ["unidade", "un."] },
   { key: "ncm", label: "NCM", hints: ["ncm"] },
   { key: "price", label: "Preço", hints: ["preco", "venda", "valor"] },
   { key: "cost", label: "Custo", hints: ["custo", "compra"] },
-  { key: "stock", label: "Estoque inicial", hints: ["estoque", "saldo", "quantidade", "qtd"] },
-  { key: "minStock", label: "Estoque mínimo", hints: ["minimo", "mínimo", "reposicao", "reposição"] },
+  {
+    key: "stock",
+    label: "Estoque inicial",
+    hints: ["estoque", "saldo", "quantidade", "qtd"],
+  },
+  {
+    key: "minStock",
+    label: "Estoque mínimo",
+    hints: ["minimo", "mínimo", "reposicao", "reposição"],
+  },
 ];
 
 export type Product = {
@@ -58,7 +79,8 @@ export type Product = {
  * (minStock = 0). Com minStock configurado, quem manda é o do produto.
  */
 const DEFAULT_LOW_STOCK = 5;
-const lowThreshold = (p: Product) => (p.minStock && p.minStock > 0 ? p.minStock : DEFAULT_LOW_STOCK);
+const lowThreshold = (p: Product) =>
+  p.minStock && p.minStock > 0 ? p.minStock : DEFAULT_LOW_STOCK;
 
 function brl(n: number) {
   return n.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
@@ -148,35 +170,42 @@ export default function ProductsClient({
               onChange={(e) => setName(e.target.value)}
               placeholder="Nome do produto"
               className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm text-slate-800 outline-none transition focus:border-brand-500 focus:ring-2 focus:ring-brand-500/30 dark:border-ink-600 dark:bg-ink-950 dark:text-slate-100"
-             aria-label="Nome do produto" />
+              aria-label="Nome do produto"
+            />
             <input
               value={barcode}
               onChange={(e) => setBarcode(e.target.value)}
               inputMode="numeric"
               placeholder="Código de barras"
               className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm text-slate-800 outline-none transition focus:border-brand-500 focus:ring-2 focus:ring-brand-500/30 dark:border-ink-600 dark:bg-ink-950 dark:text-slate-100"
-             aria-label="Código de barras" />
+              aria-label="Código de barras"
+            />
             <input
               value={category}
               onChange={(e) => setCategory(e.target.value)}
               placeholder="Categoria"
               className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm text-slate-800 outline-none transition focus:border-brand-500 focus:ring-2 focus:ring-brand-500/30 dark:border-ink-600 dark:bg-ink-950 dark:text-slate-100"
-             aria-label="Categoria" />
+              aria-label="Categoria"
+            />
             <input
               value={ncm}
-              onChange={(e) => setNcm(e.target.value.replace(/\D/g, "").slice(0, 8))}
+              onChange={(e) =>
+                setNcm(e.target.value.replace(/\D/g, "").slice(0, 8))
+              }
               inputMode="numeric"
               placeholder="NCM (8 díg., fiscal)"
               title="Código NCM do produto para emissão de nota fiscal. Deixe vazio para usar o NCM padrão da empresa."
               className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm text-slate-800 outline-none transition focus:border-brand-500 focus:ring-2 focus:ring-brand-500/30 dark:border-ink-600 dark:bg-ink-950 dark:text-slate-100"
-             aria-label="NCM (8 díg., fiscal)" />
+              aria-label="NCM (8 díg., fiscal)"
+            />
             <input
               value={price}
               onChange={(e) => setPrice(e.target.value)}
               inputMode="decimal"
               placeholder="Preço (R$)"
               className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm text-slate-800 outline-none transition focus:border-brand-500 focus:ring-2 focus:ring-brand-500/30 dark:border-ink-600 dark:bg-ink-950 dark:text-slate-100"
-             aria-label="Preço (R$)" />
+              aria-label="Preço (R$)"
+            />
             <input
               value={stock}
               onChange={(e) => setStock(e.target.value)}
@@ -184,7 +213,8 @@ export default function ProductsClient({
               placeholder="Estoque inicial"
               onKeyDown={(e) => e.key === "Enter" && add()}
               className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm text-slate-800 outline-none transition focus:border-brand-500 focus:ring-2 focus:ring-brand-500/30 dark:border-ink-600 dark:bg-ink-950 dark:text-slate-100"
-             aria-label="Estoque inicial" />
+              aria-label="Estoque inicial"
+            />
             <input
               value={minStock}
               onChange={(e) => setMinStock(e.target.value)}
@@ -258,10 +288,26 @@ export default function ProductsClient({
                 <tr className="border-b border-slate-100 text-left text-xs uppercase tracking-wider text-slate-400 dark:border-ink-800">
                   {pager ? (
                     <>
-                      <SortableTh field="name" label="Produto" sort={pager.sort} />
-                      <SortableTh field="category" label="Categoria" sort={pager.sort} />
-                      <SortableTh field="price" label="Preço" sort={pager.sort} />
-                      <SortableTh field="stock" label="Estoque" sort={pager.sort} />
+                      <SortableTh
+                        field="name"
+                        label="Produto"
+                        sort={pager.sort}
+                      />
+                      <SortableTh
+                        field="category"
+                        label="Categoria"
+                        sort={pager.sort}
+                      />
+                      <SortableTh
+                        field="price"
+                        label="Preço"
+                        sort={pager.sort}
+                      />
+                      <SortableTh
+                        field="stock"
+                        label="Estoque"
+                        sort={pager.sort}
+                      />
                     </>
                   ) : (
                     <>
@@ -369,7 +415,9 @@ export default function ProductsClient({
             </table>
           </div>
         )}
-        {pager && pager.total > pager.pageSize && <ProductsPagination pager={pager} />}
+        {pager && pager.total > pager.pageSize && (
+          <ProductsPagination pager={pager} />
+        )}
       </div>
 
       {importing && (
@@ -433,7 +481,8 @@ function ProductsSearch({ pager }: { pager: ProductsPager }) {
         onChange={(e) => apply(e.target.value)}
         placeholder="Buscar por nome, código de barras ou categoria…"
         className="w-full rounded-xl border border-slate-200 bg-white py-2.5 pl-9 pr-3 text-sm text-slate-800 shadow-sm outline-none transition focus:border-brand-500 focus:ring-2 focus:ring-brand-500/30 dark:border-ink-700 dark:bg-ink-900 dark:text-slate-100"
-       aria-label="Buscar por nome, código de barras ou categoria" />
+        aria-label="Buscar por nome, código de barras ou categoria"
+      />
     </div>
   );
 }
@@ -574,7 +623,8 @@ function EditProductModal({
               value={category}
               onChange={(e) => setCategory(e.target.value)}
               placeholder="—"
-              className={INPUT} />
+              className={INPUT}
+            />
           </label>
           <label className="block">
             <span className="mb-1 block text-xs font-medium text-slate-500">
@@ -585,7 +635,8 @@ function EditProductModal({
               onChange={(e) => setBarcode(e.target.value)}
               inputMode="numeric"
               placeholder="—"
-              className={INPUT} />
+              className={INPUT}
+            />
           </label>
           <label className="block">
             <span className="mb-1 block text-xs font-medium text-slate-500">
@@ -596,7 +647,8 @@ function EditProductModal({
               onChange={(e) => setPrice(e.target.value)}
               inputMode="decimal"
               placeholder="0,00"
-              className={INPUT} />
+              className={INPUT}
+            />
           </label>
           <label className="block">
             <span className="mb-1 block text-xs font-medium text-slate-500">
@@ -606,7 +658,8 @@ function EditProductModal({
               value={unit}
               onChange={(e) => setUnit(e.target.value.slice(0, 10))}
               placeholder="un"
-              className={INPUT} />
+              className={INPUT}
+            />
           </label>
           <label className="block">
             <span className="mb-1 block text-xs font-medium text-slate-500">
@@ -627,10 +680,13 @@ function EditProductModal({
             </span>
             <input
               value={ncm}
-              onChange={(e) => setNcm(e.target.value.replace(/\D/g, "").slice(0, 8))}
+              onChange={(e) =>
+                setNcm(e.target.value.replace(/\D/g, "").slice(0, 8))
+              }
               inputMode="numeric"
               placeholder="Herda o NCM padrão da empresa se vazio"
-              className={INPUT} />
+              className={INPUT}
+            />
           </label>
         </div>
 

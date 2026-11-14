@@ -89,8 +89,9 @@ export default function ContaClient({
       const a = document.createElement("a");
       a.href = url;
       a.download =
-        res.headers.get("content-disposition")?.match(/filename="([^"]+)"/)?.[1] ??
-        "endurance-meus-dados.json";
+        res.headers
+          .get("content-disposition")
+          ?.match(/filename="([^"]+)"/)?.[1] ?? "endurance-meus-dados.json";
       a.click();
       URL.revokeObjectURL(url);
     } finally {
@@ -107,7 +108,9 @@ export default function ContaClient({
             {initial}
           </div>
           <div className="min-w-0">
-            <p className="truncate text-base font-bold text-slate-900 dark:text-white">{name}</p>
+            <p className="truncate text-base font-bold text-slate-900 dark:text-white">
+              {name}
+            </p>
             <div className="mt-0.5 flex items-center gap-1.5 text-sm text-slate-500">
               <span className="truncate">{email}</span>
               {emailVerified ? (
@@ -129,8 +132,8 @@ export default function ContaClient({
         {!emailVerified && (
           <div className="mt-4 rounded-xl border border-amber-300 bg-amber-50 p-3 dark:border-amber-800 dark:bg-amber-950/30">
             <p className="text-xs text-amber-800 dark:text-amber-200">
-              Confirme seu e-mail para liberar emissão fiscal e troca de plano. Enviamos um link para{" "}
-              <span className="font-mono">{email}</span>.
+              Confirme seu e-mail para liberar emissão fiscal e troca de plano.
+              Enviamos um link para <span className="font-mono">{email}</span>.
             </p>
             <div className="mt-2 flex items-center gap-2">
               {verifySent ? (
@@ -153,7 +156,9 @@ export default function ContaClient({
                 </button>
               )}
               {verifyError && (
-                <span className="text-xs text-rose-700 dark:text-rose-300">{verifyError}</span>
+                <span className="text-xs text-rose-700 dark:text-rose-300">
+                  {verifyError}
+                </span>
               )}
             </div>
           </div>
@@ -178,15 +183,19 @@ export default function ContaClient({
           Privacidade e direitos do titular
         </h2>
         <p className="mt-1 text-xs text-slate-500">
-          Conforme a LGPD (art. 18), você pode obter cópia dos seus dados pessoais e solicitar a exclusão da sua conta.
+          Conforme a LGPD (art. 18), você pode obter cópia dos seus dados
+          pessoais e solicitar a exclusão da sua conta.
         </p>
 
         <div className="mt-4 space-y-3">
           <div className="flex items-start justify-between gap-3 rounded-xl border border-slate-200 p-3 dark:border-ink-700">
             <div className="min-w-0">
-              <p className="text-sm font-semibold text-slate-800 dark:text-slate-100">Exportar meus dados</p>
+              <p className="text-sm font-semibold text-slate-800 dark:text-slate-100">
+                Exportar meus dados
+              </p>
               <p className="mt-0.5 text-xs text-slate-500">
-                Baixa um arquivo JSON com perfil, atividades e referências de vendas operadas por você.
+                Baixa um arquivo JSON com perfil, atividades e referências de
+                vendas operadas por você.
               </p>
             </div>
             <button
@@ -194,16 +203,23 @@ export default function ContaClient({
               disabled={exporting}
               className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 px-3 py-2 text-xs font-semibold text-slate-700 hover:border-cyan-400 hover:text-cyan-600 disabled:opacity-50 dark:border-ink-600 dark:text-slate-200"
             >
-              {exporting ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Download className="h-3.5 w-3.5" />}
+              {exporting ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <Download className="h-3.5 w-3.5" />
+              )}
               {exporting ? "Exportando…" : "Exportar"}
             </button>
           </div>
 
           <div className="flex items-start justify-between gap-3 rounded-xl border border-rose-200 bg-rose-50/50 p-3 dark:border-rose-900/50 dark:bg-rose-950/20">
             <div className="min-w-0">
-              <p className="text-sm font-semibold text-rose-700 dark:text-rose-300">Excluir minha conta</p>
+              <p className="text-sm font-semibold text-rose-700 dark:text-rose-300">
+                Excluir minha conta
+              </p>
               <p className="mt-0.5 text-xs text-rose-600/80 dark:text-rose-300/80">
-                Anonimiza permanentemente seu cadastro. Dados fiscais permanecem pelo prazo legal de retenção. Esta ação não pode ser desfeita.
+                Anonimiza permanentemente seu cadastro. Dados fiscais permanecem
+                pelo prazo legal de retenção. Esta ação não pode ser desfeita.
               </p>
             </div>
             <button
@@ -217,7 +233,9 @@ export default function ContaClient({
         </div>
       </section>
 
-      {showDelete && <DeleteConfirmModal onClose={() => setShowDelete(false)} />}
+      {showDelete && (
+        <DeleteConfirmModal onClose={() => setShowDelete(false)} />
+      )}
     </>
   );
 }
@@ -228,7 +246,9 @@ function InfoRow({ label, value }: { label: string; value: string }) {
       <dt className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
         {label}
       </dt>
-      <dd className="mt-0.5 truncate text-slate-800 dark:text-slate-200">{value}</dd>
+      <dd className="mt-0.5 truncate text-slate-800 dark:text-slate-200">
+        {value}
+      </dd>
     </div>
   );
 }
@@ -259,7 +279,8 @@ function DeleteConfirmModal({ onClose }: { onClose: () => void }) {
           Confirmar exclusão da conta
         </h3>
         <p className="mt-1 text-xs text-slate-500">
-          Essa ação é irreversível. Para confirmar, digite sua senha e a frase abaixo.
+          Essa ação é irreversível. Para confirmar, digite sua senha e a frase
+          abaixo.
         </p>
 
         <form onSubmit={submit} className="mt-4 space-y-3">
@@ -278,7 +299,10 @@ function DeleteConfirmModal({ onClose }: { onClose: () => void }) {
           </label>
           <label className="block">
             <span className="text-xs font-semibold uppercase tracking-wider text-slate-500">
-              Digite: <span className="font-mono text-rose-700 dark:text-rose-300">EXCLUIR MINHA CONTA</span>
+              Digite:{" "}
+              <span className="font-mono text-rose-700 dark:text-rose-300">
+                EXCLUIR MINHA CONTA
+              </span>
             </span>
             <input
               type="text"

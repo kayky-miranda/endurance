@@ -15,6 +15,9 @@
 export const PRIORITY_MULTIPLIER = 3;
 
 /** Limite efetivo de um recurso de IA para a organização. */
-export function effectiveAiLimit(baseLimit: number, hasPriority: boolean): number {
+export function effectiveAiLimit(
+  baseLimit: number,
+  hasPriority: boolean,
+): number {
   return hasPriority ? baseLimit * PRIORITY_MULTIPLIER : baseLimit;
 }

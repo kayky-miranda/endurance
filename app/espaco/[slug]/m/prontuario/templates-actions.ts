@@ -12,8 +12,7 @@ import {
 /** Ações dos modelos de documento. Gate `prontuario.manage`. */
 
 export type TemplateActionResult =
-  | { ok: true; id?: string }
-  | { ok: false; error: string };
+  { ok: true; id?: string } | { ok: false; error: string };
 
 function revalidate(slug: string) {
   revalidatePath(`/espaco/${slug}/m/prontuario`);
@@ -42,7 +41,9 @@ export async function saveTemplateAction(payload: {
   return { ok: true, id: res.id };
 }
 
-export async function deleteTemplateAction(id: string): Promise<TemplateActionResult> {
+export async function deleteTemplateAction(
+  id: string,
+): Promise<TemplateActionResult> {
   const gate = await requirePermission("prontuario.manage");
   if (!gate.ok) return gate;
   const s = gate.session;

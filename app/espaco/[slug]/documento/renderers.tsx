@@ -52,20 +52,30 @@ export function renderDocument(payload: DocumentPayload): React.ReactNode {
   }
 }
 
-function Declaracao({ p }: { p: Extract<DocumentPayload, { type: "declaracao-comparecimento" }> }) {
+function Declaracao({
+  p,
+}: {
+  p: Extract<DocumentPayload, { type: "declaracao-comparecimento" }>;
+}) {
   const { patient, visit } = p;
   return (
     <>
       <p className="doc-paragraph">
         Declaro para os devidos fins que <strong>{patient.name}</strong>
-        {patient.cpf ? `, portador(a) do CPF ${formatCpf(patient.cpf)},` : ""}{" "}
+        {patient.cpf
+          ? `, portador(a) do CPF ${formatCpf(patient.cpf)},`
+          : ""}{" "}
         compareceu a atendimento nesta unidade
         {visit ? (
           <>
             {" "}
             no dia <strong>{dt(visit.startsAt)}</strong>, no horário de{" "}
-            <strong>{visit.startTime}</strong> às <strong>{visit.endTime}</strong>
-            {visit.professional ? `, sob responsabilidade de ${visit.professional}` : ""}.
+            <strong>{visit.startTime}</strong> às{" "}
+            <strong>{visit.endTime}</strong>
+            {visit.professional
+              ? `, sob responsabilidade de ${visit.professional}`
+              : ""}
+            .
           </>
         ) : (
           "."
@@ -78,13 +88,19 @@ function Declaracao({ p }: { p: Extract<DocumentPayload, { type: "declaracao-com
   );
 }
 
-function SolicitacaoExames({ p }: { p: Extract<DocumentPayload, { type: "solicitacao-exames" }> }) {
+function SolicitacaoExames({
+  p,
+}: {
+  p: Extract<DocumentPayload, { type: "solicitacao-exames" }>;
+}) {
   const { patient } = p;
   return (
     <>
       <DocSection title="Paciente">
         <DocField label="Nome" value={patient.name} />
-        {patient.birthDate && <DocField label="Nascimento" value={dt(patient.birthDate)} />}
+        {patient.birthDate && (
+          <DocField label="Nascimento" value={dt(patient.birthDate)} />
+        )}
         {patient.cpf && <DocField label="CPF" value={formatCpf(patient.cpf)} />}
         {patient.insuranceName && (
           <DocField label="Convênio" value={patient.insuranceName} />
@@ -109,7 +125,11 @@ function SolicitacaoExames({ p }: { p: Extract<DocumentPayload, { type: "solicit
   );
 }
 
-function Anamnese({ p }: { p: Extract<DocumentPayload, { type: "anamnese" }> }) {
+function Anamnese({
+  p,
+}: {
+  p: Extract<DocumentPayload, { type: "anamnese" }>;
+}) {
   return (
     <>
       <PatientHeader patient={p.patient} />
@@ -131,7 +151,11 @@ function Anamnese({ p }: { p: Extract<DocumentPayload, { type: "anamnese" }> }) 
   );
 }
 
-function Prontuario({ p }: { p: Extract<DocumentPayload, { type: "prontuario" }> }) {
+function Prontuario({
+  p,
+}: {
+  p: Extract<DocumentPayload, { type: "prontuario" }>;
+}) {
   return (
     <>
       <PatientHeader patient={p.patient} />
@@ -150,7 +174,9 @@ function Prontuario({ p }: { p: Extract<DocumentPayload, { type: "prontuario" }>
               </p>
             )}
             <p className="doc-paragraph doc-prewrap">{n.content}</p>
-            {n.authorName && <p className="doc-author">Registrado por {n.authorName}</p>}
+            {n.authorName && (
+              <p className="doc-author">Registrado por {n.authorName}</p>
+            )}
           </DocSection>
         ))
       )}
@@ -158,7 +184,11 @@ function Prontuario({ p }: { p: Extract<DocumentPayload, { type: "prontuario" }>
   );
 }
 
-function Evolucao({ p }: { p: Extract<DocumentPayload, { type: "evolucao" }> }) {
+function Evolucao({
+  p,
+}: {
+  p: Extract<DocumentPayload, { type: "evolucao" }>;
+}) {
   return (
     <>
       <PatientHeader patient={p.patient} />
@@ -187,7 +217,11 @@ function Evolucao({ p }: { p: Extract<DocumentPayload, { type: "evolucao" }> }) 
   );
 }
 
-function ResultadosExames({ p }: { p: Extract<DocumentPayload, { type: "resultados-exames" }> }) {
+function ResultadosExames({
+  p,
+}: {
+  p: Extract<DocumentPayload, { type: "resultados-exames" }>;
+}) {
   return (
     <>
       <PatientHeader patient={p.patient} />
@@ -231,7 +265,11 @@ function ResultadosExames({ p }: { p: Extract<DocumentPayload, { type: "resultad
   );
 }
 
-function HistoricoConsultas({ p }: { p: Extract<DocumentPayload, { type: "historico-consultas" }> }) {
+function HistoricoConsultas({
+  p,
+}: {
+  p: Extract<DocumentPayload, { type: "historico-consultas" }>;
+}) {
   return (
     <>
       <PatientHeader patient={p.patient} />
@@ -265,7 +303,11 @@ function HistoricoConsultas({ p }: { p: Extract<DocumentPayload, { type: "histor
   );
 }
 
-function PlanoAlimentar({ p }: { p: Extract<DocumentPayload, { type: "plano-alimentar" }> }) {
+function PlanoAlimentar({
+  p,
+}: {
+  p: Extract<DocumentPayload, { type: "plano-alimentar" }>;
+}) {
   const { plan } = p;
   return (
     <>
@@ -314,7 +356,11 @@ function PlanoAlimentar({ p }: { p: Extract<DocumentPayload, { type: "plano-alim
   );
 }
 
-function PrescricaoTreino({ p }: { p: Extract<DocumentPayload, { type: "prescricao-treino" }> }) {
+function PrescricaoTreino({
+  p,
+}: {
+  p: Extract<DocumentPayload, { type: "prescricao-treino" }>;
+}) {
   const { workout } = p;
   return (
     <>
@@ -368,7 +414,11 @@ function PrescricaoTreino({ p }: { p: Extract<DocumentPayload, { type: "prescric
   );
 }
 
-function FichaCadastral({ p }: { p: Extract<DocumentPayload, { type: "ficha-cadastral" }> }) {
+function FichaCadastral({
+  p,
+}: {
+  p: Extract<DocumentPayload, { type: "ficha-cadastral" }>;
+}) {
   const d = p.detail;
   return (
     <>
@@ -376,7 +426,10 @@ function FichaCadastral({ p }: { p: Extract<DocumentPayload, { type: "ficha-cada
         <DocField label="Nome" value={d.name} />
         <DocField label="CPF" value={d.cpf ? formatCpf(d.cpf) : ""} />
         <DocField label="RG" value={d.rg} />
-        <DocField label="Nascimento" value={d.birthDate ? dt(d.birthDate) : ""} />
+        <DocField
+          label="Nascimento"
+          value={d.birthDate ? dt(d.birthDate) : ""}
+        />
         <DocField label="Sexo" value={d.sex} />
         <DocField label="Estado civil" value={d.maritalStatus} />
         <DocField label="Profissão" value={d.profession} />
@@ -426,14 +479,23 @@ function FichaCadastral({ p }: { p: Extract<DocumentPayload, { type: "ficha-cada
 function PatientHeader({
   patient,
 }: {
-  patient: { name: string; birthDate?: string | null; cpf?: string; insuranceName?: string };
+  patient: {
+    name: string;
+    birthDate?: string | null;
+    cpf?: string;
+    insuranceName?: string;
+  };
 }) {
   return (
     <DocSection title="Paciente">
       <DocField label="Nome" value={patient.name} />
-      {patient.birthDate && <DocField label="Nascimento" value={dt(patient.birthDate)} />}
+      {patient.birthDate && (
+        <DocField label="Nascimento" value={dt(patient.birthDate)} />
+      )}
       {patient.cpf && <DocField label="CPF" value={formatCpf(patient.cpf)} />}
-      {patient.insuranceName && <DocField label="Convênio" value={patient.insuranceName} />}
+      {patient.insuranceName && (
+        <DocField label="Convênio" value={patient.insuranceName} />
+      )}
     </DocSection>
   );
 }

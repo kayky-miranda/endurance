@@ -166,7 +166,10 @@ export default function FiscalClient({
             <tbody>
               {rows.length === 0 && (
                 <tr>
-                  <td colSpan={6} className="px-5 py-10 text-center text-slate-400">
+                  <td
+                    colSpan={6}
+                    className="px-5 py-10 text-center text-slate-400"
+                  >
                     Nenhuma venda registrada ainda.
                   </td>
                 </tr>
@@ -366,7 +369,8 @@ function ConfigForm({
               value={form.cnpj}
               onChange={(e) => set("cnpj", e.target.value)}
               placeholder="00.000.000/0000-00"
-              className={inputCls} />
+              className={inputCls}
+            />
             <button
               type="button"
               onClick={fillFromCnpj}
@@ -384,7 +388,11 @@ function ConfigForm({
           </div>
         </Field>
         <Field label="Inscrição estadual">
-          <input value={form.ie} onChange={(e) => set("ie", e.target.value)} className={inputCls} />
+          <input
+            value={form.ie}
+            onChange={(e) => set("ie", e.target.value)}
+            className={inputCls}
+          />
         </Field>
         <Field label="Razão social">
           <input
@@ -464,7 +472,8 @@ function ConfigForm({
             value={form.csc}
             onChange={(e) => set("csc", e.target.value)}
             placeholder="Código de Segurança do Contribuinte"
-            className={inputCls} />
+            className={inputCls}
+          />
         </Field>
         <Field label="Emissão">
           <select
@@ -482,7 +491,8 @@ function ConfigForm({
             onChange={(e) => set("defaultNcm", e.target.value)}
             maxLength={8}
             placeholder="8 dígitos (ex.: 22021000)"
-            className={inputCls} />
+            className={inputCls}
+          />
         </Field>
       </div>
 

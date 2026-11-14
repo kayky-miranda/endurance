@@ -34,8 +34,16 @@ export default async function CodigoBarrasPage({
 
   return (
     <div className="space-y-6">
-      <ModuleHeader slug={slug} label={mod.label} description={mod.description} />
-      <CodigoBarrasClient slug={slug} products={products} canManage={canManage} />
+      <ModuleHeader
+        slug={slug}
+        label={mod.label}
+        description={mod.description}
+      />
+      <CodigoBarrasClient
+        slug={slug}
+        products={products}
+        canManage={canManage}
+      />
     </div>
   );
 }

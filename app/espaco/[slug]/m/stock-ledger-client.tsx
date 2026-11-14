@@ -155,8 +155,12 @@ export default function StockLedgerClient({
                   <th className="px-4 py-2.5 font-medium">Produto</th>
                   <th className="px-4 py-2.5 font-medium">Motivo</th>
                   <th className="px-4 py-2.5 font-medium text-right">Qtd</th>
-                  <th className="px-4 py-2.5 font-medium text-right">Saldo ant.</th>
-                  <th className="px-4 py-2.5 font-medium text-right">Saldo pos.</th>
+                  <th className="px-4 py-2.5 font-medium text-right">
+                    Saldo ant.
+                  </th>
+                  <th className="px-4 py-2.5 font-medium text-right">
+                    Saldo pos.
+                  </th>
                   <th className="px-4 py-2.5 font-medium">Documento</th>
                   <th className="px-4 py-2.5 font-medium">Responsável</th>
                 </tr>
@@ -244,7 +248,8 @@ export default function StockLedgerClient({
                   value={productId}
                   onChange={(e) => setProductId(e.target.value)}
                   className={inputCls}
-                 aria-label="Produto" >
+                  aria-label="Produto"
+                >
                   <option value="">— Escolha o produto —</option>
                   {products.map((p) => (
                     <option key={p.id} value={p.id}>
@@ -261,7 +266,8 @@ export default function StockLedgerClient({
                   value={reason}
                   onChange={(e) => setReason(e.target.value)}
                   className={inputCls}
-                 aria-label="Motivo" >
+                  aria-label="Motivo"
+                >
                   {reasons.map((r) => (
                     <option key={r.id} value={r.id}>
                       {r.label} ({r.dir === "in" ? "entrada" : "saída"})
@@ -279,7 +285,8 @@ export default function StockLedgerClient({
                   inputMode="numeric"
                   placeholder="0"
                   className={inputCls}
-                 aria-label="0" />
+                  aria-label="0"
+                />
               </div>
               <div>
                 <label className="mb-1 block text-xs font-medium text-slate-500 dark:text-slate-400">
@@ -289,7 +296,8 @@ export default function StockLedgerClient({
                   value={note}
                   onChange={(e) => setNote(e.target.value)}
                   className={`${inputCls} min-h-16`}
-                 aria-label="Observação" />
+                  aria-label="Observação"
+                />
               </div>
               {error && (
                 <div className="rounded-lg bg-red-500/10 px-3 py-2 text-sm text-red-500">

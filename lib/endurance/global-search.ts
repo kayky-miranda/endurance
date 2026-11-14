@@ -96,7 +96,13 @@ export async function globalSearch(
               { barcode: { contains: q } },
             ],
           },
-          select: { id: true, name: true, category: true, price: true, stock: true },
+          select: {
+            id: true,
+            name: true,
+            category: true,
+            price: true,
+            stock: true,
+          },
           orderBy: { name: "asc" },
           take: PER_TYPE,
         })

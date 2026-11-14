@@ -74,8 +74,8 @@ export default async function AuditoriaPage({
           Auditoria
         </h1>
         <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-          Quem alterou o quê, e quando. O registro é gravado em todos os planos —
-          inclusive antes de você contratar este.
+          Quem alterou o quê, e quando. O registro é gravado em todos os planos
+          — inclusive antes de você contratar este.
         </p>
       </div>
 

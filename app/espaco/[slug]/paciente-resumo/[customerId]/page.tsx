@@ -10,7 +10,11 @@ import { listCertificates } from "@/lib/endurance/certificates";
 import { certificateKindLabel } from "@/lib/endurance/certificate";
 import { ageFromBirth } from "@/lib/endurance/patient";
 import { getLetterhead } from "@/lib/endurance/document-letterhead";
-import { DocumentShell, DocSection, DocField } from "../../components/DocumentShell";
+import {
+  DocumentShell,
+  DocSection,
+  DocField,
+} from "../../components/DocumentShell";
 import PrintActions from "../../receita/[id]/print-actions";
 
 /**
@@ -28,20 +32,29 @@ export default async function PatientSummaryPage({
   const session = await requireOrgAccess(slug);
   if (!sessionHasPermission(session, "prontuario.manage")) notFound();
 
-  const [letterhead, record, profile, evolution, plans, prescriptions, certificates] =
-    await Promise.all([
-      getLetterhead(session.org),
-      getPatientRecord(session.org, customerId),
-      getPatient(session.org, customerId),
-      getPatientEvolution(session.org, customerId),
-      listMealPlans(session.org, customerId),
-      listPrescriptions(session.org, customerId),
-      listCertificates(session.org, customerId),
-    ]);
+  const [
+    letterhead,
+    record,
+    profile,
+    evolution,
+    plans,
+    prescriptions,
+    certificates,
+  ] = await Promise.all([
+    getLetterhead(session.org),
+    getPatientRecord(session.org, customerId),
+    getPatient(session.org, customerId),
+    getPatientEvolution(session.org, customerId),
+    listMealPlans(session.org, customerId),
+    listPrescriptions(session.org, customerId),
+    listCertificates(session.org, customerId),
+  ]);
 
   if (!record) notFound();
 
-  const age = profile?.birthDate ? ageFromBirth(new Date(profile.birthDate)) : null;
+  const age = profile?.birthDate
+    ? ageFromBirth(new Date(profile.birthDate))
+    : null;
   const activePlans = plans.filter((p) => p.active);
   const latestMetrics = (evolution ?? [])
     .filter((s) => s.stats)
@@ -54,7 +67,10 @@ export default async function PatientSummaryPage({
     }));
   const dt = (iso: string) => new Date(iso).toLocaleDateString("pt-BR");
   const num = (n: number, d: number) =>
-    n.toLocaleString("pt-BR", { minimumFractionDigits: d, maximumFractionDigits: d });
+    n.toLocaleString("pt-BR", {
+      minimumFractionDigits: d,
+      maximumFractionDigits: d,
+    });
 
   return (
     <div>

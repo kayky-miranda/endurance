@@ -32,7 +32,9 @@ export function useModalA11y<T extends HTMLElement>(onClose: () => void) {
     const opener = document.activeElement as HTMLElement | null;
 
     const focusables = () =>
-      Array.from(ref.current?.querySelectorAll<HTMLElement>(FOCUSABLE) ?? []).filter(
+      Array.from(
+        ref.current?.querySelectorAll<HTMLElement>(FOCUSABLE) ?? [],
+      ).filter(
         (el) => el.offsetParent !== null || el === document.activeElement,
       );
 

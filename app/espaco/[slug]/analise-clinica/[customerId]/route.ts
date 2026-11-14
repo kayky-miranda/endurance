@@ -47,7 +47,10 @@ export async function POST(
   // Análise sobre dado clínico: mesma permissão do prontuário.
   if (!sessionHasPermission(session, "prontuario.manage"))
     return new Response("Acesso restrito.", { status: 403 });
-  if (!(await hitAi(session.org, `clinical:analysis:${session.sub}`, 10, 60_000)).ok)
+  if (
+    !(await hitAi(session.org, `clinical:analysis:${session.sub}`, 10, 60_000))
+      .ok
+  )
     return new Response("Muitas análises seguidas. Aguarde um instante.", {
       status: 429,
     });
@@ -67,7 +70,11 @@ export async function POST(
       };
 
       try {
-        send({ type: "stage", stage: "coletando", label: "Lendo o cadastro do paciente" });
+        send({
+          type: "stage",
+          stage: "coletando",
+          label: "Lendo o cadastro do paciente",
+        });
 
         // As duas leituras são independentes — vão juntas.
         const [ws, ctxEarly] = await Promise.all([

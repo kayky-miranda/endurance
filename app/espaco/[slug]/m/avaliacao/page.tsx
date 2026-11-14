@@ -1,7 +1,12 @@
 import Link from "next/link";
 import { ClipboardList, ChevronRight } from "lucide-react";
 import { listAssessmentPatients } from "@/lib/endurance/avaliacao";
-import { loadModule, DeniedModule, ModuleHeader, EmptyCard } from "../module-kit";
+import {
+  loadModule,
+  DeniedModule,
+  ModuleHeader,
+  EmptyCard,
+} from "../module-kit";
 import StudentSearch from "./student-search";
 
 /** Avaliação física — alunos avaliados + busca para abrir/registrar. Academia. */
@@ -18,7 +23,11 @@ export default async function AvaliacaoPage({
 
   return (
     <div className="space-y-6">
-      <ModuleHeader slug={slug} label={mod.label} description={mod.description} />
+      <ModuleHeader
+        slug={slug}
+        label={mod.label}
+        description={mod.description}
+      />
 
       <StudentSearch slug={slug} />
 

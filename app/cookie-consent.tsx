@@ -53,9 +53,13 @@ export default function CookieConsent() {
           <Cookie className="h-5 w-5" />
         </div>
         <div className="flex-1 min-w-0 text-sm text-slate-300">
-          <p className="font-semibold text-slate-100">Usamos cookies neste site</p>
+          <p className="font-semibold text-slate-100">
+            Usamos cookies neste site
+          </p>
           <p className="mt-1 leading-relaxed text-slate-400">
-            Cookies essenciais mantêm sua sessão e suas preferências. Os de análise nos ajudam a entender o uso da plataforma e melhorar a experiência. Você pode aceitar todos ou só os essenciais.{" "}
+            Cookies essenciais mantêm sua sessão e suas preferências. Os de
+            análise nos ajudam a entender o uso da plataforma e melhorar a
+            experiência. Você pode aceitar todos ou só os essenciais.{" "}
             <Link
               href="/privacidade"
               className="text-cyan-300 underline-offset-2 hover:underline"

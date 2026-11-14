@@ -66,7 +66,14 @@ export async function loadModule(
     requiredPlan = verdict.requiredPlan;
   }
 
-  return { mod, session, denied, planLocked, planFeature: feature, requiredPlan };
+  return {
+    mod,
+    session,
+    denied,
+    planLocked,
+    planFeature: feature,
+    requiredPlan,
+  };
 }
 
 export function ModuleHeader({
@@ -124,7 +131,11 @@ export function DeniedModule({
 }) {
   return (
     <div className="space-y-6">
-      <ModuleHeader slug={slug} label={mod.label} description={mod.description} />
+      <ModuleHeader
+        slug={slug}
+        label={mod.label}
+        description={mod.description}
+      />
       <div className="grid place-items-center rounded-2xl border border-dashed border-amber-300 bg-amber-500/5 px-6 py-16 text-center dark:border-amber-500/30">
         <div className="grid h-14 w-14 place-items-center rounded-2xl bg-amber-500/15 text-amber-500">
           <Lock className="h-7 w-7" />
@@ -174,7 +185,11 @@ export function PlanLocked({
   return (
     <div className="space-y-6">
       {mod && (
-        <ModuleHeader slug={slug} label={mod.label} description={mod.description} />
+        <ModuleHeader
+          slug={slug}
+          label={mod.label}
+          description={mod.description}
+        />
       )}
       <div className="rounded-2xl border border-brand-500/30 bg-brand-500/5 p-8 text-center">
         <div className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-brand-500/15 text-brand-500">
@@ -245,7 +260,9 @@ export function PlanLockedInline({
     >
       <Sparkles className="h-3.5 w-3.5" />
       {def.label}
-      <span className="font-normal opacity-70">· {plan?.name ?? "upgrade"}</span>
+      <span className="font-normal opacity-70">
+        · {plan?.name ?? "upgrade"}
+      </span>
     </Link>
   );
 }
@@ -406,9 +423,7 @@ export function StockStat({
     <div className="flex items-center gap-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-ink-700 dark:bg-ink-900">
       <div
         className={`grid h-11 w-11 place-items-center rounded-xl ${
-          warn
-            ? "bg-red-500/10 text-red-500"
-            : "bg-brand-500/10 text-brand-500"
+          warn ? "bg-red-500/10 text-red-500" : "bg-brand-500/10 text-brand-500"
         }`}
       >
         <Icon className="h-5 w-5" />

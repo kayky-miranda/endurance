@@ -1,10 +1,23 @@
 import Link from "next/link";
-import { CalendarCheck2, DollarSign, Percent, TrendingUp, Printer, Download } from "lucide-react";
+import {
+  CalendarCheck2,
+  DollarSign,
+  Percent,
+  TrendingUp,
+  Printer,
+  Download,
+} from "lucide-react";
 import { getProductivityReport } from "@/lib/endurance/productivity";
 import { getCommissionReport } from "@/lib/endurance/commissions";
 import { sessionHasPermission } from "@/lib/auth";
 import { parsePeriod, periodLabel } from "@/lib/endurance/period";
-import { loadModule, DeniedModule, ModuleHeader, KpiCard, EmptyCard } from "../module-kit";
+import {
+  loadModule,
+  DeniedModule,
+  ModuleHeader,
+  KpiCard,
+  EmptyCard,
+} from "../module-kit";
 import { PeriodFilter } from "../period-filter";
 import ProductivityPanel from "../../productivity-panel";
 import CommissionsPanel from "../../commissions-panel";
@@ -32,8 +45,14 @@ export default async function RelatoriosClinicaPage({
   if (!session) {
     return (
       <div className="space-y-6">
-        <ModuleHeader slug={slug} label={mod.label} description={mod.description} />
-        <EmptyCard>Sessão expirada. Entre novamente para ver os relatórios.</EmptyCard>
+        <ModuleHeader
+          slug={slug}
+          label={mod.label}
+          description={mod.description}
+        />
+        <EmptyCard>
+          Sessão expirada. Entre novamente para ver os relatórios.
+        </EmptyCard>
       </div>
     );
   }
@@ -49,11 +68,17 @@ export default async function RelatoriosClinicaPage({
   ]);
   const canConfigCommission = sessionHasPermission(session, "settings.general");
 
-  const totalFinalized = productivity.rows.reduce((s, r) => s + r.atendidos + r.faltas, 0);
+  const totalFinalized = productivity.rows.reduce(
+    (s, r) => s + r.atendidos + r.faltas,
+    0,
+  );
   const totalAtendidos = productivity.totalAtendidos;
   const attendanceRate =
-    totalFinalized > 0 ? Math.round((totalAtendidos / totalFinalized) * 100) : 0;
-  const avgTicket = totalAtendidos > 0 ? productivity.totalRevenue / totalAtendidos : 0;
+    totalFinalized > 0
+      ? Math.round((totalAtendidos / totalFinalized) * 100)
+      : 0;
+  const avgTicket =
+    totalAtendidos > 0 ? productivity.totalRevenue / totalAtendidos : 0;
 
   const hasData = productivity.rows.length > 0;
 
@@ -127,7 +152,11 @@ export default async function RelatoriosClinicaPage({
 
           <ClinicInsightsPanel days={days} />
 
-          <ProductivityPanel report={productivity} periodLabel={label} defaultOpen />
+          <ProductivityPanel
+            report={productivity}
+            periodLabel={label}
+            defaultOpen
+          />
           <CommissionsPanel
             report={commissions}
             canConfig={canConfigCommission}

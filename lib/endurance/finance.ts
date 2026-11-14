@@ -2,12 +2,7 @@ import "server-only";
 import { prisma, type Tx } from "@/lib/db";
 import type { Prisma } from "@prisma/client";
 import { money } from "./money";
-import {
-  PAGE_SIZE,
-  clampPage,
-  pageMeta,
-  type PageMeta,
-} from "./pagination";
+import { PAGE_SIZE, clampPage, pageMeta, type PageMeta } from "./pagination";
 
 const round2 = (n: number) => Math.round(n * 100) / 100;
 
@@ -190,11 +185,19 @@ export async function getFinanceOverview(
       }),
       prisma.financialEntry.groupBy({
         by: ["kind"],
-        where: { organizationId: org, status: "pago", paidAt: { gte: startMonth } },
+        where: {
+          organizationId: org,
+          status: "pago",
+          paidAt: { gte: startMonth },
+        },
         _sum: { amount: true },
       }),
       prisma.financialEntry.count({
-        where: { organizationId: org, status: "pendente", dueDate: { lt: today } },
+        where: {
+          organizationId: org,
+          status: "pendente",
+          dueDate: { lt: today },
+        },
       }),
       prisma.financialEntry.count({
         where: { organizationId: org, kind: "receber" },
@@ -281,7 +284,9 @@ export async function createEntry(
   const amount = round2(Number(input.amount) || 0);
   if (amount <= 0) return { ok: false, error: "Informe um valor válido." };
   const kind = input.kind === "pagar" ? "pagar" : "receber";
-  const due = input.dueDate ? new Date(input.dueDate + "T12:00:00") : new Date();
+  const due = input.dueDate
+    ? new Date(input.dueDate + "T12:00:00")
+    : new Date();
   if (Number.isNaN(due.getTime()))
     return { ok: false, error: "Data de vencimento inválida." };
   await prisma.financialEntry.create({

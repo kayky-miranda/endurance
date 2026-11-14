@@ -24,7 +24,8 @@ export async function fetchXmlContent(
     if (!res.ok) return "";
     const text = await res.text();
     // Sanidade: precisa parecer XML (evita guardar uma página de erro HTML/JSON).
-    return text.trimStart().startsWith("<?xml") || text.trimStart().startsWith("<")
+    return text.trimStart().startsWith("<?xml") ||
+      text.trimStart().startsWith("<")
       ? text
       : "";
   } catch {

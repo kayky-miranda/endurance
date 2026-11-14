@@ -54,7 +54,12 @@ export async function listBlocksRange(
       startsAt: { lt: to },
       endsAt: { gt: from },
       ...(opts.professionalId
-        ? { OR: [{ professionalId: opts.professionalId }, { professionalId: null }] }
+        ? {
+            OR: [
+              { professionalId: opts.professionalId },
+              { professionalId: null },
+            ],
+          }
         : {}),
     },
     orderBy: { startsAt: "asc" },
@@ -89,14 +94,17 @@ export async function findBlockConflict(
     },
   });
   for (const b of candidates) {
-    if (rangesOverlap(startMs, endMs, b.startsAt.getTime(), b.endsAt.getTime())) {
+    if (
+      rangesOverlap(startMs, endMs, b.startsAt.getTime(), b.endsAt.getTime())
+    ) {
       return toRow(b);
     }
   }
   return null;
 }
 
-export type BlockResult = { ok: true; id: string } | { ok: false; error: string };
+export type BlockResult =
+  { ok: true; id: string } | { ok: false; error: string };
 
 export interface BlockInput {
   professionalId?: string | null;

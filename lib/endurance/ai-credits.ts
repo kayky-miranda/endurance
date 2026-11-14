@@ -72,12 +72,16 @@ export async function getAiBalance(orgId: string): Promise<AiBalance> {
   const since = sub?.aiCreditsSince ?? new Date();
   const expired = Date.now() - since.getTime() >= WINDOW_MS;
   const used = expired ? 0 : (sub?.aiCreditsUsed ?? 0);
-  const resetsAt = new Date((expired ? Date.now() : since.getTime()) + WINDOW_MS);
+  const resetsAt = new Date(
+    (expired ? Date.now() : since.getTime()) + WINDOW_MS,
+  );
 
   return {
     included,
     used,
-    remaining: unlimited ? Number.POSITIVE_INFINITY : Math.max(0, included - used),
+    remaining: unlimited
+      ? Number.POSITIVE_INFINITY
+      : Math.max(0, included - used),
     unlimited,
     resetsAt,
     windowExpired: expired,
@@ -107,7 +111,8 @@ export async function consumeAiCredit(
 ): Promise<ConsumeResult> {
   const cost = AI_FEATURE_COST[feature] ?? 1;
   const balance = await getAiBalance(orgId);
-  if (balance.unlimited) return { ok: true, remaining: Number.POSITIVE_INFINITY };
+  if (balance.unlimited)
+    return { ok: true, remaining: Number.POSITIVE_INFINITY };
   const included = balance.included;
 
   if (balance.remaining < cost) {

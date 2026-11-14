@@ -14,9 +14,15 @@ import {
 } from "@/lib/endurance/prontuario";
 import { summarizeClinicalNotes } from "@/lib/endurance/clinical-summary";
 import { suggestConduct } from "@/lib/endurance/clinical-suggestions";
-import { proofreadText, type ProofreadSource } from "@/lib/endurance/text-proofreading";
+import {
+  proofreadText,
+  type ProofreadSource,
+} from "@/lib/endurance/text-proofreading";
 import { buildPatientContext } from "@/lib/endurance/clinical-analysis";
-import { draftEvolution, type EvolutionSource } from "@/lib/endurance/clinical-evolution";
+import {
+  draftEvolution,
+  type EvolutionSource,
+} from "@/lib/endurance/clinical-evolution";
 
 /**
  * Ações do Prontuário clínico. Tudo abre com o gate `prontuario.manage` — é
@@ -25,8 +31,7 @@ import { draftEvolution, type EvolutionSource } from "@/lib/endurance/clinical-e
  */
 
 export type NoteActionResult =
-  | { ok: true; id?: string }
-  | { ok: false; error: string };
+  { ok: true; id?: string } | { ok: false; error: string };
 
 function revalidate(slug: string, customerId: string) {
   revalidatePath(`/espaco/${slug}/m/prontuario/${customerId}`);
@@ -110,7 +115,9 @@ export interface PatientHit {
 }
 
 /** Busca pacientes para iniciar um prontuário (mesma base do CRM). */
-export async function searchPatientsAction(term: string): Promise<PatientHit[]> {
+export async function searchPatientsAction(
+  term: string,
+): Promise<PatientHit[]> {
   const gate = await requirePermission("prontuario.manage");
   if (!gate.ok) return [];
   const q = term.trim();
@@ -145,7 +152,10 @@ export async function summarizeRecordAction(
   if (!gate.ok) return gate;
   const s = gate.session;
   if (!(await hit(`prontuario:summary:${s.sub}`, 12, 60_000)).ok)
-    return { ok: false, error: "Muitos resumos seguidos. Aguarde um instante." };
+    return {
+      ok: false,
+      error: "Muitos resumos seguidos. Aguarde um instante.",
+    };
 
   const credit = await consumeAiCredit(s.org, "clinical_summary");
   if (!credit.ok) return { ok: false, error: credit.error! };
@@ -163,7 +173,12 @@ export async function summarizeRecordAction(
       cidDescription: n.cidDescription,
     })),
   );
-  await logActivity(s, "prontuario.summary", "Gerou resumo do prontuário", customerId);
+  await logActivity(
+    s,
+    "prontuario.summary",
+    "Gerou resumo do prontuário",
+    customerId,
+  );
   return { ok: true, text: res.text, source: res.source };
 }
 
@@ -185,7 +200,10 @@ export async function suggestConductAction(input: {
   if (!gate.ok) return gate;
   const s = gate.session;
   if (!(await hit(`prontuario:suggest:${s.sub}`, 15, 60_000)).ok)
-    return { ok: false, error: "Muitas sugestões seguidas. Aguarde um instante." };
+    return {
+      ok: false,
+      error: "Muitas sugestões seguidas. Aguarde um instante.",
+    };
 
   const credit = await consumeAiCredit(s.org, "clinical_suggestions");
   if (!credit.ok) return { ok: false, error: credit.error! };
@@ -197,8 +215,13 @@ export async function suggestConductAction(input: {
   });
   // Sem chave ou com cota estourada a IA não devolve nada — o cliente não pode
   // pagar por uma resposta que não recebeu.
-  if (res.source === "unavailable") await refundAiCredit(s.org, "clinical_suggestions");
-  await logActivity(s, "prontuario.suggest", "Solicitou sugestão de conduta (IA)");
+  if (res.source === "unavailable")
+    await refundAiCredit(s.org, "clinical_suggestions");
+  await logActivity(
+    s,
+    "prontuario.suggest",
+    "Solicitou sugestão de conduta (IA)",
+  );
   return { ok: true, text: res.text, source: res.source };
 }
 
@@ -219,7 +242,10 @@ export async function draftEvolutionAction(input: {
   if (!gate.ok) return gate;
   const s = gate.session;
   if (!(await hit(`prontuario:evolution:${s.sub}`, 15, 60_000)).ok)
-    return { ok: false, error: "Muitas gerações seguidas. Aguarde um instante." };
+    return {
+      ok: false,
+      error: "Muitas gerações seguidas. Aguarde um instante.",
+    };
 
   const credit = await consumeAiCredit(s.org, "clinical_evolution");
   if (!credit.ok) return { ok: false, error: credit.error! };
@@ -232,7 +258,8 @@ export async function draftEvolutionAction(input: {
     await refundAiCredit(s.org, "clinical_evolution");
     return {
       ok: false,
-      error: "A redação com IA não está disponível (configure a chave GEMINI_API_KEY).",
+      error:
+        "A redação com IA não está disponível (configure a chave GEMINI_API_KEY).",
     };
   }
   await logActivity(
@@ -260,12 +287,16 @@ export async function proofreadNoteAction(
   if (!gate.ok) return gate;
   const s = gate.session;
   if (!(await hit(`prontuario:proofread:${s.sub}`, 20, 60_000)).ok)
-    return { ok: false, error: "Muitas correções seguidas. Aguarde um instante." };
+    return {
+      ok: false,
+      error: "Muitas correções seguidas. Aguarde um instante.",
+    };
 
   const credit = await consumeAiCredit(s.org, "text_proofread");
   if (!credit.ok) return { ok: false, error: credit.error! };
 
   const res = await proofreadText((text ?? "").slice(0, 6000));
-  if (res.source === "unavailable") await refundAiCredit(s.org, "text_proofread");
+  if (res.source === "unavailable")
+    await refundAiCredit(s.org, "text_proofread");
   return { ok: true, text: res.text, source: res.source };
 }

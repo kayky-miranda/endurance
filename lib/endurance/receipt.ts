@@ -47,8 +47,12 @@ export function buildReceiptMessage(
   });
   const lines = sale.items
     .slice(0, 12)
-    .map((it) => `• ${it.quantity}x ${it.name} — ${brl(money(it.unitPrice) * it.quantity)}`);
-  if (sale.items.length > 12) lines.push(`• …e mais ${sale.items.length - 12} item(ns)`);
+    .map(
+      (it) =>
+        `• ${it.quantity}x ${it.name} — ${brl(money(it.unitPrice) * it.quantity)}`,
+    );
+  if (sale.items.length > 12)
+    lines.push(`• …e mais ${sale.items.length - 12} item(ns)`);
   const formas = sale.payments
     .map((p) => PAY_LABEL[p.method] ?? p.method)
     .filter((v, i, a) => a.indexOf(v) === i)
@@ -80,7 +84,12 @@ export async function sendSaleReceipt(
 ): Promise<SendWhatsAppResult> {
   const sale = await prisma.sale.findUnique({
     where: { id: input.saleId },
-    include: { items: true, payments: true, customer: true, organization: true },
+    include: {
+      items: true,
+      payments: true,
+      customer: true,
+      organization: true,
+    },
   });
   if (!sale || sale.organizationId !== org)
     return { ok: false, status: "falha", error: "Venda não encontrada." };
@@ -112,7 +121,10 @@ export async function sendSaleReceipt(
     });
   } else if (phone && sale.customer && !sale.customer.phone) {
     // Enriquece o cadastro existente com o telefone usado no recibo.
-    await prisma.customer.update({ where: { id: customerId }, data: { phone } });
+    await prisma.customer.update({
+      where: { id: customerId },
+      data: { phone },
+    });
   }
 
   const body = buildReceiptMessage(sale.organization.name, sale);

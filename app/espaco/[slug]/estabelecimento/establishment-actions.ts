@@ -53,7 +53,10 @@ const EmpresaSchema = z.object({
 });
 
 const EnderecoSchema = z.object({
-  cep: opt(9).refine((v) => !v || digits(v).length === 8, "CEP deve ter 8 dígitos."),
+  cep: opt(9).refine(
+    (v) => !v || digits(v).length === 8,
+    "CEP deve ter 8 dígitos.",
+  ),
   logradouro: opt(160),
   numeroEnd: opt(20),
   complemento: opt(80),
@@ -138,7 +141,8 @@ export async function saveEstablishmentStepAction(
   if (typeof data.respCpf === "string") data.respCpf = digits(data.respCpf);
   if (typeof data.cep === "string") data.cep = digits(data.cep);
   if (typeof data.cMun === "string") data.cMun = digits(data.cMun);
-  if (typeof data.defaultNcm === "string") data.defaultNcm = digits(data.defaultNcm);
+  if (typeof data.defaultNcm === "string")
+    data.defaultNcm = digits(data.defaultNcm);
   if (typeof data.uf === "string") data.uf = data.uf.toUpperCase();
   if (step === "empresa") {
     const iso = String(data.dataAbertura ?? "");
@@ -166,7 +170,13 @@ export async function saveEstablishmentStepAction(
 // ---------------------------------------------------------------------------
 
 const ContactSchema = z.object({
-  area: z.enum(["financeiro", "fiscal", "administrativo", "comercial", "outro"]),
+  area: z.enum([
+    "financeiro",
+    "fiscal",
+    "administrativo",
+    "comercial",
+    "outro",
+  ]),
   name: z.string().trim().min(2, "Informe o nome do contato.").max(120),
   email: opt(160),
   phone: opt(20),
@@ -182,13 +192,20 @@ export async function saveCompanyContactAction(
 
   const parsed = ContactSchema.safeParse(input);
   if (!parsed.success)
-    return { ok: false, error: parsed.error.issues[0]?.message ?? "Dados inválidos." };
+    return {
+      ok: false,
+      error: parsed.error.issues[0]?.message ?? "Dados inválidos.",
+    };
 
   await prisma.companyContact.create({
     data: { organizationId: s.org, ...parsed.data },
   });
   revalidatePath(`/espaco/${s.slug}/estabelecimento`);
-  await logActivity(s, "estabelecimento.contact_add", `Adicionou contato de ${parsed.data.area}`);
+  await logActivity(
+    s,
+    "estabelecimento.contact_add",
+    `Adicionou contato de ${parsed.data.area}`,
+  );
   return { ok: true };
 }
 
@@ -205,6 +222,10 @@ export async function removeCompanyContactAction(id: string): Promise<R> {
   if (res.count === 0) return { ok: false, error: "Contato não encontrado." };
 
   revalidatePath(`/espaco/${s.slug}/estabelecimento`);
-  await logActivity(s, "estabelecimento.contact_remove", "Removeu um contato da empresa");
+  await logActivity(
+    s,
+    "estabelecimento.contact_remove",
+    "Removeu um contato da empresa",
+  );
   return { ok: true };
 }

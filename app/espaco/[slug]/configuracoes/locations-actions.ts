@@ -30,7 +30,12 @@ export async function createLocationAction(input: {
   const s = gate.session;
   const res = await createLocation(s.org, input);
   if (!res.ok) return res;
-  await logActivity(s, "location.create", `Criou o local "${input.name}"`, res.id);
+  await logActivity(
+    s,
+    "location.create",
+    `Criou o local "${input.name}"`,
+    res.id,
+  );
   revalidate(s.slug);
   return { ok: true };
 }
@@ -44,7 +49,12 @@ export async function updateLocationAction(
   const s = gate.session;
   const res = await updateLocation(s.org, id, input);
   if (!res.ok) return res;
-  await logActivity(s, "location.update", `Editou o local "${input.name ?? id}"`, id);
+  await logActivity(
+    s,
+    "location.update",
+    `Editou o local "${input.name ?? id}"`,
+    id,
+  );
   revalidate(s.slug);
   return { ok: true };
 }
@@ -55,7 +65,12 @@ export async function setDefaultLocationAction(id: string): Promise<R> {
   const s = gate.session;
   const res = await setDefaultLocation(s.org, id);
   if (!res.ok) return res;
-  await logActivity(s, "location.default", "Definiu o local padrão da organização", id);
+  await logActivity(
+    s,
+    "location.default",
+    "Definiu o local padrão da organização",
+    id,
+  );
   revalidate(s.slug);
   return { ok: true };
 }

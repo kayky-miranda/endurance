@@ -9,7 +9,8 @@ export async function GET(
   { params }: { params: Promise<{ id: string }> },
 ) {
   const session = await getSession();
-  if (!session) return NextResponse.json({ error: "Não autorizado." }, { status: 401 });
+  if (!session)
+    return NextResponse.json({ error: "Não autorizado." }, { status: 401 });
 
   const { id } = await params;
   const campaign = await prisma.campaign.findFirst({
@@ -19,6 +20,7 @@ export async function GET(
     },
   });
 
-  if (!campaign) return NextResponse.json({ error: "Não encontrado." }, { status: 404 });
+  if (!campaign)
+    return NextResponse.json({ error: "Não encontrado." }, { status: 404 });
   return NextResponse.json({ campaign });
 }

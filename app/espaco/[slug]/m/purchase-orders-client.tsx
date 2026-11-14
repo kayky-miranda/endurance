@@ -146,7 +146,9 @@ export default function PurchaseOrdersClient({
               <ShoppingCart className="h-6 w-6" />
             </div>
             <p className="mt-3 text-sm font-medium text-slate-700 dark:text-slate-200">
-              {status ? "Nenhum pedido neste status" : "Nenhum pedido de compra ainda"}
+              {status
+                ? "Nenhum pedido neste status"
+                : "Nenhum pedido de compra ainda"}
             </p>
             <p className="mt-1 text-xs text-slate-500">
               Gere um pedido a partir de uma cotação fechada.
@@ -224,8 +226,8 @@ export default function PurchaseOrdersClient({
             </p>
             {orderable.length === 0 ? (
               <p className="rounded-xl bg-amber-500/10 px-3 py-2.5 text-xs text-amber-600 dark:text-amber-400">
-                Nenhuma cotação fechada disponível. Feche uma cotação escolhendo o
-                vencedor primeiro.
+                Nenhuma cotação fechada disponível. Feche uma cotação escolhendo
+                o vencedor primeiro.
               </p>
             ) : (
               <div className="space-y-1.5">
@@ -265,8 +267,16 @@ export default function PurchaseOrdersClient({
             <button onClick={() => setGen(false)} className={btnGhost}>
               Cancelar
             </button>
-            <button onClick={generate} disabled={busy || !genId} className={btnPrimary}>
-              {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />}
+            <button
+              onClick={generate}
+              disabled={busy || !genId}
+              className={btnPrimary}
+            >
+              {busy ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <Plus className="h-4 w-4" />
+              )}
               Gerar pedido
             </button>
           </DrawerFooter>
@@ -296,9 +306,15 @@ export default function PurchaseOrdersClient({
                   <Info label="Fornecedor" value={detail.supplier.name} />
                   <Info label="Pagamento" value={detail.paymentTerm || "—"} />
                   <Info label="Criado em" value={detail.createdAt} />
-                  <Info label="Entrega prev." value={detail.expectedDate ?? "—"} />
+                  <Info
+                    label="Entrega prev."
+                    value={detail.expectedDate ?? "—"}
+                  />
                   {detail.sentAt && (
-                    <Info label="Enviado" value={`${detail.sentAt}${detail.sentVia ? ` (${detail.sentVia})` : ""}`} />
+                    <Info
+                      label="Enviado"
+                      value={`${detail.sentAt}${detail.sentVia ? ` (${detail.sentVia})` : ""}`}
+                    />
                   )}
                   {detail.confirmedAt && (
                     <Info label="Confirmado" value={detail.confirmedAt} />
@@ -350,9 +366,12 @@ export default function PurchaseOrdersClient({
                       <Ban className="h-4 w-4" />
                       Cancelar
                     </button>
-                    {(detail.status === "aberto" || detail.status === "enviado") && (
+                    {(detail.status === "aberto" ||
+                      detail.status === "enviado") && (
                       <button
-                        onClick={() => act((id) => sendOrderAction(id, "manual"), detail.id)}
+                        onClick={() =>
+                          act((id) => sendOrderAction(id, "manual"), detail.id)
+                        }
                         disabled={busy}
                         className={btnGhost}
                       >
@@ -360,7 +379,8 @@ export default function PurchaseOrdersClient({
                         Marcar enviado
                       </button>
                     )}
-                    {(detail.status === "aberto" || detail.status === "enviado") && (
+                    {(detail.status === "aberto" ||
+                      detail.status === "enviado") && (
                       <button
                         onClick={() => act(confirmOrderAction, detail.id)}
                         disabled={busy}
@@ -414,7 +434,10 @@ function Drawer({
 }) {
   return (
     <div className="fixed inset-0 z-50 flex justify-end">
-      <div className="absolute inset-0 bg-ink-950/40 backdrop-blur-sm" onClick={onClose} />
+      <div
+        className="absolute inset-0 bg-ink-950/40 backdrop-blur-sm"
+        onClick={onClose}
+      />
       <div className="relative flex h-full w-full max-w-lg flex-col bg-white shadow-2xl dark:bg-ink-900">
         <div className="flex items-center justify-between border-b border-slate-100 px-5 py-4 dark:border-ink-800">
           <h2 className="text-base font-semibold text-slate-800 dark:text-slate-100">
@@ -460,7 +483,9 @@ function PoBadge({ status }: { status: string }) {
     cancelado: "bg-red-500/15 text-red-500",
   };
   return (
-    <span className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${map[status] ?? map.aberto}`}>
+    <span
+      className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${map[status] ?? map.aberto}`}
+    >
       {poStatusLabel(status)}
     </span>
   );

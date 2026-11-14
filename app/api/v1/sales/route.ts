@@ -38,7 +38,12 @@ export async function GET(req: Request) {
       customer: { select: { id: true, name: true } },
       seller: { select: { id: true, name: true } },
       items: {
-        select: { productId: true, name: true, quantity: true, unitPrice: true },
+        select: {
+          productId: true,
+          name: true,
+          quantity: true,
+          unitPrice: true,
+        },
       },
       payments: { select: { method: true, amount: true } },
     },
@@ -53,7 +58,9 @@ export async function GET(req: Request) {
       discount: money(s.discount),
       total: money(s.total),
       change: money(s.change),
-      customer: s.customer ? { id: s.customer.id, name: s.customer.name } : null,
+      customer: s.customer
+        ? { id: s.customer.id, name: s.customer.name }
+        : null,
       seller: s.seller ? { id: s.seller.id, name: s.seller.name } : null,
       items: s.items.map((i) => ({
         product_id: i.productId,
@@ -61,7 +68,10 @@ export async function GET(req: Request) {
         quantity: i.quantity,
         unit_price: money(i.unitPrice),
       })),
-      payments: s.payments.map((p) => ({ method: p.method, amount: money(p.amount) })),
+      payments: s.payments.map((p) => ({
+        method: p.method,
+        amount: money(p.amount),
+      })),
     })),
     limit,
   );

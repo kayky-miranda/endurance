@@ -27,7 +27,10 @@ export default async function ImprimirConferenciaPage({
     <PrintSheet
       slug={slug}
       count={count}
-      typeLabel={COUNT_TYPE_LABEL[count.type as keyof typeof COUNT_TYPE_LABEL] ?? count.type}
+      typeLabel={
+        COUNT_TYPE_LABEL[count.type as keyof typeof COUNT_TYPE_LABEL] ??
+        count.type
+      }
       statusLabel={
         COUNT_STATUS_LABEL[count.status as keyof typeof COUNT_STATUS_LABEL] ??
         count.status

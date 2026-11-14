@@ -48,18 +48,26 @@ export function SortableTh({
       params.delete("dir");
     }
     params.delete("pagina"); // nova ordem recomeça na primeira página
-    router.replace(`${pathname}${params.size ? `?${params}` : ""}`, { scroll: false });
+    router.replace(`${pathname}${params.size ? `?${params}` : ""}`, {
+      scroll: false,
+    });
   }
 
   const justify =
-    align === "center" ? "justify-center" : align === "right" ? "justify-end" : "";
+    align === "center"
+      ? "justify-center"
+      : align === "right"
+        ? "justify-end"
+        : "";
 
   return (
     <th className={`px-5 py-2.5 font-medium ${className}`}>
       <button
         onClick={toggle}
         aria-label={`Ordenar por ${label}`}
-        aria-sort={active ? (sort.dir === "asc" ? "ascending" : "descending") : "none"}
+        aria-sort={
+          active ? (sort.dir === "asc" ? "ascending" : "descending") : "none"
+        }
         className={`group inline-flex w-full items-center gap-1 uppercase tracking-wider transition hover:text-brand-500 ${justify} ${
           active ? "text-brand-600 dark:text-brand-300" : ""
         }`}

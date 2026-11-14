@@ -73,7 +73,11 @@ export async function getReconciliationOverview(
         _sum: { amount: true },
       }),
       prisma.pixCharge.count({
-        where: { organizationId: org, status: "pago", NOT: { reconciledAt: null } },
+        where: {
+          organizationId: org,
+          status: "pago",
+          NOT: { reconciledAt: null },
+        },
       }),
       prisma.pixCharge.count({
         where: { organizationId: org, status: "pendente" },
@@ -107,7 +111,7 @@ export async function getReconciliationOverview(
 
   const rows: ReconRow[] = charges.map((c) => {
     const amount = money(c.amount);
-    const receivable = c.saleId ? recBySale.get(c.saleId) ?? null : null;
+    const receivable = c.saleId ? (recBySale.get(c.saleId) ?? null) : null;
     return {
       id: c.id,
       txid: c.txid,

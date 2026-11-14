@@ -28,7 +28,8 @@ export default async function SolicitacoesPage({
 }) {
   const { slug } = await params;
   const sp = await searchParams;
-  const { mod, session, denied, planLocked, planFeature, requiredPlan } = await loadModule(slug, "solicitacoes");
+  const { mod, session, denied, planLocked, planFeature, requiredPlan } =
+    await loadModule(slug, "solicitacoes");
   if (denied) return <DeniedModule slug={slug} mod={mod} />;
   if (planLocked && planFeature)
     return (
@@ -42,14 +43,21 @@ export default async function SolicitacoesPage({
   if (!session) {
     return (
       <div className="space-y-6">
-        <ModuleHeader slug={slug} label={mod.label} description={mod.description} />
+        <ModuleHeader
+          slug={slug}
+          label={mod.label}
+          description={mod.description}
+        />
         <EmptyCard>Sessão expirada.</EmptyCard>
       </div>
     );
   }
 
   const [data, costCenters, productList] = await Promise.all([
-    listRequisitions(session.org, { status: sp.status, page: parsePage(sp.pagina) }),
+    listRequisitions(session.org, {
+      status: sp.status,
+      page: parsePage(sp.pagina),
+    }),
     listCostCenters(session.org),
     prisma.product.findMany({
       where: { organizationId: session.org },
@@ -66,7 +74,11 @@ export default async function SolicitacoesPage({
 
   return (
     <div className="space-y-6">
-      <ModuleHeader slug={slug} label={mod.label} description={mod.description} />
+      <ModuleHeader
+        slug={slug}
+        label={mod.label}
+        description={mod.description}
+      />
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <KpiCard
           icon={ClipboardList}

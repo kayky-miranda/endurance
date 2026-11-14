@@ -65,7 +65,8 @@ export function parseOfx(content: string): OfxStatement {
     if (!Number.isFinite(amount) || !date) continue;
     // FITID pode faltar em extratos ruins — sintetiza uma chave estável.
     const fitid =
-      tag(block, "FITID") || `${date.toISOString().slice(0, 10)}:${amount}:${tag(block, "MEMO")}`;
+      tag(block, "FITID") ||
+      `${date.toISOString().slice(0, 10)}:${amount}:${tag(block, "MEMO")}`;
     if (seen.has(fitid)) continue; // dedup dentro do próprio arquivo
     seen.add(fitid);
     transactions.push({
@@ -73,7 +74,9 @@ export function parseOfx(content: string): OfxStatement {
       amount,
       date,
       memo: tag(block, "MEMO") || tag(block, "NAME"),
-      type: (tag(block, "TRNTYPE") || (amount >= 0 ? "CREDIT" : "DEBIT")).toUpperCase(),
+      type: (
+        tag(block, "TRNTYPE") || (amount >= 0 ? "CREDIT" : "DEBIT")
+      ).toUpperCase(),
     });
   }
 

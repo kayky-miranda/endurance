@@ -8,9 +8,17 @@ import CsvImportModal, { type CsvField } from "./csv-import-modal";
 
 const CUSTOMER_CSV_FIELDS: CsvField[] = [
   { key: "name", label: "Nome", required: true, hints: ["nome", "cliente"] },
-  { key: "phone", label: "Telefone", hints: ["telefone", "celular", "fone", "whats"] },
+  {
+    key: "phone",
+    label: "Telefone",
+    hints: ["telefone", "celular", "fone", "whats"],
+  },
   { key: "email", label: "E-mail", hints: ["mail"] },
-  { key: "document", label: "CPF/CNPJ", hints: ["cpf", "cnpj", "documento", "doc"] },
+  {
+    key: "document",
+    label: "CPF/CNPJ",
+    hints: ["cpf", "cnpj", "documento", "doc"],
+  },
 ];
 
 export default function ImportCustomersButton() {

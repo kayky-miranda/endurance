@@ -92,7 +92,8 @@ export async function sendWhatsApp(
   input: SendWhatsAppInput,
 ): Promise<SendWhatsAppResult> {
   const toPhone = (input.toPhone ?? "").trim();
-  if (!toPhone) return { ok: false, status: "falha", error: "Telefone ausente." };
+  if (!toPhone)
+    return { ok: false, status: "falha", error: "Telefone ausente." };
   const body = (input.body ?? "").trim();
   if (!body && !input.templateName)
     return { ok: false, status: "falha", error: "Mensagem vazia." };

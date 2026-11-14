@@ -46,8 +46,14 @@ function buildJsonSchema(total: number): object {
   const slideSchema = {
     type: "object",
     properties: {
-      tag: { type: "string", description: "rótulo curto (ex.: PROBLEMA, SOLUÇÃO)" },
-      headline: { type: "string", description: "título impactante, até 8 palavras" },
+      tag: {
+        type: "string",
+        description: "rótulo curto (ex.: PROBLEMA, SOLUÇÃO)",
+      },
+      headline: {
+        type: "string",
+        description: "título impactante, até 8 palavras",
+      },
       body: { type: "string", description: "1-2 frases de apoio ao título" },
       bullets: {
         type: "array",
@@ -134,9 +140,7 @@ async function buildGeminiSchema(): Promise<object> {
 
 function buildUserPrompt(input: GenerateCarouselInput): string {
   const blueprintDesc = SLIDE_BLUEPRINT.map(
-    (s, i) =>
-      `Slide ${i + 1} (${s.layout}): ` +
-      slidePurpose(s.layout),
+    (s, i) => `Slide ${i + 1} (${s.layout}): ` + slidePurpose(s.layout),
   ).join("\n");
 
   return `Crie conteúdo para um carrossel de Instagram com 7 slides para o seguinte negócio:

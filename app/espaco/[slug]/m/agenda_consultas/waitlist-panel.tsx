@@ -109,7 +109,9 @@ export default function WaitlistPanel({
                   {w.customerName || "Sem nome"}
                 </p>
                 <p className="truncate text-xs text-slate-400">
-                  {[w.service, w.professional, w.notes].filter(Boolean).join(" · ") || "sem preferência"}
+                  {[w.service, w.professional, w.notes]
+                    .filter(Boolean)
+                    .join(" · ") || "sem preferência"}
                 </p>
               </div>
               {pendingId === w.id ? (
@@ -205,7 +207,12 @@ function WaitAddForm({
     }, 250);
   }
 
-  useEffect(() => () => { if (timer.current) clearTimeout(timer.current); }, []);
+  useEffect(
+    () => () => {
+      if (timer.current) clearTimeout(timer.current);
+    },
+    [],
+  );
 
   function submit() {
     setError("");
@@ -251,7 +258,9 @@ function WaitAddForm({
                   }}
                   className="flex w-full items-center justify-between px-3 py-2 text-left text-sm hover:bg-slate-50 dark:hover:bg-ink-800"
                 >
-                  <span className="text-slate-700 dark:text-slate-200">{h.name}</span>
+                  <span className="text-slate-700 dark:text-slate-200">
+                    {h.name}
+                  </span>
                   <span className="text-xs text-slate-400">{h.phone}</span>
                 </button>
               </li>
@@ -260,15 +269,34 @@ function WaitAddForm({
         )}
       </div>
       <div className="grid grid-cols-2 gap-2">
-        <select value={professionalId} onChange={(e) => setProfessionalId(e.target.value)} aria-label="Profissional" className={inputCls}>
+        <select
+          value={professionalId}
+          onChange={(e) => setProfessionalId(e.target.value)}
+          aria-label="Profissional"
+          className={inputCls}
+        >
           <option value="">Qualquer profissional</option>
           {professionals.map((p) => (
-            <option key={p.id} value={p.id}>{p.name}</option>
+            <option key={p.id} value={p.id}>
+              {p.name}
+            </option>
           ))}
         </select>
-        <input value={service} onChange={(e) => setService(e.target.value)} placeholder="Serviço" aria-label="Serviço" className={inputCls} />
+        <input
+          value={service}
+          onChange={(e) => setService(e.target.value)}
+          placeholder="Serviço"
+          aria-label="Serviço"
+          className={inputCls}
+        />
       </div>
-      <input value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Preferência de horário / observações" aria-label="Observações" className={inputCls} />
+      <input
+        value={notes}
+        onChange={(e) => setNotes(e.target.value)}
+        placeholder="Preferência de horário / observações"
+        aria-label="Observações"
+        className={inputCls}
+      />
 
       {error && (
         <p className="flex items-center gap-1.5 rounded-lg bg-rose-500/10 px-3 py-2 text-xs text-rose-600 dark:text-rose-300">
@@ -277,7 +305,10 @@ function WaitAddForm({
       )}
 
       <div className="flex items-center justify-end gap-2">
-        <button onClick={onClose} className="inline-flex items-center gap-1 text-xs text-slate-500 hover:text-slate-700 dark:hover:text-slate-300">
+        <button
+          onClick={onClose}
+          className="inline-flex items-center gap-1 text-xs text-slate-500 hover:text-slate-700 dark:hover:text-slate-300"
+        >
           <X className="h-3.5 w-3.5" /> cancelar
         </button>
         <button
@@ -285,7 +316,8 @@ function WaitAddForm({
           disabled={busy}
           className="inline-flex items-center gap-1.5 rounded-lg bg-brand-500 px-3 py-1.5 text-xs font-semibold text-ink-950 hover:bg-brand-400 disabled:opacity-40"
         >
-          {busy && <Loader2 className="h-3.5 w-3.5 animate-spin" />} Adicionar à espera
+          {busy && <Loader2 className="h-3.5 w-3.5 animate-spin" />} Adicionar à
+          espera
         </button>
       </div>
     </div>

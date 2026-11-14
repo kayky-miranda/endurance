@@ -46,7 +46,10 @@ export default function AnamneseClient({
   const [error, setError] = useState("");
   const [ok, setOk] = useState("");
   const [summarizing, startSummary] = useTransition();
-  const [summary, setSummary] = useState<{ text: string; source: "ai" | "heuristic" } | null>(null);
+  const [summary, setSummary] = useState<{
+    text: string;
+    source: "ai" | "heuristic";
+  } | null>(null);
   const [rows, setRows] = useState<Row[]>(
     data.items.length
       ? data.items.map((it) => mkRow(it.question, it.answer))
@@ -54,10 +57,14 @@ export default function AnamneseClient({
   );
 
   function update(key: string, patch: Partial<Row>) {
-    setRows((prev) => prev.map((r) => (r.key === key ? { ...r, ...patch } : r)));
+    setRows((prev) =>
+      prev.map((r) => (r.key === key ? { ...r, ...patch } : r)),
+    );
   }
   function removeRow(key: string) {
-    setRows((prev) => (prev.length > 1 ? prev.filter((r) => r.key !== key) : prev));
+    setRows((prev) =>
+      prev.length > 1 ? prev.filter((r) => r.key !== key) : prev,
+    );
   }
   function addRow() {
     setRows((prev) => [...prev, mkRow()]);
@@ -73,7 +80,9 @@ export default function AnamneseClient({
         items: rows.map((r) => ({ question: r.question, answer: r.answer })),
       });
       if (res.ok) {
-        setOk(status === "concluida" ? "Anamnese concluída." : "Rascunho salvo.");
+        setOk(
+          status === "concluida" ? "Anamnese concluída." : "Rascunho salvo.",
+        );
         router.refresh();
       } else setError(res.error);
     });
@@ -92,7 +101,8 @@ export default function AnamneseClient({
   }
 
   function remove() {
-    if (!confirm("Remover a anamnese deste paciente? O registro é preservado.")) return;
+    if (!confirm("Remover a anamnese deste paciente? O registro é preservado."))
+      return;
     setError("");
     startTransition(async () => {
       const res = await deleteAnamneseAction({ customerId });
@@ -130,7 +140,11 @@ export default function AnamneseClient({
             disabled={summarizing}
             className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs font-semibold text-slate-600 hover:border-brand-400 hover:text-brand-500 disabled:opacity-40 dark:border-ink-600 dark:text-slate-300"
           >
-            {summarizing ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Sparkles className="h-3.5 w-3.5" />}
+            {summarizing ? (
+              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+            ) : (
+              <Sparkles className="h-3.5 w-3.5" />
+            )}
             Resumo com IA
           </button>
           {data.exists && (
@@ -154,21 +168,28 @@ export default function AnamneseClient({
                 {summary.source === "ai" ? "IA" : "automático"}
               </span>
             </span>
-            <button onClick={() => setSummary(null)} aria-label="Fechar resumo" className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-300">
+            <button
+              onClick={() => setSummary(null)}
+              aria-label="Fechar resumo"
+              className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-300"
+            >
               <X className="h-3.5 w-3.5" />
             </button>
           </div>
-          <p className="whitespace-pre-wrap text-sm text-slate-700 dark:text-slate-200">{summary.text}</p>
+          <p className="whitespace-pre-wrap text-sm text-slate-700 dark:text-slate-200">
+            {summary.text}
+          </p>
           <p className="mt-2 text-[11px] text-slate-400">
-            Resumo factual das respostas — confira antes de usar; não é diagnóstico.
+            Resumo factual das respostas — confira antes de usar; não é
+            diagnóstico.
           </p>
         </div>
       )}
 
       {!data.exists && (
         <p className="rounded-lg bg-brand-500/5 px-3 py-2 text-xs text-slate-500 dark:text-slate-400">
-          Este paciente ainda não tem anamnese. As perguntas abaixo vêm do modelo
-          do seu nicho — edite, responda e salve.
+          Este paciente ainda não tem anamnese. As perguntas abaixo vêm do
+          modelo do seu nicho — edite, responda e salve.
         </p>
       )}
 

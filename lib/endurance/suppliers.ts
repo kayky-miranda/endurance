@@ -72,7 +72,10 @@ export interface SupplierDetail extends SupplierInput {
   orders: number;
 }
 
-const str = (v: unknown, max: number) => String(v ?? "").trim().slice(0, max);
+const str = (v: unknown, max: number) =>
+  String(v ?? "")
+    .trim()
+    .slice(0, max);
 const int = (v: unknown) => Math.max(0, Math.trunc(Number(v) || 0));
 const round2 = (n: number) => Math.round(n * 100) / 100;
 const STATUSES = new Set(["ativo", "inativo"]);
@@ -96,7 +99,9 @@ function normalizeInput(
     return { ok: false, error: "E-mail inválido." };
 
   const rating = Math.min(5, Math.max(0, Number(input.rating) || 0));
-  const status = STATUSES.has(String(input.status)) ? String(input.status) : "ativo";
+  const status = STATUSES.has(String(input.status))
+    ? String(input.status)
+    : "ativo";
 
   return {
     ok: true,
@@ -298,7 +303,10 @@ export async function deleteSupplier(
         "Fornecedor com pedidos no histórico. Inative-o em vez de excluir.",
     };
   // Exclusão LÓGICA (some das listagens via extensão global em lib/db.ts).
-  await prisma.supplier.update({ where: { id }, data: { deletedAt: new Date() } });
+  await prisma.supplier.update({
+    where: { id },
+    data: { deletedAt: new Date() },
+  });
   return { ok: true };
 }
 

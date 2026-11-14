@@ -71,71 +71,96 @@ export async function getPatientBriefing(
   customerId: string,
   now = new Date(),
 ): Promise<PatientBriefing | null> {
-  const [customer, profile, anamnese, notes, metrics, appointments, prescriptions, attachments, exams, certificates] =
-    await Promise.all([
-      prisma.customer.findFirst({
-        where: { id: customerId, organizationId: org },
-        select: { name: true, createdAt: true },
-      }),
-      prisma.patientProfile.findFirst({
-        where: { organizationId: org, customerId },
-        select: { birthDate: true, sex: true, insuranceName: true },
-      }),
-      prisma.anamnese.findFirst({
-        where: { organizationId: org, customerId },
-        select: { status: true, updatedAt: true },
-      }),
-      prisma.clinicalNote.findMany({
-        where: { organizationId: org, customerId },
-        orderBy: { createdAt: "desc" },
-        take: 15,
-        select: { createdAt: true, title: true, cid: true, cidDescription: true },
-      }),
-      prisma.patientMetric.findMany({
-        where: { organizationId: org, customerId },
-        orderBy: { measuredAt: "desc" },
-        // Mais linhas do que a timeline usa: são várias séries (peso, PA…) e
-        // cada uma precisa de pontos suficientes para a tendência.
-        take: 60,
-        select: { label: true, metric: true, value: true, unit: true, measuredAt: true },
-      }),
-      prisma.appointment.findMany({
-        where: { organizationId: org, customerId },
-        orderBy: { startsAt: "desc" },
-        take: 30,
-        select: { startsAt: true, status: true, service: true, professional: true },
-      }),
-      prisma.prescription.findMany({
-        where: { organizationId: org, customerId },
-        orderBy: { issuedAt: "desc" },
-        take: 10,
-        select: {
-          issuedAt: true,
-          cid: true,
-          items: { select: { medication: true }, orderBy: { position: "asc" } },
-        },
-      }),
-      prisma.patientAttachment.findMany({
-        where: { organizationId: org, customerId },
-        orderBy: { createdAt: "desc" },
-        take: 10,
-        select: { createdAt: true, name: true, category: true },
-      }),
-      getPatientExams(org, customerId, 40),
-      prisma.certificate.findMany({
-        where: { organizationId: org, customerId },
-        orderBy: { issuedAt: "desc" },
-        take: 5,
-        select: { issuedAt: true, kind: true },
-      }),
-    ]);
+  const [
+    customer,
+    profile,
+    anamnese,
+    notes,
+    metrics,
+    appointments,
+    prescriptions,
+    attachments,
+    exams,
+    certificates,
+  ] = await Promise.all([
+    prisma.customer.findFirst({
+      where: { id: customerId, organizationId: org },
+      select: { name: true, createdAt: true },
+    }),
+    prisma.patientProfile.findFirst({
+      where: { organizationId: org, customerId },
+      select: { birthDate: true, sex: true, insuranceName: true },
+    }),
+    prisma.anamnese.findFirst({
+      where: { organizationId: org, customerId },
+      select: { status: true, updatedAt: true },
+    }),
+    prisma.clinicalNote.findMany({
+      where: { organizationId: org, customerId },
+      orderBy: { createdAt: "desc" },
+      take: 15,
+      select: { createdAt: true, title: true, cid: true, cidDescription: true },
+    }),
+    prisma.patientMetric.findMany({
+      where: { organizationId: org, customerId },
+      orderBy: { measuredAt: "desc" },
+      // Mais linhas do que a timeline usa: são várias séries (peso, PA…) e
+      // cada uma precisa de pontos suficientes para a tendência.
+      take: 60,
+      select: {
+        label: true,
+        metric: true,
+        value: true,
+        unit: true,
+        measuredAt: true,
+      },
+    }),
+    prisma.appointment.findMany({
+      where: { organizationId: org, customerId },
+      orderBy: { startsAt: "desc" },
+      take: 30,
+      select: {
+        startsAt: true,
+        status: true,
+        service: true,
+        professional: true,
+      },
+    }),
+    prisma.prescription.findMany({
+      where: { organizationId: org, customerId },
+      orderBy: { issuedAt: "desc" },
+      take: 10,
+      select: {
+        issuedAt: true,
+        cid: true,
+        items: { select: { medication: true }, orderBy: { position: "asc" } },
+      },
+    }),
+    prisma.patientAttachment.findMany({
+      where: { organizationId: org, customerId },
+      orderBy: { createdAt: "desc" },
+      take: 10,
+      select: { createdAt: true, name: true, category: true },
+    }),
+    getPatientExams(org, customerId, 40),
+    prisma.certificate.findMany({
+      where: { organizationId: org, customerId },
+      orderBy: { issuedAt: "desc" },
+      take: 5,
+      select: { issuedAt: true, kind: true },
+    }),
+  ]);
 
   if (!customer) return null;
 
   const events: TimelineEvent[] = [];
   for (const a of appointments) {
     const kind =
-      a.status === "faltou" ? "falta" : a.status === "cancelado" ? "cancelamento" : "consulta";
+      a.status === "faltou"
+        ? "falta"
+        : a.status === "cancelado"
+          ? "cancelamento"
+          : "consulta";
     events.push({
       kind,
       at: iso(a.startsAt),
@@ -156,7 +181,11 @@ export async function getPatientBriefing(
       kind: "prescricao",
       at: iso(p.issuedAt),
       title: "Prescrição",
-      detail: p.items.map((i) => i.medication).filter(Boolean).join(", ") || undefined,
+      detail:
+        p.items
+          .map((i) => i.medication)
+          .filter(Boolean)
+          .join(", ") || undefined,
       cid: p.cid || undefined,
     });
   // A timeline mostra só as medições recentes; a tendência usa a série inteira.
@@ -210,7 +239,12 @@ export async function getPatientBriefing(
       detail: `${e.value}${e.unit} · ${e.rangeLabel}`,
     });
   for (const c of certificates)
-    events.push({ kind: "atestado", at: iso(c.issuedAt), title: "Atestado", detail: c.kind });
+    events.push({
+      kind: "atestado",
+      at: iso(c.issuedAt),
+      title: "Atestado",
+      detail: c.kind,
+    });
   if (anamnese)
     events.push({
       kind: "anamnese",
@@ -228,7 +262,8 @@ export async function getPatientBriefing(
 
   // "Paciente desde": o marco mais antigo que temos — a primeira consulta, ou o
   // cadastro quando ainda não houve atendimento.
-  const firstAppointment = appointments[appointments.length - 1]?.startsAt ?? null;
+  const firstAppointment =
+    appointments[appointments.length - 1]?.startsAt ?? null;
   const since =
     firstAppointment && firstAppointment < customer.createdAt
       ? firstAppointment

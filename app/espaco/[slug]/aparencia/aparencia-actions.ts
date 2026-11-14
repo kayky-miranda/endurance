@@ -58,7 +58,11 @@ export async function saveThemeAction(input: ThemeInput): Promise<Result> {
     update: data,
   });
 
-  await logActivity(session, "theme.update", `Aparência atualizada (preset: ${preset.label})`);
+  await logActivity(
+    session,
+    "theme.update",
+    `Aparência atualizada (preset: ${preset.label})`,
+  );
   revalidatePath(`/espaco/${session.slug}`, "layout");
   return { ok: true };
 }
@@ -68,13 +72,24 @@ export async function resetThemeAction(): Promise<Result> {
   if (!gate.ok) return gate;
   const session = gate.session;
 
-  await prisma.themeSettings.deleteMany({ where: { organizationId: session.org } });
-  await logActivity(session, "theme.reset", "Aparência restaurada para o padrão");
+  await prisma.themeSettings.deleteMany({
+    where: { organizationId: session.org },
+  });
+  await logActivity(
+    session,
+    "theme.reset",
+    "Aparência restaurada para o padrão",
+  );
   revalidatePath(`/espaco/${session.slug}`, "layout");
   return { ok: true };
 }
 
-const ALLOWED_LOGO_MIMES = ["image/png", "image/svg+xml", "image/jpeg", "image/webp"];
+const ALLOWED_LOGO_MIMES = [
+  "image/png",
+  "image/svg+xml",
+  "image/jpeg",
+  "image/webp",
+];
 const MAX_LOGO_BYTES = 200 * 1024; // 200 KB
 
 /**
@@ -91,7 +106,10 @@ export async function uploadLogoAction(input: {
   const session = gate.session;
 
   if (!ALLOWED_LOGO_MIMES.includes(input.mime))
-    return { ok: false, error: "Formato não suportado. Use PNG, SVG, JPEG ou WebP." };
+    return {
+      ok: false,
+      error: "Formato não suportado. Use PNG, SVG, JPEG ou WebP.",
+    };
   if (!input.dataUrl.startsWith(`data:${input.mime};base64,`))
     return { ok: false, error: "Formato inválido (data URL esperado)." };
 
@@ -99,7 +117,10 @@ export async function uploadLogoAction(input: {
   const base64Body = input.dataUrl.split(",")[1] ?? "";
   const approxBytes = (base64Body.length * 3) / 4;
   if (approxBytes > MAX_LOGO_BYTES)
-    return { ok: false, error: "Logo muito grande (máximo 200KB). Otimize a imagem." };
+    return {
+      ok: false,
+      error: "Logo muito grande (máximo 200KB). Otimize a imagem.",
+    };
 
   await prisma.themeSettings.upsert({
     where: { organizationId: session.org },

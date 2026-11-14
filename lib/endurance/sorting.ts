@@ -18,8 +18,11 @@ export function parseSort(
   allowed: readonly string[],
   fallback: SortState,
 ): SortState {
-  const field = allowed.includes(sp.ord ?? "") ? (sp.ord as string) : fallback.field;
-  const dir: SortDir = sp.dir === "asc" || sp.dir === "desc" ? sp.dir : fallback.dir;
+  const field = allowed.includes(sp.ord ?? "")
+    ? (sp.ord as string)
+    : fallback.field;
+  const dir: SortDir =
+    sp.dir === "asc" || sp.dir === "desc" ? sp.dir : fallback.dir;
   return { field, dir };
 }
 

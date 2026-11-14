@@ -164,8 +164,7 @@ export async function getPatientRecord(
 }
 
 export type NoteResult =
-  | { ok: true; id: string }
-  | { ok: false; error: string };
+  { ok: true; id: string } | { ok: false; error: string };
 
 interface NoteInput {
   customerId: string;
@@ -228,7 +227,12 @@ export async function createNote(
 export async function updateNote(
   org: string,
   id: string,
-  input: { title?: string; content: string; cid?: string; cidDescription?: string },
+  input: {
+    title?: string;
+    content: string;
+    cid?: string;
+    cidDescription?: string;
+  },
 ): Promise<NoteResult> {
   if (!input.content || input.content.trim().length < 1)
     return { ok: false, error: "A anotação não pode ficar vazia." };

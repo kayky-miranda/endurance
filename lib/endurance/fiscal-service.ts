@@ -1,12 +1,7 @@
 import "server-only";
 import { prisma } from "@/lib/db";
 import { money } from "./money";
-import {
-  PAGE_SIZE,
-  clampPage,
-  pageMeta,
-  type PageMeta,
-} from "./pagination";
+import { PAGE_SIZE, clampPage, pageMeta, type PageMeta } from "./pagination";
 import {
   buildAccessKey,
   buildQrCode,
@@ -92,7 +87,9 @@ export async function ensureFiscalConfig(org: string) {
   });
 }
 
-export async function getFiscalConfigView(org: string): Promise<FiscalConfigView> {
+export async function getFiscalConfigView(
+  org: string,
+): Promise<FiscalConfigView> {
   const c = await ensureFiscalConfig(org);
   return {
     cnpj: c.cnpj,
@@ -138,7 +135,10 @@ type FiscalCfg = Awaited<ReturnType<typeof ensureFiscalConfig>>;
  *  - emissão SIMULADA (protótipo), quando nenhum provedor está configurado.
  * Idempotente: se a venda já tem documento ativo, retorna o existente.
  */
-export async function emitNfce(org: string, saleId: string): Promise<EmitResult> {
+export async function emitNfce(
+  org: string,
+  saleId: string,
+): Promise<EmitResult> {
   const sale = await prisma.sale.findUnique({
     where: { id: saleId },
     include: { items: true, payments: true, customer: true, fiscalDoc: true },
@@ -163,7 +163,8 @@ export async function emitNfce(org: string, saleId: string): Promise<EmitResult>
   if (!dest.ok) return { ok: false, error: dest.error! };
 
   const resolution = resolveFiscalProvider(cfg);
-  if (resolution.kind === "error") return { ok: false, error: resolution.error };
+  if (resolution.kind === "error")
+    return { ok: false, error: resolution.error };
 
   // GATE DE PRONTIDÃO — a mesma lista que o checklist da tela mostra.
   //
@@ -180,10 +181,9 @@ export async function emitNfce(org: string, saleId: string): Promise<EmitResult>
       // Diz o que falta E ONDE resolver. Antes a primeira recusa de todas era
       // um "Complete os dados fiscais" genérico, e o cliente perguntava "onde
       // faço isso?" — a tela existe, mas nada apontava para ela.
-      error:
-        `Complete o cadastro do estabelecimento antes de emitir. Falta: ${faltando
-          .map((f) => f.label)
-          .join(", ")}. Resolva em Administração › Estabelecimento.`,
+      error: `Complete o cadastro do estabelecimento antes de emitir. Falta: ${faltando
+        .map((f) => f.label)
+        .join(", ")}. Resolva em Administração › Estabelecimento.`,
     };
 
   if (resolution.kind === "provider")
@@ -245,7 +245,6 @@ export function resolveNfceItems(
 
   return { itens, semNcm };
 }
-
 
 /** Recorte tributário da empresa para o emissor (mantém a regra pura). */
 function taxConfigFrom(cfg: FiscalCfg): TaxConfig {
@@ -505,7 +504,10 @@ export async function cancelNfce(
   if (doc.status === "cancelada") return { ok: true };
   const m = (motivo ?? "").trim();
   if (m.length < 15)
-    return { ok: false, error: "A justificativa precisa ter ao menos 15 caracteres." };
+    return {
+      ok: false,
+      error: "A justificativa precisa ter ao menos 15 caracteres.",
+    };
 
   // Documento emitido por provedor real: o cancelamento precisa passar pela
   // SEFAZ via provedor. Sem provedor disponível, não cancelamos localmente
@@ -615,7 +617,10 @@ export async function getNfceOverview(
     prisma.sale.count({
       where: {
         organizationId: org,
-        OR: [{ fiscalDoc: { is: null } }, { fiscalDoc: { status: "cancelada" } }],
+        OR: [
+          { fiscalDoc: { is: null } },
+          { fiscalDoc: { status: "cancelada" } },
+        ],
       },
     }),
   ]);

@@ -58,7 +58,10 @@ export async function POST(req: Request): Promise<Response> {
   const sig = verifyMetaSignature(req.headers.get("x-hub-signature-256"), raw);
   if (!sig.ok) {
     logger.warn("WhatsApp webhook assinatura inválida", { reason: sig.reason });
-    return Response.json({ ok: false, error: "invalid_signature" }, { status: 401 });
+    return Response.json(
+      { ok: false, error: "invalid_signature" },
+      { status: 401 },
+    );
   }
 
   try {
@@ -71,7 +74,10 @@ export async function POST(req: Request): Promise<Response> {
       const mapped = s.status ? STATUS_MAP[s.status] : undefined;
       if (s.id && mapped) await updateMessageStatusByRef(s.id, mapped);
     }
-    logger.info("WhatsApp webhook processado", { count: statuses.length, verified: sig.verified });
+    logger.info("WhatsApp webhook processado", {
+      count: statuses.length,
+      verified: sig.verified,
+    });
     return Response.json({ ok: true });
   } catch (e) {
     logger.exception("WhatsApp webhook erro", e);

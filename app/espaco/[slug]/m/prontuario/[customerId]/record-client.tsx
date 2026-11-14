@@ -50,7 +50,10 @@ export default function RecordClient({
   const [pendingId, setPendingId] = useState<string | null>(null);
   const [error, setError] = useState("");
   const [summarizing, startSummary] = useTransition();
-  const [summary, setSummary] = useState<{ text: string; source: "ai" | "heuristic" } | null>(null);
+  const [summary, setSummary] = useState<{
+    text: string;
+    source: "ai" | "heuristic";
+  } | null>(null);
 
   function summarize() {
     setError("");
@@ -62,7 +65,12 @@ export default function RecordClient({
   }
 
   function remove(note: ClinicalNoteRow) {
-    if (!confirm("Remover esta anotação do prontuário? Ela sai da visualização, mas o registro é preservado por retenção clínica.")) return;
+    if (
+      !confirm(
+        "Remover esta anotação do prontuário? Ela sai da visualização, mas o registro é preservado por retenção clínica.",
+      )
+    )
+      return;
     setError("");
     setPendingId(note.id);
     startTransition(async () => {
@@ -95,19 +103,23 @@ export default function RecordClient({
               disabled={summarizing}
               className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 px-3 py-2 text-sm font-semibold text-slate-600 hover:border-brand-400 hover:text-brand-500 disabled:opacity-40 dark:border-ink-600 dark:text-slate-300"
             >
-              {summarizing ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}
+              {summarizing ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <Sparkles className="h-4 w-4" />
+              )}
               Resumo com IA
             </button>
           )}
-        <button
-          onClick={() => {
-            setError("");
-            setCreating(true);
-          }}
-          className="inline-flex items-center gap-2 rounded-xl bg-brand-500 px-4 py-2 text-sm font-semibold text-ink-950 hover:bg-brand-400"
-        >
-          <Plus className="h-4 w-4" /> Nova anotação
-        </button>
+          <button
+            onClick={() => {
+              setError("");
+              setCreating(true);
+            }}
+            className="inline-flex items-center gap-2 rounded-xl bg-brand-500 px-4 py-2 text-sm font-semibold text-ink-950 hover:bg-brand-400"
+          >
+            <Plus className="h-4 w-4" /> Nova anotação
+          </button>
         </div>
       </div>
 
@@ -126,13 +138,20 @@ export default function RecordClient({
                 {summary.source === "ai" ? "IA" : "automático"}
               </span>
             </span>
-            <button onClick={() => setSummary(null)} aria-label="Fechar resumo" className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-300">
+            <button
+              onClick={() => setSummary(null)}
+              aria-label="Fechar resumo"
+              className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-300"
+            >
               <X className="h-3.5 w-3.5" />
             </button>
           </div>
-          <p className="whitespace-pre-wrap text-sm text-slate-700 dark:text-slate-200">{summary.text}</p>
+          <p className="whitespace-pre-wrap text-sm text-slate-700 dark:text-slate-200">
+            {summary.text}
+          </p>
           <p className="mt-2 text-[11px] text-slate-400">
-            Resumo gerado a partir das anotações — confira antes de usar em documento.
+            Resumo gerado a partir das anotações — confira antes de usar em
+            documento.
           </p>
         </div>
       )}
@@ -251,14 +270,20 @@ function NoteModal({
   const [title, setTitle] = useState(note?.title ?? "");
   const [content, setContent] = useState(note?.content ?? "");
   const [cid, setCid] = useState(note?.cid ?? "");
-  const [cidDescription, setCidDescription] = useState(note?.cidDescription ?? "");
+  const [cidDescription, setCidDescription] = useState(
+    note?.cidDescription ?? "",
+  );
   const [suggestions, setSuggestions] = useState<CidCode[]>([]);
   const [conductBusy, startConduct] = useTransition();
-  const [conduct, setConduct] = useState<{ text: string; source: "ai" | "unavailable" } | null>(null);
+  const [conduct, setConduct] = useState<{
+    text: string;
+    source: "ai" | "unavailable";
+  } | null>(null);
   const [proofBusy, startProof] = useTransition();
-  const [proof, setProof] = useState<
-    { source: "ai" | "unchanged" | "unavailable"; previous?: string } | null
-  >(null);
+  const [proof, setProof] = useState<{
+    source: "ai" | "unchanged" | "unavailable";
+    previous?: string;
+  } | null>(null);
   const [evoBusy, startEvo] = useTransition();
   const [evoPrevious, setEvoPrevious] = useState<string | null>(null);
 
@@ -274,7 +299,11 @@ function NoteModal({
 
   function askConduct() {
     startConduct(async () => {
-      const res = await suggestConductAction({ text: `${title}\n${content}`.trim(), cid, cidDescription });
+      const res = await suggestConductAction({
+        text: `${title}\n${content}`.trim(),
+        cid,
+        cidDescription,
+      });
       if (res.ok) setConduct({ text: res.text, source: res.source });
     });
   }
@@ -329,8 +358,21 @@ function NoteModal({
     setError("");
     startTransition(async () => {
       const res = note
-        ? await updateNoteAction({ id: note.id, customerId, title, content, cid, cidDescription })
-        : await createNoteAction({ customerId, title, content, cid, cidDescription });
+        ? await updateNoteAction({
+            id: note.id,
+            customerId,
+            title,
+            content,
+            cid,
+            cidDescription,
+          })
+        : await createNoteAction({
+            customerId,
+            title,
+            content,
+            cid,
+            cidDescription,
+          });
       if (res.ok) onSaved();
       else setError(res.error);
     });
@@ -414,7 +456,9 @@ function NoteModal({
                   >
                     <option value="">+ inserir modelo</option>
                     {templates.map((t) => (
-                      <option key={t.id} value={t.id}>{t.title}</option>
+                      <option key={t.id} value={t.id}>
+                        {t.title}
+                      </option>
                     ))}
                   </select>
                 )}
@@ -434,8 +478,8 @@ function NoteModal({
             {evoPrevious !== null && (
               <span className="mt-1 flex items-center gap-2 text-[11px] font-normal">
                 <span className="inline-flex items-center gap-1 text-brand-600 dark:text-brand-300">
-                  <PenLine className="h-3 w-3" /> Rascunho de evolução — revise e
-                  ajuste antes de registrar.
+                  <PenLine className="h-3 w-3" /> Rascunho de evolução — revise
+                  e ajuste antes de registrar.
                 </span>
                 <button
                   type="button"
@@ -451,7 +495,8 @@ function NoteModal({
                 {proof.source === "ai" ? (
                   <>
                     <span className="inline-flex items-center gap-1 text-emerald-600 dark:text-emerald-400">
-                      <SpellCheck className="h-3 w-3" /> Texto corrigido pela IA — revise antes de salvar.
+                      <SpellCheck className="h-3 w-3" /> Texto corrigido pela IA
+                      — revise antes de salvar.
                     </span>
                     <button
                       type="button"
@@ -462,10 +507,13 @@ function NoteModal({
                     </button>
                   </>
                 ) : proof.source === "unchanged" ? (
-                  <span className="text-slate-400">Nenhuma correção necessária.</span>
+                  <span className="text-slate-400">
+                    Nenhuma correção necessária.
+                  </span>
                 ) : (
                   <span className="text-slate-400">
-                    A correção com IA precisa de uma chave (GEMINI_API_KEY) configurada.
+                    A correção com IA precisa de uma chave (GEMINI_API_KEY)
+                    configurada.
                   </span>
                 )}
               </span>
@@ -476,7 +524,14 @@ function NoteModal({
           <div>
             <div className="flex items-end gap-2">
               <div className="flex-1">
-                <CidPicker code={cid} description={cidDescription} onPick={(c, d) => { setCid(c); setCidDescription(d); }} />
+                <CidPicker
+                  code={cid}
+                  description={cidDescription}
+                  onPick={(c, d) => {
+                    setCid(c);
+                    setCidDescription(d);
+                  }}
+                />
               </div>
               <button
                 type="button"
@@ -500,8 +555,12 @@ function NoteModal({
                     className="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-slate-50 px-2 py-0.5 text-[11px] text-slate-600 hover:border-brand-400 hover:text-brand-500 dark:border-ink-600 dark:bg-ink-950 dark:text-slate-300"
                     title={c.description}
                   >
-                    <span className="font-semibold text-brand-600 dark:text-brand-300">{c.code}</span>
-                    <span className="max-w-[10rem] truncate">{c.description}</span>
+                    <span className="font-semibold text-brand-600 dark:text-brand-300">
+                      {c.code}
+                    </span>
+                    <span className="max-w-[10rem] truncate">
+                      {c.description}
+                    </span>
                   </button>
                 ))}
               </div>
@@ -512,7 +571,8 @@ function NoteModal({
           <div className="rounded-xl border border-slate-200 p-3 dark:border-ink-700">
             <div className="flex items-center justify-between">
               <span className="flex items-center gap-1.5 text-xs font-semibold text-slate-600 dark:text-slate-300">
-                <Sparkles className="h-3.5 w-3.5 text-brand-500" /> Apoio à decisão
+                <Sparkles className="h-3.5 w-3.5 text-brand-500" /> Apoio à
+                decisão
               </span>
               <button
                 type="button"
@@ -520,24 +580,29 @@ function NoteModal({
                 disabled={conductBusy}
                 className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs font-semibold text-slate-600 hover:border-brand-400 hover:text-brand-500 disabled:opacity-40 dark:border-ink-600 dark:text-slate-300"
               >
-                {conductBusy && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                {conductBusy && (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                )}
                 Sugerir conduta / exames
               </button>
             </div>
-            {conduct && (
-              conduct.source === "unavailable" ? (
+            {conduct &&
+              (conduct.source === "unavailable" ? (
                 <p className="mt-2 text-[11px] text-slate-400">
-                  Sugestões com IA precisam de uma chave (GEMINI_API_KEY) configurada.
+                  Sugestões com IA precisam de uma chave (GEMINI_API_KEY)
+                  configurada.
                 </p>
               ) : (
                 <div className="mt-2">
-                  <p className="whitespace-pre-wrap text-sm text-slate-700 dark:text-slate-200">{conduct.text}</p>
+                  <p className="whitespace-pre-wrap text-sm text-slate-700 dark:text-slate-200">
+                    {conduct.text}
+                  </p>
                   <p className="mt-1.5 text-[11px] text-amber-600 dark:text-amber-400">
-                    Sugestão gerada por IA — apoio à decisão, não substitui o julgamento do profissional.
+                    Sugestão gerada por IA — apoio à decisão, não substitui o
+                    julgamento do profissional.
                   </p>
                 </div>
-              )
-            )}
+              ))}
           </div>
 
           {error && (

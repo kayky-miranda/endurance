@@ -105,7 +105,11 @@ export default function BillingDocumentCard({
               // Formata enquanto digita, mas só quando o documento está
               // completo — formatar no meio faz o cursor pular.
               const d = onlyDigits(e.target.value).slice(0, 14);
-              setValue(d.length === 11 || d.length === 14 ? formatBillingDocument(d) : d);
+              setValue(
+                d.length === 11 || d.length === 14
+                  ? formatBillingDocument(d)
+                  : d,
+              );
               setError(null);
             }}
             onKeyDown={(e) => {
@@ -125,7 +129,11 @@ export default function BillingDocumentCard({
       </div>
 
       {error && (
-        <p id="doc-erro" role="alert" className="mt-2 text-xs text-red-600 dark:text-red-400">
+        <p
+          id="doc-erro"
+          role="alert"
+          className="mt-2 text-xs text-red-600 dark:text-red-400"
+        >
           {error}
         </p>
       )}

@@ -17,16 +17,43 @@ export interface MetricPreset {
 export const METRIC_PRESETS: MetricPreset[] = [
   { metric: "peso", label: "Peso", unit: "kg", decimals: 1 },
   { metric: "gordura", label: "% de gordura", unit: "%", decimals: 1 },
-  { metric: "massa_magra", label: "Massa magra", unit: "kg", higherIsBetter: true, decimals: 1 },
+  {
+    metric: "massa_magra",
+    label: "Massa magra",
+    unit: "kg",
+    higherIsBetter: true,
+    decimals: 1,
+  },
   { metric: "abdomen", label: "Circunf. abdominal", unit: "cm", decimals: 1 },
   { metric: "cintura", label: "Cintura", unit: "cm", decimals: 1 },
   { metric: "quadril", label: "Quadril", unit: "cm", decimals: 1 },
   { metric: "imc", label: "IMC", unit: "kg/m²", decimals: 1 },
   { metric: "glicemia", label: "Glicemia", unit: "mg/dL", decimals: 0 },
-  { metric: "pressao_sistolica", label: "Pressão sistólica", unit: "mmHg", decimals: 0 },
-  { metric: "pressao_diastolica", label: "Pressão diastólica", unit: "mmHg", decimals: 0 },
-  { metric: "escala_bemestar", label: "Escala de bem-estar (0–10)", unit: "", higherIsBetter: true, decimals: 0 },
-  { metric: "escala_ansiedade", label: "Escala de ansiedade (0–10)", unit: "", decimals: 0 },
+  {
+    metric: "pressao_sistolica",
+    label: "Pressão sistólica",
+    unit: "mmHg",
+    decimals: 0,
+  },
+  {
+    metric: "pressao_diastolica",
+    label: "Pressão diastólica",
+    unit: "mmHg",
+    decimals: 0,
+  },
+  {
+    metric: "escala_bemestar",
+    label: "Escala de bem-estar (0–10)",
+    unit: "",
+    higherIsBetter: true,
+    decimals: 0,
+  },
+  {
+    metric: "escala_ansiedade",
+    label: "Escala de ansiedade (0–10)",
+    unit: "",
+    decimals: 0,
+  },
 ];
 
 export function presetOf(metric: string): MetricPreset | undefined {
@@ -59,9 +86,9 @@ export function seriesStats(
   const first = values[0];
   const last = values[values.length - 1];
   const delta = round3(last - first);
-  const direction: TrendDirection = delta > 0 ? "up" : delta < 0 ? "down" : "flat";
-  const improving =
-    delta === 0 ? true : higherIsBetter ? delta > 0 : delta < 0;
+  const direction: TrendDirection =
+    delta > 0 ? "up" : delta < 0 ? "down" : "flat";
+  const improving = delta === 0 ? true : higherIsBetter ? delta > 0 : delta < 0;
   return {
     first,
     last,

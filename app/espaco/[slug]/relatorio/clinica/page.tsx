@@ -42,9 +42,14 @@ export default async function RelatorioClinicaPage({
 
   const totalFaltas = productivity.rows.reduce((s, r) => s + r.faltas, 0);
   const finalized = productivity.totalAtendidos + totalFaltas;
-  const attendanceRate = finalized > 0 ? Math.round((productivity.totalAtendidos / finalized) * 100) : 0;
+  const attendanceRate =
+    finalized > 0
+      ? Math.round((productivity.totalAtendidos / finalized) * 100)
+      : 0;
   const avgTicket =
-    productivity.totalAtendidos > 0 ? productivity.totalRevenue / productivity.totalAtendidos : 0;
+    productivity.totalAtendidos > 0
+      ? productivity.totalRevenue / productivity.totalAtendidos
+      : 0;
 
   const emitido = new Date().toLocaleString("pt-BR", {
     day: "2-digit",
@@ -56,13 +61,21 @@ export default async function RelatorioClinicaPage({
 
   return (
     <div>
-      <ReportActions slug={slug} backTo="relatorios_clinica" backLabel="Voltar aos relatórios" />
+      <ReportActions
+        slug={slug}
+        backTo="relatorios_clinica"
+        backLabel="Voltar aos relatórios"
+      />
 
       <div className="report mx-auto max-w-[760px] rounded-xl border border-slate-200 bg-white p-10 text-slate-800 shadow-sm print:border-0 print:shadow-none">
         <div className="flex items-start justify-between border-b border-slate-200 pb-4">
           <div>
-            <h1 className="text-xl font-bold tracking-tight">{ws?.name ?? "Relatório da clínica"}</h1>
-            <p className="text-sm text-slate-500">Relatório da clínica · {label}</p>
+            <h1 className="text-xl font-bold tracking-tight">
+              {ws?.name ?? "Relatório da clínica"}
+            </h1>
+            <p className="text-sm text-slate-500">
+              Relatório da clínica · {label}
+            </p>
           </div>
           <div className="text-right text-xs text-slate-400">
             <p>Emitido em {emitido}</p>
@@ -72,7 +85,10 @@ export default async function RelatorioClinicaPage({
 
         <Section title="Indicadores do período">
           <div className="grid grid-cols-2 gap-x-8 gap-y-2 text-sm sm:grid-cols-4">
-            <Stat label="Atendimentos" value={String(productivity.totalAtendidos)} />
+            <Stat
+              label="Atendimentos"
+              value={String(productivity.totalAtendidos)}
+            />
             <Stat label="Comparecimento" value={`${attendanceRate}%`} />
             <Stat label="Faturamento" value={brl(productivity.totalRevenue)} />
             <Stat label="Ticket médio" value={brl(avgTicket)} />
@@ -97,7 +113,9 @@ export default async function RelatorioClinicaPage({
                   <td className="py-1.5">{r.professional}</td>
                   <td className="py-1.5 text-right">{r.atendidos}</td>
                   <td className="py-1.5 text-right">{r.faltas}</td>
-                  <td className="py-1.5 text-right">{Math.round(r.attendanceRate * 100)}%</td>
+                  <td className="py-1.5 text-right">
+                    {Math.round(r.attendanceRate * 100)}%
+                  </td>
                   <td className="py-1.5 text-right">{brl(r.avgTicket)}</td>
                   <td className="py-1.5 text-right">{brl(r.revenue)}</td>
                 </tr>
@@ -114,11 +132,15 @@ export default async function RelatorioClinicaPage({
               <tfoot>
                 <tr className="border-t border-slate-200 font-semibold">
                   <td className="py-1.5">Total</td>
-                  <td className="py-1.5 text-right">{productivity.totalAtendidos}</td>
+                  <td className="py-1.5 text-right">
+                    {productivity.totalAtendidos}
+                  </td>
                   <td className="py-1.5 text-right">{totalFaltas}</td>
                   <td className="py-1.5 text-right">{attendanceRate}%</td>
                   <td />
-                  <td className="py-1.5 text-right">{brl(productivity.totalRevenue)}</td>
+                  <td className="py-1.5 text-right">
+                    {brl(productivity.totalRevenue)}
+                  </td>
                 </tr>
               </tfoot>
             )}
@@ -162,9 +184,13 @@ export default async function RelatorioClinicaPage({
                   <td className="py-1.5">Total</td>
                   <td />
                   <td />
-                  <td className="py-1.5 text-right">{brl(commissions.totalRevenue)}</td>
+                  <td className="py-1.5 text-right">
+                    {brl(commissions.totalRevenue)}
+                  </td>
                   <td />
-                  <td className="py-1.5 text-right">{brl(commissions.totalCommission)}</td>
+                  <td className="py-1.5 text-right">
+                    {brl(commissions.totalCommission)}
+                  </td>
                 </tr>
               </tfoot>
             )}
@@ -172,17 +198,27 @@ export default async function RelatorioClinicaPage({
         </Section>
 
         <p className="mt-8 border-t border-slate-200 pt-3 text-center text-[11px] text-slate-400">
-          {[marca, "relatório gerencial sem valor fiscal."].filter(Boolean).join(" — ")}
+          {[marca, "relatório gerencial sem valor fiscal."]
+            .filter(Boolean)
+            .join(" — ")}
         </p>
       </div>
     </div>
   );
 }
 
-function Section({ title, children }: { title: string; children: React.ReactNode }) {
+function Section({
+  title,
+  children,
+}: {
+  title: string;
+  children: React.ReactNode;
+}) {
   return (
     <div className="mt-6 break-inside-avoid">
-      <h2 className="mb-2 text-sm font-semibold uppercase tracking-wide text-slate-500">{title}</h2>
+      <h2 className="mb-2 text-sm font-semibold uppercase tracking-wide text-slate-500">
+        {title}
+      </h2>
       {children}
     </div>
   );

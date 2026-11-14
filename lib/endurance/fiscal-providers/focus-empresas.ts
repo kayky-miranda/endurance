@@ -71,9 +71,10 @@ function parseDate(v: unknown): Date | undefined {
  * isso o usuário veria um JSON cru e não saberia o que corrigir.
  */
 function providerMessage(body: unknown, status: number): string {
-  const b = body as
-    | { mensagem?: string; erros?: { mensagem?: string; campo?: string }[] }
-    | null;
+  const b = body as {
+    mensagem?: string;
+    erros?: { mensagem?: string; campo?: string }[];
+  } | null;
   if (b?.erros?.length) {
     return b.erros
       .map((e) => [e.campo, e.mensagem].filter(Boolean).join(": "))

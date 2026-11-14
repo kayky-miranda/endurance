@@ -39,22 +39,51 @@ const dt = (iso: string) =>
   });
 
 const EVENT_META: Record<EventKind, { icon: LucideIcon; cls: string }> = {
-  consulta: { icon: Stethoscope, cls: "bg-brand-500/10 text-brand-600 dark:text-brand-300" },
-  falta: { icon: CalendarX, cls: "bg-amber-500/10 text-amber-600 dark:text-amber-300" },
-  cancelamento: { icon: XCircle, cls: "bg-slate-100 text-slate-500 dark:bg-ink-800 dark:text-slate-400" },
-  anotacao: { icon: ClipboardList, cls: "bg-violet-500/10 text-violet-600 dark:text-violet-300" },
-  prescricao: { icon: Pill, cls: "bg-emerald-500/10 text-emerald-600 dark:text-emerald-300" },
+  consulta: {
+    icon: Stethoscope,
+    cls: "bg-brand-500/10 text-brand-600 dark:text-brand-300",
+  },
+  falta: {
+    icon: CalendarX,
+    cls: "bg-amber-500/10 text-amber-600 dark:text-amber-300",
+  },
+  cancelamento: {
+    icon: XCircle,
+    cls: "bg-slate-100 text-slate-500 dark:bg-ink-800 dark:text-slate-400",
+  },
+  anotacao: {
+    icon: ClipboardList,
+    cls: "bg-violet-500/10 text-violet-600 dark:text-violet-300",
+  },
+  prescricao: {
+    icon: Pill,
+    cls: "bg-emerald-500/10 text-emerald-600 dark:text-emerald-300",
+  },
   medicao: { icon: Ruler, cls: "bg-sky-500/10 text-sky-600 dark:text-sky-300" },
-  anexo: { icon: Paperclip, cls: "bg-slate-100 text-slate-500 dark:bg-ink-800 dark:text-slate-400" },
-  atestado: { icon: FileText, cls: "bg-slate-100 text-slate-500 dark:bg-ink-800 dark:text-slate-400" },
-  anamnese: { icon: ClipboardList, cls: "bg-brand-500/10 text-brand-600 dark:text-brand-300" },
-  exame: { icon: FlaskConical, cls: "bg-rose-500/10 text-rose-600 dark:text-rose-300" },
+  anexo: {
+    icon: Paperclip,
+    cls: "bg-slate-100 text-slate-500 dark:bg-ink-800 dark:text-slate-400",
+  },
+  atestado: {
+    icon: FileText,
+    cls: "bg-slate-100 text-slate-500 dark:bg-ink-800 dark:text-slate-400",
+  },
+  anamnese: {
+    icon: ClipboardList,
+    cls: "bg-brand-500/10 text-brand-600 dark:text-brand-300",
+  },
+  exame: {
+    icon: FlaskConical,
+    cls: "bg-rose-500/10 text-rose-600 dark:text-rose-300",
+  },
 };
 
 const PENDING_STYLE: Record<PendingLevel, string> = {
   alta: "border-rose-300/70 bg-rose-500/5 text-rose-700 dark:border-rose-500/30 dark:text-rose-300",
-  media: "border-amber-300/70 bg-amber-500/5 text-amber-700 dark:border-amber-500/30 dark:text-amber-300",
-  baixa: "border-slate-200 bg-slate-50 text-slate-600 dark:border-ink-700 dark:bg-ink-900 dark:text-slate-300",
+  media:
+    "border-amber-300/70 bg-amber-500/5 text-amber-700 dark:border-amber-500/30 dark:text-amber-300",
+  baixa:
+    "border-slate-200 bg-slate-50 text-slate-600 dark:border-ink-700 dark:bg-ink-900 dark:text-slate-300",
 };
 
 const SPARK_W = 120;
@@ -79,7 +108,12 @@ function TrendStrip({ trends }: { trends: MetricTrend[] }) {
             : stats.improving
               ? "text-emerald-600 dark:text-emerald-400"
               : "text-amber-600 dark:text-amber-400";
-        const arrow = stats.direction === "up" ? "↑" : stats.direction === "down" ? "↓" : "→";
+        const arrow =
+          stats.direction === "up"
+            ? "↑"
+            : stats.direction === "down"
+              ? "↓"
+              : "→";
         return (
           <div
             key={t.metric}
@@ -92,13 +126,16 @@ function TrendStrip({ trends }: { trends: MetricTrend[] }) {
                 </p>
                 <p className="mt-0.5 text-lg font-bold leading-none text-slate-800 dark:text-slate-100">
                   {formatMetric(stats.last, t.decimals)}
-                  <span className="ml-1 text-xs font-normal text-slate-400">{t.unit}</span>
+                  <span className="ml-1 text-xs font-normal text-slate-400">
+                    {t.unit}
+                  </span>
                 </p>
                 <p className={`mt-1 text-[11px] font-medium ${tone}`}>
                   {arrow} {stats.delta > 0 ? "+" : ""}
                   {formatMetric(stats.delta, t.decimals)} {t.unit}
                   <span className="font-normal text-slate-400">
-                    {" "}· desde {dt(t.lastAt)}
+                    {" "}
+                    · desde {dt(t.lastAt)}
                   </span>
                 </p>
               </div>
@@ -130,7 +167,11 @@ function TrendStrip({ trends }: { trends: MetricTrend[] }) {
   );
 }
 
-export default function BriefingPanel({ briefing }: { briefing: PatientBriefing }) {
+export default function BriefingPanel({
+  briefing,
+}: {
+  briefing: PatientBriefing;
+}) {
   const { summary, timeline, pendencies, trends } = briefing;
 
   return (
@@ -160,7 +201,11 @@ export default function BriefingPanel({ briefing }: { briefing: PatientBriefing 
           icon={CalendarCheck}
           label="Última consulta"
           value={summary.lastVisitAt ? dt(summary.lastVisitAt) : "—"}
-          sub={summary.missedVisits > 0 ? `${summary.missedVisits} falta(s)` : undefined}
+          sub={
+            summary.missedVisits > 0
+              ? `${summary.missedVisits} falta(s)`
+              : undefined
+          }
         />
         <Stat
           icon={CalendarClock}
@@ -213,7 +258,9 @@ export default function BriefingPanel({ briefing }: { briefing: PatientBriefing 
                   <span className="w-20 shrink-0 pt-0.5 text-[11px] text-slate-400">
                     {dt(e.at)}
                   </span>
-                  <span className={`grid h-6 w-6 shrink-0 place-items-center rounded-lg ${meta.cls}`}>
+                  <span
+                    className={`grid h-6 w-6 shrink-0 place-items-center rounded-lg ${meta.cls}`}
+                  >
                     <Icon className="h-3 w-3" />
                   </span>
                   <span className="min-w-0 flex-1">
@@ -260,7 +307,9 @@ function Stat({
       <p className="mt-1 truncate text-sm font-semibold text-slate-800 dark:text-slate-100">
         {value}
       </p>
-      {sub && <p className="mt-0.5 truncate text-[11px] text-slate-400">{sub}</p>}
+      {sub && (
+        <p className="mt-0.5 truncate text-[11px] text-slate-400">{sub}</p>
+      )}
     </div>
   );
 }

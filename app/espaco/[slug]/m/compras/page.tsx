@@ -7,10 +7,7 @@ import {
   Clock,
 } from "lucide-react";
 import { getPurchasingAnalytics } from "@/lib/endurance/purchasing-analytics";
-import {
-  PurchasesByMonthChart,
-  CategoryChart,
-} from "../charts-lazy";
+import { PurchasesByMonthChart, CategoryChart } from "../charts-lazy";
 import {
   loadModule,
   DeniedModule,
@@ -33,7 +30,11 @@ export default async function ComprasPage({
   if (!session) {
     return (
       <div className="space-y-6">
-        <ModuleHeader slug={slug} label={mod.label} description={mod.description} />
+        <ModuleHeader
+          slug={slug}
+          label={mod.label}
+          description={mod.description}
+        />
         <EmptyCard>Sessão expirada.</EmptyCard>
       </div>
     );
@@ -43,7 +44,11 @@ export default async function ComprasPage({
 
   return (
     <div className="space-y-6">
-      <ModuleHeader slug={slug} label={mod.label} description={mod.description} />
+      <ModuleHeader
+        slug={slug}
+        label={mod.label}
+        description={mod.description}
+      />
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         <KpiCard
@@ -145,7 +150,10 @@ export default async function ComprasPage({
               </thead>
               <tbody>
                 {a.overdue.map((o) => (
-                  <tr key={o.code} className="border-t border-rose-200/50 dark:border-rose-500/20">
+                  <tr
+                    key={o.code}
+                    className="border-t border-rose-200/50 dark:border-rose-500/20"
+                  >
                     <td className="py-1.5 pr-4 font-mono text-slate-700 dark:text-slate-200">
                       {o.code}
                     </td>

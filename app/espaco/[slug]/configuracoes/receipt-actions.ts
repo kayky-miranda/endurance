@@ -3,7 +3,10 @@
 import { revalidatePath } from "next/cache";
 import { requirePermission } from "@/lib/auth";
 import { logActivity } from "@/lib/endurance/activity-log";
-import { saveReceiptConfig, type ReceiptConfig } from "@/lib/endurance/receipt-settings";
+import {
+  saveReceiptConfig,
+  type ReceiptConfig,
+} from "@/lib/endurance/receipt-settings";
 
 export async function saveReceiptConfigAction(
   input: Partial<ReceiptConfig>,

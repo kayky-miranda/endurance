@@ -72,7 +72,9 @@ export async function listAuditLog(
     createdAt: { gte: since },
     ...(filters.actorId ? { actorId: filters.actorId } : {}),
     ...(domain
-      ? { OR: domain.prefixes.map((p) => ({ action: { startsWith: `${p}.` } })) }
+      ? {
+          OR: domain.prefixes.map((p) => ({ action: { startsWith: `${p}.` } })),
+        }
       : {}),
     ...(q
       ? {

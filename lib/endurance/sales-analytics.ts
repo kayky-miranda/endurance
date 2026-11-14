@@ -50,7 +50,11 @@ export async function getSalesSummary(
   const [agg, aggToday, payRows, topRows, dayRows, sellerRows] =
     await Promise.all([
       prisma.sale.aggregate({
-        where: { organizationId: orgId, createdAt: { gte: since }, ...sellerWhere },
+        where: {
+          organizationId: orgId,
+          createdAt: { gte: since },
+          ...sellerWhere,
+        },
         _count: true,
         _sum: { total: true, itemsCount: true },
       }),
@@ -66,7 +70,11 @@ export async function getSalesSummary(
       prisma.salePayment.groupBy({
         by: ["method"],
         where: {
-          sale: { organizationId: orgId, createdAt: { gte: since }, ...sellerWhere },
+          sale: {
+            organizationId: orgId,
+            createdAt: { gte: since },
+            ...sellerWhere,
+          },
         },
         _sum: { amount: true },
       }),
@@ -102,7 +110,10 @@ export async function getSalesSummary(
   const vendas = agg._count;
 
   const pagamentos = payRows
-    .map((p) => ({ method: p.method, amount: round2(money(p._sum.amount ?? 0)) }))
+    .map((p) => ({
+      method: p.method,
+      amount: round2(money(p._sum.amount ?? 0)),
+    }))
     .sort((a, b) => b.amount - a.amount);
 
   const topProdutos = topRows.map((r) => ({

@@ -3,7 +3,11 @@ import { prisma } from "@/lib/db";
 import { isValidCertificateKind, certificateKindLabel } from "./certificate";
 // Reexporta as constantes puras para os consumidores de servidor (a página de
 // impressão etc.). Client Components devem importar direto de "./certificate".
-export { CERTIFICATE_KINDS, isValidCertificateKind, certificateKindLabel } from "./certificate";
+export {
+  CERTIFICATE_KINDS,
+  isValidCertificateKind,
+  certificateKindLabel,
+} from "./certificate";
 
 /**
  * Atestados médicos: documento imprimível (comparecimento, afastamento, outro).
@@ -43,7 +47,14 @@ export async function listCertificates(
   const rows = await prisma.certificate.findMany({
     where: { organizationId: org, customerId },
     orderBy: { issuedAt: "desc" },
-    select: { id: true, kind: true, professional: true, days: true, cid: true, issuedAt: true },
+    select: {
+      id: true,
+      kind: true,
+      professional: true,
+      days: true,
+      cid: true,
+      issuedAt: true,
+    },
   });
   return rows.map((c) => ({
     id: c.id,
@@ -60,7 +71,9 @@ export async function getCertificate(
   org: string,
   id: string,
 ): Promise<CertificateFull | null> {
-  const c = await prisma.certificate.findFirst({ where: { id, organizationId: org } });
+  const c = await prisma.certificate.findFirst({
+    where: { id, organizationId: org },
+  });
   if (!c) return null;
   return {
     id: c.id,
@@ -77,7 +90,8 @@ export async function getCertificate(
   };
 }
 
-export type CertificateResult = { ok: true; id: string } | { ok: false; error: string };
+export type CertificateResult =
+  { ok: true; id: string } | { ok: false; error: string };
 
 interface CertificateInput {
   customerId: string;
@@ -114,9 +128,18 @@ const parseDate = (s: string | null | undefined): Date | null => {
   return m ? new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])) : null;
 };
 
-function buildData(input: CertificateInput, prof: { id: string | null; name: string }, actor: { id: string; name: string }) {
-  const kind = isValidCertificateKind(input.kind ?? "") ? input.kind! : "afastamento";
-  const days = input.days == null || isNaN(Number(input.days)) ? null : Math.max(0, Math.floor(Number(input.days)));
+function buildData(
+  input: CertificateInput,
+  prof: { id: string | null; name: string },
+  actor: { id: string; name: string },
+) {
+  const kind = isValidCertificateKind(input.kind ?? "")
+    ? input.kind!
+    : "afastamento";
+  const days =
+    input.days == null || isNaN(Number(input.days))
+      ? null
+      : Math.max(0, Math.floor(Number(input.days)));
   return {
     professionalId: prof.id,
     professional: prof.name || actor.name,
@@ -140,7 +163,11 @@ export async function createCertificate(
     select: { id: true },
   });
   if (!customer) return { ok: false, error: "Paciente não encontrado." };
-  const prof = await resolveProfessional(org, input.professionalId, input.professional);
+  const prof = await resolveProfessional(
+    org,
+    input.professionalId,
+    input.professional,
+  );
   if ("error" in prof) return { ok: false, error: prof.error };
 
   const created = await prisma.certificate.create({
@@ -167,7 +194,11 @@ export async function updateCertificate(
     select: { id: true },
   });
   if (!existing) return { ok: false, error: "Atestado não encontrado." };
-  const prof = await resolveProfessional(org, input.professionalId, input.professional);
+  const prof = await resolveProfessional(
+    org,
+    input.professionalId,
+    input.professional,
+  );
   if ("error" in prof) return { ok: false, error: prof.error };
 
   await prisma.certificate.update({
@@ -186,6 +217,9 @@ export async function deleteCertificate(
     select: { id: true },
   });
   if (!existing) return { ok: false, error: "Atestado não encontrado." };
-  await prisma.certificate.update({ where: { id }, data: { deletedAt: new Date() } });
+  await prisma.certificate.update({
+    where: { id },
+    data: { deletedAt: new Date() },
+  });
   return { ok: true };
 }

@@ -63,10 +63,7 @@ function newToken() {
     : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
 }
 function norm(s: string) {
-  return s
-    .toLowerCase()
-    .normalize("NFD")
-    .replace(/\p{M}/gu, "");
+  return s.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "");
 }
 
 export default function PdvClient({
@@ -108,9 +105,9 @@ export default function PdvClient({
   // desconto e pagamentos
   const [discType, setDiscType] = useState<"value" | "percent">("value");
   const [discInput, setDiscInput] = useState("");
-  const [payments, setPayments] = useState<{ method: string; amount: number }[]>(
-    [],
-  );
+  const [payments, setPayments] = useState<
+    { method: string; amount: number }[]
+  >([]);
 
   // cobrança PIX (fluxo assíncrono: QR → cliente paga → finaliza)
   const [pixModal, setPixModal] = useState(false);
@@ -250,7 +247,11 @@ export default function PdvClient({
           }
           if (active && lines.length > 0) {
             e.preventDefault();
-            if (confirm("Cancelar esta venda? Os itens do carrinho serão perdidos."))
+            if (
+              confirm(
+                "Cancelar esta venda? Os itens do carrinho serão perdidos.",
+              )
+            )
               cancelSale();
           }
           break;
@@ -405,7 +406,9 @@ export default function PdvClient({
   }
 
   const pixTotal = round2(
-    payments.filter((p) => p.method === "pix").reduce((s, p) => s + p.amount, 0),
+    payments
+      .filter((p) => p.method === "pix")
+      .reduce((s, p) => s + p.amount, 0),
   );
 
   async function finalize() {
@@ -601,7 +604,10 @@ export default function PdvClient({
           Iniciar venda
         </button>
         <p className="mt-3 text-xs text-slate-400">
-          Atalho: <kbd className="rounded bg-slate-100 px-1.5 py-0.5 dark:bg-ink-800">F2</kbd>
+          Atalho:{" "}
+          <kbd className="rounded bg-slate-100 px-1.5 py-0.5 dark:bg-ink-800">
+            F2
+          </kbd>
         </p>
       </div>
     );
@@ -610,428 +616,440 @@ export default function PdvClient({
   // ---------- VENDA EM ANDAMENTO ----------
   return (
     <>
-    <div className="grid gap-4 lg:grid-cols-5">
-      {/* ESQUERDA: busca + categorias + grade + IA */}
-      <div className="space-y-4 lg:col-span-3">
-        <div className="relative">
-          <Search className="pointer-events-none absolute left-3.5 top-1/2 h-5 w-5 -translate-y-1/2 text-slate-400" />
-          <input
-            ref={searchRef}
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            onKeyDown={(e) => e.key === "Enter" && onSearchEnter()}
-            autoFocus
-            placeholder="Buscar por nome, categoria ou bipar código de barras…"
-            className="w-full rounded-2xl border border-slate-200 bg-white py-3.5 pl-11 pr-4 text-sm text-slate-800 shadow-sm outline-none transition focus:border-brand-500 focus:ring-2 focus:ring-brand-500/30 dark:border-ink-700 dark:bg-ink-900 dark:text-slate-100"
-           aria-label="Buscar por nome, categoria ou bipar código de barras" />
-        </div>
-
-        {categories.length > 0 && (
-          <div className="flex flex-wrap gap-2">
-            <Chip active={category === ""} onClick={() => setCategory("")}>
-              Todos
-            </Chip>
-            {categories.map((c) => (
-              <Chip key={c} active={category === c} onClick={() => setCategory(c)}>
-                {c}
-              </Chip>
-            ))}
+      <div className="grid gap-4 lg:grid-cols-5">
+        {/* ESQUERDA: busca + categorias + grade + IA */}
+        <div className="space-y-4 lg:col-span-3">
+          <div className="relative">
+            <Search className="pointer-events-none absolute left-3.5 top-1/2 h-5 w-5 -translate-y-1/2 text-slate-400" />
+            <input
+              ref={searchRef}
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              onKeyDown={(e) => e.key === "Enter" && onSearchEnter()}
+              autoFocus
+              placeholder="Buscar por nome, categoria ou bipar código de barras…"
+              className="w-full rounded-2xl border border-slate-200 bg-white py-3.5 pl-11 pr-4 text-sm text-slate-800 shadow-sm outline-none transition focus:border-brand-500 focus:ring-2 focus:ring-brand-500/30 dark:border-ink-700 dark:bg-ink-900 dark:text-slate-100"
+              aria-label="Buscar por nome, categoria ou bipar código de barras"
+            />
           </div>
-        )}
 
-        {error && (
-          <div className="flex items-center gap-2 rounded-lg bg-red-500/10 px-3 py-2 text-sm text-red-500">
-            <AlertCircle className="h-4 w-4 shrink-0" />
-            {error}
-          </div>
-        )}
-
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4">
-          {filtered.map((p) => {
-            const out = p.stock === 0;
-            const inCart = cart[p.id] ?? 0;
-            return (
-              <button
-                key={p.id}
-                onClick={() => addToCart(p.id)}
-                disabled={out}
-                className="group relative flex flex-col rounded-2xl border border-slate-200 bg-white p-3 text-left shadow-sm transition hover:-translate-y-0.5 hover:border-brand-500/60 hover:shadow-md disabled:opacity-40 dark:border-ink-700 dark:bg-ink-900"
-              >
-                {inCart > 0 && (
-                  <span className="absolute right-2 top-2 grid h-5 min-w-5 place-items-center rounded-full bg-brand-500 px-1 text-xs font-bold text-ink-950">
-                    {inCart}
-                  </span>
-                )}
-                <div className="mb-2 grid h-9 w-9 place-items-center rounded-lg bg-brand-500/10 text-brand-500">
-                  <Package className="h-5 w-5" />
-                </div>
-                <span className="line-clamp-2 text-sm font-medium text-slate-800 dark:text-slate-100">
-                  {p.name}
-                </span>
-                <span className="mt-0.5 text-xs text-slate-400">
-                  {out ? "sem estoque" : `${p.stock} un.`}
-                </span>
-                <span className="mt-2 text-base font-bold text-brand-600 dark:text-brand-300">
-                  {brl(p.price)}
-                </span>
-              </button>
-            );
-          })}
-          {filtered.length === 0 && (
-            <div className="col-span-full py-10 text-center">
-              <p className="text-sm text-slate-400">Nenhum produto encontrado.</p>
-              {canManageProducts && (
-                <button
-                  type="button"
-                  onClick={() => setQuickOpen(true)}
-                  className="mt-3 inline-flex items-center gap-1.5 rounded-xl border border-brand-500/40 bg-brand-500/5 px-3.5 py-2 text-sm font-semibold text-brand-600 transition hover:bg-brand-500/10 dark:text-brand-300"
-                >
-                  <Plus className="h-4 w-4" /> Cadastrar
-                  {search.trim() ? ` "${search.trim()}"` : " novo produto"}
-                </button>
-              )}
-            </div>
-          )}
-        </div>
-
-        {suggestions.length > 0 && (
-          <div className="rounded-2xl border border-brand-500/30 bg-brand-500/5 p-4">
-            <p className="mb-2 flex items-center gap-1.5 text-sm font-semibold text-brand-600 dark:text-brand-300">
-              <Sparkles className="h-4 w-4" />
-              Sugestões da IA para esta venda
-            </p>
+          {categories.length > 0 && (
             <div className="flex flex-wrap gap-2">
-              {suggestions.map((s) => (
-                <button
-                  key={s.id}
-                  onClick={() => addToCart(s.id)}
-                  className="group flex items-center gap-2 rounded-xl border border-brand-500/30 bg-white px-3 py-2 text-left text-sm shadow-sm transition hover:border-brand-500 dark:bg-ink-900"
+              <Chip active={category === ""} onClick={() => setCategory("")}>
+                Todos
+              </Chip>
+              {categories.map((c) => (
+                <Chip
+                  key={c}
+                  active={category === c}
+                  onClick={() => setCategory(c)}
                 >
-                  <Plus className="h-4 w-4 text-brand-500" />
-                  <span>
-                    <span className="block font-medium text-slate-800 dark:text-slate-100">
-                      {s.name}
-                    </span>
-                    <span className="block text-xs text-slate-400">
-                      {s.reason} · {brl(s.price)}
-                    </span>
-                  </span>
-                </button>
+                  {c}
+                </Chip>
               ))}
-            </div>
-          </div>
-        )}
-      </div>
-
-      {/* DIREITA: venda */}
-      <div className="space-y-4 lg:col-span-2">
-        {/* Cliente */}
-        <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-ink-700 dark:bg-ink-900">
-          {customer ? (
-            <div className="flex items-start justify-between gap-2">
-              <div className="min-w-0">
-                <p className="text-xs uppercase tracking-wider text-slate-400">
-                  Cliente
-                </p>
-                <p className="truncate font-medium text-slate-800 dark:text-slate-100">
-                  {customer.name}
-                </p>
-                <p className="truncate text-xs text-slate-500">
-                  {[customer.phone, customer.email].filter(Boolean).join(" · ") ||
-                    "sem contato"}
-                </p>
-                {/* Avisa ANTES de fechar a venda. A NFC-e com destinatário PJ é
-                    recusada pela SEFAZ, e descobrir isso na hora de emitir
-                    deixa o operador travado com o cliente no balcão. */}
-                {destinatarioKind(customer.document) === "cnpj" && (
-                  <p className="mt-1.5 flex items-start gap-1 rounded-lg bg-amber-50 px-2 py-1 text-[11px] text-amber-700 dark:bg-amber-950/40 dark:text-amber-300">
-                    <AlertTriangle className="mt-px h-3 w-3 shrink-0" />
-                    Cliente com CNPJ: esta venda não sai em NFC-e. Emita uma NF-e
-                    pelo módulo de NF-e.
-                  </p>
-                )}
-              </div>
-              <button
-                onClick={() => setCustomer(null)}
-                className="text-xs text-slate-400 hover:text-red-500"
-              >
-                trocar
-              </button>
-            </div>
-          ) : showCustomerForm ? (
-            <div>
-              <div className="mb-2 flex items-center justify-between">
-                <p className="flex items-center gap-1.5 text-sm font-medium text-slate-700 dark:text-slate-200">
-                  <UserPlus className="h-4 w-4 text-brand-500" />
-                  Cadastrar cliente
-                </p>
-                <button
-                  onClick={() => setShowCustomerForm(false)}
-                  className="text-slate-400 hover:text-slate-600"
-                >
-                  <X className="h-4 w-4" />
-                </button>
-              </div>
-              <div className="grid gap-2">
-                <input
-                  ref={customerRef}
-                  value={cName}
-                  onChange={(e) => setCName(e.target.value)}
-                  placeholder="Nome*"
-                  aria-label="Nome do cliente"
-                  className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-800 outline-none focus:border-brand-500 dark:border-ink-600 dark:bg-ink-950 dark:text-slate-100"
-                />
-                <div className="grid grid-cols-2 gap-2">
-                  <input
-                    value={cPhone}
-                    onChange={(e) => setCPhone(e.target.value)}
-                    inputMode="tel"
-                    placeholder="Telefone"
-                    className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-800 outline-none focus:border-brand-500 dark:border-ink-600 dark:bg-ink-950 dark:text-slate-100"
-                   aria-label="Telefone" />
-                  <input
-                    value={cEmail}
-                    onChange={(e) => setCEmail(e.target.value)}
-                    inputMode="email"
-                    placeholder="E-mail"
-                    className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-800 outline-none focus:border-brand-500 dark:border-ink-600 dark:bg-ink-950 dark:text-slate-100"
-                   aria-label="E-mail" />
-                </div>
-              </div>
-              <button
-                onClick={saveCustomer}
-                disabled={savingCustomer}
-                className="mt-2 inline-flex items-center gap-2 rounded-lg bg-brand-500 px-3 py-2 text-sm font-semibold text-ink-950 transition hover:bg-brand-400 disabled:opacity-40"
-              >
-                {savingCustomer ? (
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                ) : (
-                  <UserPlus className="h-4 w-4" />
-                )}
-                Salvar cliente
-              </button>
-            </div>
-          ) : (
-            <div className="flex items-center justify-between gap-2">
-              <span className="flex items-center gap-2 text-sm text-slate-500 dark:text-slate-400">
-                <User className="h-4 w-4" />
-                Cliente não identificado
-              </span>
-              <button
-                onClick={() => setShowCustomerForm(true)}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-medium text-slate-600 transition hover:border-brand-500 hover:text-brand-500 dark:border-ink-600 dark:text-slate-300"
-              >
-                <UserPlus className="h-3.5 w-3.5" />
-                Adicionar
-              </button>
             </div>
           )}
-        </div>
 
-        {/* Carrinho + totais + pagamento */}
-        <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-ink-700 dark:bg-ink-900">
-          <h2 className="flex items-center gap-2 text-sm font-semibold text-slate-800 dark:text-slate-100">
-            <ShoppingCart className="h-4 w-4 text-brand-500" />
-            Venda atual
-          </h2>
+          {error && (
+            <div className="flex items-center gap-2 rounded-lg bg-red-500/10 px-3 py-2 text-sm text-red-500">
+              <AlertCircle className="h-4 w-4 shrink-0" />
+              {error}
+            </div>
+          )}
 
-          <div className="mt-3 max-h-[240px] space-y-2 overflow-y-auto">
-            {lines.length === 0 ? (
-              <p className="py-6 text-center text-sm text-slate-400">
-                Toque num produto ou bipe um código.
-              </p>
-            ) : (
-              lines.map((l) => (
-                <div
-                  key={l.p.id}
-                  className="flex items-center gap-2 rounded-xl border border-slate-100 px-3 py-2 dark:border-ink-800"
-                >
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm text-slate-700 dark:text-slate-200">
-                      {l.p.name}
-                    </p>
-                    <p className="text-xs text-slate-400">
-                      {brl(l.p.price)} · {brl(l.p.price * l.qty)}
-                    </p>
-                  </div>
-                  <button
-                    onClick={() => changeQty(l.p.id, -1)}
-                    className="grid h-6 w-6 place-items-center rounded-md border border-slate-200 text-slate-500 transition hover:border-brand-500 dark:border-ink-600"
-                  >
-                    <Minus className="h-3 w-3" />
-                  </button>
-                  <span className="min-w-6 text-center text-sm font-semibold text-slate-700 dark:text-slate-200">
-                    {l.qty}
-                  </span>
-                  <button
-                    onClick={() => changeQty(l.p.id, 1)}
-                    className="grid h-6 w-6 place-items-center rounded-md border border-slate-200 text-slate-500 transition hover:border-brand-500 dark:border-ink-600"
-                  >
-                    <Plus className="h-3 w-3" />
-                  </button>
-                  <button
-                    onClick={() => removeItem(l.p.id)}
-                    className="grid h-6 w-6 place-items-center rounded-md text-slate-400 transition hover:text-red-500"
-                  >
-                    <Trash2 className="h-3.5 w-3.5" />
-                  </button>
-                </div>
-              ))
-            )}
-          </div>
-
-          {/* Desconto */}
-          <div className="mt-4 flex items-center gap-2">
-            <Tag className="h-4 w-4 text-slate-400" />
-            <span className="text-sm text-slate-500 dark:text-slate-400">
-              Desconto
-            </span>
-            <div className="ml-auto flex items-center gap-1">
-              <input
-                ref={discRef}
-                value={discInput}
-                onChange={(e) => setDiscInput(e.target.value)}
-                inputMode="decimal"
-                placeholder="0"
-                aria-label="Valor do desconto"
-                className="w-20 rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 text-right text-sm text-slate-800 outline-none focus:border-brand-500 dark:border-ink-600 dark:bg-ink-950 dark:text-slate-100"
-              />
-              <div className="flex overflow-hidden rounded-lg border border-slate-200 text-xs dark:border-ink-600">
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4">
+            {filtered.map((p) => {
+              const out = p.stock === 0;
+              const inCart = cart[p.id] ?? 0;
+              return (
                 <button
-                  onClick={() => setDiscType("value")}
-                  className={`px-2 py-1 ${discType === "value" ? "bg-brand-500 text-ink-950" : "text-slate-500"}`}
+                  key={p.id}
+                  onClick={() => addToCart(p.id)}
+                  disabled={out}
+                  className="group relative flex flex-col rounded-2xl border border-slate-200 bg-white p-3 text-left shadow-sm transition hover:-translate-y-0.5 hover:border-brand-500/60 hover:shadow-md disabled:opacity-40 dark:border-ink-700 dark:bg-ink-900"
                 >
-                  R$
-                </button>
-                <button
-                  onClick={() => setDiscType("percent")}
-                  className={`px-2 py-1 ${discType === "percent" ? "bg-brand-500 text-ink-950" : "text-slate-500"}`}
-                >
-                  %
-                </button>
-              </div>
-            </div>
-          </div>
-
-          {/* Totais */}
-          <div className="mt-3 space-y-1 border-t border-slate-100 pt-3 text-sm dark:border-ink-800">
-            <div className="flex justify-between text-slate-500 dark:text-slate-400">
-              <span>Subtotal ({count})</span>
-              <span>{brl(subtotal)}</span>
-            </div>
-            {discountValue > 0 && (
-              <div className="flex justify-between text-emerald-600 dark:text-emerald-400">
-                <span>Desconto</span>
-                <span>− {brl(discountValue)}</span>
-              </div>
-            )}
-            <div className="flex items-center justify-between pt-1">
-              <span className="font-medium text-slate-700 dark:text-slate-200">
-                Total
-              </span>
-              <span className="text-2xl font-bold text-slate-800 dark:text-slate-100">
-                {brl(total)}
-              </span>
-            </div>
-          </div>
-
-          {/* Pagamento */}
-          <div className="mt-3">
-            <div className="grid grid-cols-4 gap-1.5">
-              {METHODS.map((m) => (
-                <button
-                  key={m.key}
-                  onClick={() => addPayment(m.key)}
-                  className="rounded-lg border border-slate-200 px-1 py-1.5 text-xs font-medium text-slate-600 transition hover:border-brand-500 hover:text-brand-500 dark:border-ink-600 dark:text-slate-300"
-                >
-                  {m.label}
-                </button>
-              ))}
-            </div>
-            {pixHasDevice && (
-              <label className="mt-2 flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
-                <input
-                  type="checkbox"
-                  checked={pixTerminal}
-                  onChange={(e) => setPixTerminal(e.target.checked)}
-                  className="h-3.5 w-3.5 rounded border-slate-300 text-brand-500"
-                />
-                <QrCode className="h-3.5 w-3.5" />
-                Cobrar PIX na maquininha
-              </label>
-            )}
-            {payments.length > 0 && (
-              <div className="mt-2 space-y-1.5">
-                {payments.map((p, i) => (
-                  <div key={i} className="flex items-center gap-2 text-sm">
-                    <span className="w-16 capitalize text-slate-500">
-                      {METHODS.find((m) => m.key === p.method)?.label}
-                    </span>
-                    <input
-                      value={p.amount}
-                      aria-label={`Valor pago em `}
-                      onChange={(e) =>
-                        updatePayment(
-                          i,
-                          parseFloat(e.target.value.replace(",", ".")) || 0,
-                        )
-                      }
-                      inputMode="decimal"
-                      className="flex-1 rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 text-right text-slate-800 outline-none focus:border-brand-500 dark:border-ink-600 dark:bg-ink-950 dark:text-slate-100"
-                    />
-                    <button
-                      onClick={() => removePayment(i)}
-                      className="text-slate-400 hover:text-red-500"
-                    >
-                      <X className="h-4 w-4" />
-                    </button>
-                  </div>
-                ))}
-                <div className="flex justify-between text-xs">
-                  {remaining > 0 ? (
-                    <span className="text-amber-600 dark:text-amber-400">
-                      Falta {brl(remaining)}
-                    </span>
-                  ) : troco > 0 ? (
-                    <span className="text-emerald-600 dark:text-emerald-400">
-                      Troco {brl(troco)}
-                    </span>
-                  ) : (
-                    <span className="text-emerald-600 dark:text-emerald-400">
-                      Pago
+                  {inCart > 0 && (
+                    <span className="absolute right-2 top-2 grid h-5 min-w-5 place-items-center rounded-full bg-brand-500 px-1 text-xs font-bold text-ink-950">
+                      {inCart}
                     </span>
                   )}
-                </div>
+                  <div className="mb-2 grid h-9 w-9 place-items-center rounded-lg bg-brand-500/10 text-brand-500">
+                    <Package className="h-5 w-5" />
+                  </div>
+                  <span className="line-clamp-2 text-sm font-medium text-slate-800 dark:text-slate-100">
+                    {p.name}
+                  </span>
+                  <span className="mt-0.5 text-xs text-slate-400">
+                    {out ? "sem estoque" : `${p.stock} un.`}
+                  </span>
+                  <span className="mt-2 text-base font-bold text-brand-600 dark:text-brand-300">
+                    {brl(p.price)}
+                  </span>
+                </button>
+              );
+            })}
+            {filtered.length === 0 && (
+              <div className="col-span-full py-10 text-center">
+                <p className="text-sm text-slate-400">
+                  Nenhum produto encontrado.
+                </p>
+                {canManageProducts && (
+                  <button
+                    type="button"
+                    onClick={() => setQuickOpen(true)}
+                    className="mt-3 inline-flex items-center gap-1.5 rounded-xl border border-brand-500/40 bg-brand-500/5 px-3.5 py-2 text-sm font-semibold text-brand-600 transition hover:bg-brand-500/10 dark:text-brand-300"
+                  >
+                    <Plus className="h-4 w-4" /> Cadastrar
+                    {search.trim() ? ` "${search.trim()}"` : " novo produto"}
+                  </button>
+                )}
               </div>
             )}
           </div>
 
-          <button
-            type="button"
-            onClick={finalize}
-            disabled={busy || lines.length === 0}
-            className="mt-4 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-brand-500 px-4 py-3 text-sm font-semibold text-ink-950 transition hover:bg-brand-400 disabled:opacity-40"
-          >
-            {busy ? (
-              <Loader2 className="h-4 w-4 animate-spin" />
-            ) : (
-              <CheckCircle2 className="h-4 w-4" />
-            )}
-            Finalizar venda · {brl(total)}
-            <kbd className="ml-1 rounded bg-ink-950/15 px-1 text-[10px]">F9</kbd>
-          </button>
-          <button
-            type="button"
-            onClick={cancelSale}
-            className="mt-2 w-full rounded-xl px-4 py-2 text-sm text-slate-500 transition hover:text-red-500"
-          >
-            Cancelar venda
-          </button>
+          {suggestions.length > 0 && (
+            <div className="rounded-2xl border border-brand-500/30 bg-brand-500/5 p-4">
+              <p className="mb-2 flex items-center gap-1.5 text-sm font-semibold text-brand-600 dark:text-brand-300">
+                <Sparkles className="h-4 w-4" />
+                Sugestões da IA para esta venda
+              </p>
+              <div className="flex flex-wrap gap-2">
+                {suggestions.map((s) => (
+                  <button
+                    key={s.id}
+                    onClick={() => addToCart(s.id)}
+                    className="group flex items-center gap-2 rounded-xl border border-brand-500/30 bg-white px-3 py-2 text-left text-sm shadow-sm transition hover:border-brand-500 dark:bg-ink-900"
+                  >
+                    <Plus className="h-4 w-4 text-brand-500" />
+                    <span>
+                      <span className="block font-medium text-slate-800 dark:text-slate-100">
+                        {s.name}
+                      </span>
+                      <span className="block text-xs text-slate-400">
+                        {s.reason} · {brl(s.price)}
+                      </span>
+                    </span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
 
-          <ShortcutLegend />
+        {/* DIREITA: venda */}
+        <div className="space-y-4 lg:col-span-2">
+          {/* Cliente */}
+          <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-ink-700 dark:bg-ink-900">
+            {customer ? (
+              <div className="flex items-start justify-between gap-2">
+                <div className="min-w-0">
+                  <p className="text-xs uppercase tracking-wider text-slate-400">
+                    Cliente
+                  </p>
+                  <p className="truncate font-medium text-slate-800 dark:text-slate-100">
+                    {customer.name}
+                  </p>
+                  <p className="truncate text-xs text-slate-500">
+                    {[customer.phone, customer.email]
+                      .filter(Boolean)
+                      .join(" · ") || "sem contato"}
+                  </p>
+                  {/* Avisa ANTES de fechar a venda. A NFC-e com destinatário PJ é
+                    recusada pela SEFAZ, e descobrir isso na hora de emitir
+                    deixa o operador travado com o cliente no balcão. */}
+                  {destinatarioKind(customer.document) === "cnpj" && (
+                    <p className="mt-1.5 flex items-start gap-1 rounded-lg bg-amber-50 px-2 py-1 text-[11px] text-amber-700 dark:bg-amber-950/40 dark:text-amber-300">
+                      <AlertTriangle className="mt-px h-3 w-3 shrink-0" />
+                      Cliente com CNPJ: esta venda não sai em NFC-e. Emita uma
+                      NF-e pelo módulo de NF-e.
+                    </p>
+                  )}
+                </div>
+                <button
+                  onClick={() => setCustomer(null)}
+                  className="text-xs text-slate-400 hover:text-red-500"
+                >
+                  trocar
+                </button>
+              </div>
+            ) : showCustomerForm ? (
+              <div>
+                <div className="mb-2 flex items-center justify-between">
+                  <p className="flex items-center gap-1.5 text-sm font-medium text-slate-700 dark:text-slate-200">
+                    <UserPlus className="h-4 w-4 text-brand-500" />
+                    Cadastrar cliente
+                  </p>
+                  <button
+                    onClick={() => setShowCustomerForm(false)}
+                    className="text-slate-400 hover:text-slate-600"
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
+                </div>
+                <div className="grid gap-2">
+                  <input
+                    ref={customerRef}
+                    value={cName}
+                    onChange={(e) => setCName(e.target.value)}
+                    placeholder="Nome*"
+                    aria-label="Nome do cliente"
+                    className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-800 outline-none focus:border-brand-500 dark:border-ink-600 dark:bg-ink-950 dark:text-slate-100"
+                  />
+                  <div className="grid grid-cols-2 gap-2">
+                    <input
+                      value={cPhone}
+                      onChange={(e) => setCPhone(e.target.value)}
+                      inputMode="tel"
+                      placeholder="Telefone"
+                      className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-800 outline-none focus:border-brand-500 dark:border-ink-600 dark:bg-ink-950 dark:text-slate-100"
+                      aria-label="Telefone"
+                    />
+                    <input
+                      value={cEmail}
+                      onChange={(e) => setCEmail(e.target.value)}
+                      inputMode="email"
+                      placeholder="E-mail"
+                      className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-800 outline-none focus:border-brand-500 dark:border-ink-600 dark:bg-ink-950 dark:text-slate-100"
+                      aria-label="E-mail"
+                    />
+                  </div>
+                </div>
+                <button
+                  onClick={saveCustomer}
+                  disabled={savingCustomer}
+                  className="mt-2 inline-flex items-center gap-2 rounded-lg bg-brand-500 px-3 py-2 text-sm font-semibold text-ink-950 transition hover:bg-brand-400 disabled:opacity-40"
+                >
+                  {savingCustomer ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : (
+                    <UserPlus className="h-4 w-4" />
+                  )}
+                  Salvar cliente
+                </button>
+              </div>
+            ) : (
+              <div className="flex items-center justify-between gap-2">
+                <span className="flex items-center gap-2 text-sm text-slate-500 dark:text-slate-400">
+                  <User className="h-4 w-4" />
+                  Cliente não identificado
+                </span>
+                <button
+                  onClick={() => setShowCustomerForm(true)}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-medium text-slate-600 transition hover:border-brand-500 hover:text-brand-500 dark:border-ink-600 dark:text-slate-300"
+                >
+                  <UserPlus className="h-3.5 w-3.5" />
+                  Adicionar
+                </button>
+              </div>
+            )}
+          </div>
+
+          {/* Carrinho + totais + pagamento */}
+          <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-ink-700 dark:bg-ink-900">
+            <h2 className="flex items-center gap-2 text-sm font-semibold text-slate-800 dark:text-slate-100">
+              <ShoppingCart className="h-4 w-4 text-brand-500" />
+              Venda atual
+            </h2>
+
+            <div className="mt-3 max-h-[240px] space-y-2 overflow-y-auto">
+              {lines.length === 0 ? (
+                <p className="py-6 text-center text-sm text-slate-400">
+                  Toque num produto ou bipe um código.
+                </p>
+              ) : (
+                lines.map((l) => (
+                  <div
+                    key={l.p.id}
+                    className="flex items-center gap-2 rounded-xl border border-slate-100 px-3 py-2 dark:border-ink-800"
+                  >
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-sm text-slate-700 dark:text-slate-200">
+                        {l.p.name}
+                      </p>
+                      <p className="text-xs text-slate-400">
+                        {brl(l.p.price)} · {brl(l.p.price * l.qty)}
+                      </p>
+                    </div>
+                    <button
+                      onClick={() => changeQty(l.p.id, -1)}
+                      className="grid h-6 w-6 place-items-center rounded-md border border-slate-200 text-slate-500 transition hover:border-brand-500 dark:border-ink-600"
+                    >
+                      <Minus className="h-3 w-3" />
+                    </button>
+                    <span className="min-w-6 text-center text-sm font-semibold text-slate-700 dark:text-slate-200">
+                      {l.qty}
+                    </span>
+                    <button
+                      onClick={() => changeQty(l.p.id, 1)}
+                      className="grid h-6 w-6 place-items-center rounded-md border border-slate-200 text-slate-500 transition hover:border-brand-500 dark:border-ink-600"
+                    >
+                      <Plus className="h-3 w-3" />
+                    </button>
+                    <button
+                      onClick={() => removeItem(l.p.id)}
+                      className="grid h-6 w-6 place-items-center rounded-md text-slate-400 transition hover:text-red-500"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                ))
+              )}
+            </div>
+
+            {/* Desconto */}
+            <div className="mt-4 flex items-center gap-2">
+              <Tag className="h-4 w-4 text-slate-400" />
+              <span className="text-sm text-slate-500 dark:text-slate-400">
+                Desconto
+              </span>
+              <div className="ml-auto flex items-center gap-1">
+                <input
+                  ref={discRef}
+                  value={discInput}
+                  onChange={(e) => setDiscInput(e.target.value)}
+                  inputMode="decimal"
+                  placeholder="0"
+                  aria-label="Valor do desconto"
+                  className="w-20 rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 text-right text-sm text-slate-800 outline-none focus:border-brand-500 dark:border-ink-600 dark:bg-ink-950 dark:text-slate-100"
+                />
+                <div className="flex overflow-hidden rounded-lg border border-slate-200 text-xs dark:border-ink-600">
+                  <button
+                    onClick={() => setDiscType("value")}
+                    className={`px-2 py-1 ${discType === "value" ? "bg-brand-500 text-ink-950" : "text-slate-500"}`}
+                  >
+                    R$
+                  </button>
+                  <button
+                    onClick={() => setDiscType("percent")}
+                    className={`px-2 py-1 ${discType === "percent" ? "bg-brand-500 text-ink-950" : "text-slate-500"}`}
+                  >
+                    %
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            {/* Totais */}
+            <div className="mt-3 space-y-1 border-t border-slate-100 pt-3 text-sm dark:border-ink-800">
+              <div className="flex justify-between text-slate-500 dark:text-slate-400">
+                <span>Subtotal ({count})</span>
+                <span>{brl(subtotal)}</span>
+              </div>
+              {discountValue > 0 && (
+                <div className="flex justify-between text-emerald-600 dark:text-emerald-400">
+                  <span>Desconto</span>
+                  <span>− {brl(discountValue)}</span>
+                </div>
+              )}
+              <div className="flex items-center justify-between pt-1">
+                <span className="font-medium text-slate-700 dark:text-slate-200">
+                  Total
+                </span>
+                <span className="text-2xl font-bold text-slate-800 dark:text-slate-100">
+                  {brl(total)}
+                </span>
+              </div>
+            </div>
+
+            {/* Pagamento */}
+            <div className="mt-3">
+              <div className="grid grid-cols-4 gap-1.5">
+                {METHODS.map((m) => (
+                  <button
+                    key={m.key}
+                    onClick={() => addPayment(m.key)}
+                    className="rounded-lg border border-slate-200 px-1 py-1.5 text-xs font-medium text-slate-600 transition hover:border-brand-500 hover:text-brand-500 dark:border-ink-600 dark:text-slate-300"
+                  >
+                    {m.label}
+                  </button>
+                ))}
+              </div>
+              {pixHasDevice && (
+                <label className="mt-2 flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
+                  <input
+                    type="checkbox"
+                    checked={pixTerminal}
+                    onChange={(e) => setPixTerminal(e.target.checked)}
+                    className="h-3.5 w-3.5 rounded border-slate-300 text-brand-500"
+                  />
+                  <QrCode className="h-3.5 w-3.5" />
+                  Cobrar PIX na maquininha
+                </label>
+              )}
+              {payments.length > 0 && (
+                <div className="mt-2 space-y-1.5">
+                  {payments.map((p, i) => (
+                    <div key={i} className="flex items-center gap-2 text-sm">
+                      <span className="w-16 capitalize text-slate-500">
+                        {METHODS.find((m) => m.key === p.method)?.label}
+                      </span>
+                      <input
+                        value={p.amount}
+                        aria-label={`Valor pago em `}
+                        onChange={(e) =>
+                          updatePayment(
+                            i,
+                            parseFloat(e.target.value.replace(",", ".")) || 0,
+                          )
+                        }
+                        inputMode="decimal"
+                        className="flex-1 rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 text-right text-slate-800 outline-none focus:border-brand-500 dark:border-ink-600 dark:bg-ink-950 dark:text-slate-100"
+                      />
+                      <button
+                        onClick={() => removePayment(i)}
+                        className="text-slate-400 hover:text-red-500"
+                      >
+                        <X className="h-4 w-4" />
+                      </button>
+                    </div>
+                  ))}
+                  <div className="flex justify-between text-xs">
+                    {remaining > 0 ? (
+                      <span className="text-amber-600 dark:text-amber-400">
+                        Falta {brl(remaining)}
+                      </span>
+                    ) : troco > 0 ? (
+                      <span className="text-emerald-600 dark:text-emerald-400">
+                        Troco {brl(troco)}
+                      </span>
+                    ) : (
+                      <span className="text-emerald-600 dark:text-emerald-400">
+                        Pago
+                      </span>
+                    )}
+                  </div>
+                </div>
+              )}
+            </div>
+
+            <button
+              type="button"
+              onClick={finalize}
+              disabled={busy || lines.length === 0}
+              className="mt-4 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-brand-500 px-4 py-3 text-sm font-semibold text-ink-950 transition hover:bg-brand-400 disabled:opacity-40"
+            >
+              {busy ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <CheckCircle2 className="h-4 w-4" />
+              )}
+              Finalizar venda · {brl(total)}
+              <kbd className="ml-1 rounded bg-ink-950/15 px-1 text-[10px]">
+                F9
+              </kbd>
+            </button>
+            <button
+              type="button"
+              onClick={cancelSale}
+              className="mt-2 w-full rounded-xl px-4 py-2 text-sm text-slate-500 transition hover:text-red-500"
+            >
+              Cancelar venda
+            </button>
+
+            <ShortcutLegend />
+          </div>
         </div>
       </div>
-    </div>
 
       {/* Modal de cobrança PIX */}
       {quickOpen && (
@@ -1101,7 +1119,8 @@ export default function PdvClient({
                         Cobrança enviada para a maquininha
                       </p>
                       <p className="px-2 text-xs text-slate-500 dark:text-slate-400">
-                        Peça para o cliente escanear o QR PIX na tela do aparelho.
+                        Peça para o cliente escanear o QR PIX na tela do
+                        aparelho.
                       </p>
                     </div>
                     <p className="flex items-center justify-center gap-1.5 text-xs text-slate-400">
@@ -1179,9 +1198,11 @@ function ReceiptSender({
 }) {
   const [phone, setPhone] = useState(defaultPhone);
   const [pending, setPending] = useState(false);
-  const [result, setResult] = useState<
-    null | { ok: boolean; simulated?: boolean; error?: string }
-  >(null);
+  const [result, setResult] = useState<null | {
+    ok: boolean;
+    simulated?: boolean;
+    error?: string;
+  }>(null);
 
   async function send() {
     if (pending || !phone.trim()) return;
@@ -1213,7 +1234,8 @@ function ReceiptSender({
           inputMode="tel"
           placeholder="WhatsApp do cliente"
           className="w-44 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs text-slate-800 outline-none focus:border-brand-500 dark:border-ink-600 dark:bg-ink-950 dark:text-slate-100"
-         aria-label="WhatsApp do cliente" />
+          aria-label="WhatsApp do cliente"
+        />
         <button
           onClick={send}
           disabled={pending || !phone.trim()}
@@ -1359,7 +1381,9 @@ function QuickProductModal({
 
         <div className="space-y-3">
           <label className="block">
-            <span className="mb-1 block text-xs font-medium text-slate-500">Nome*</span>
+            <span className="mb-1 block text-xs font-medium text-slate-500">
+              Nome*
+            </span>
             <input
               autoFocus
               value={name}
@@ -1369,7 +1393,9 @@ function QuickProductModal({
           </label>
           <div className="grid grid-cols-2 gap-3">
             <label className="block">
-              <span className="mb-1 block text-xs font-medium text-slate-500">Preço (R$)</span>
+              <span className="mb-1 block text-xs font-medium text-slate-500">
+                Preço (R$)
+              </span>
               <input
                 value={price}
                 onChange={(e) => setPrice(e.target.value)}
@@ -1380,7 +1406,9 @@ function QuickProductModal({
               />
             </label>
             <label className="block">
-              <span className="mb-1 block text-xs font-medium text-slate-500">Estoque</span>
+              <span className="mb-1 block text-xs font-medium text-slate-500">
+                Estoque
+              </span>
               <input
                 value={stock}
                 onChange={(e) => setStock(e.target.value.replace(/\D/g, ""))}
@@ -1415,7 +1443,11 @@ function QuickProductModal({
           disabled={busy || !name.trim()}
           className="mt-4 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-brand-500 px-4 py-2.5 text-sm font-semibold text-ink-950 transition hover:bg-brand-400 disabled:opacity-40"
         >
-          {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />}
+          {busy ? (
+            <Loader2 className="h-4 w-4 animate-spin" />
+          ) : (
+            <Plus className="h-4 w-4" />
+          )}
           Cadastrar e adicionar à venda
         </button>
       </div>

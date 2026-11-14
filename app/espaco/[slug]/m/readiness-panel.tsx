@@ -1,6 +1,15 @@
 import Link from "next/link";
-import { ArrowRight, CircleCheck, CircleAlert, CircleX, Clock } from "lucide-react";
-import type { DocReadiness, OverallStatus } from "@/lib/endurance/fiscal-readiness";
+import {
+  ArrowRight,
+  CircleCheck,
+  CircleAlert,
+  CircleX,
+  Clock,
+} from "lucide-react";
+import type {
+  DocReadiness,
+  OverallStatus,
+} from "@/lib/endurance/fiscal-readiness";
 
 /**
  * Checklist de prontidão fiscal.
@@ -140,7 +149,10 @@ export default function ReadinessPanel({
             {d.supported && d.pending.length > 0 && (
               <ul className="mt-2.5 space-y-1.5">
                 {d.pending.map((p) => (
-                  <li key={p.field} className="flex items-start gap-1.5 text-xs">
+                  <li
+                    key={p.field}
+                    className="flex items-start gap-1.5 text-xs"
+                  >
                     {d.readyForTest ? (
                       <CircleAlert className="mt-0.5 h-3 w-3 shrink-0 text-amber-500" />
                     ) : (
@@ -161,18 +173,23 @@ export default function ReadinessPanel({
                 para quem já emite quanto para quem só falta o certificado —
                 escondê-las no segundo caso omitia justamente o aviso de que as
                 notas de teste não têm valor fiscal. */}
-            {d.supported && (d.ready || d.readyForTest) && d.warnings.length > 0 && (
-              <ul className="mt-2.5 space-y-1.5">
-                {d.warnings.map((w) => (
-                  <li key={w.field} className="flex items-start gap-1.5 text-xs">
-                    <CircleAlert className="mt-0.5 h-3 w-3 shrink-0 text-amber-500" />
-                    <span className="min-w-0 text-slate-500 dark:text-slate-400">
-                      {w.label}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            )}
+            {d.supported &&
+              (d.ready || d.readyForTest) &&
+              d.warnings.length > 0 && (
+                <ul className="mt-2.5 space-y-1.5">
+                  {d.warnings.map((w) => (
+                    <li
+                      key={w.field}
+                      className="flex items-start gap-1.5 text-xs"
+                    >
+                      <CircleAlert className="mt-0.5 h-3 w-3 shrink-0 text-amber-500" />
+                      <span className="min-w-0 text-slate-500 dark:text-slate-400">
+                        {w.label}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              )}
           </article>
         ))}
       </div>

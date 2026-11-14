@@ -32,11 +32,14 @@ export async function GET(
       notes: true,
     },
   });
-  if (!appt) return new NextResponse("Atendimento não encontrado.", { status: 404 });
+  if (!appt)
+    return new NextResponse("Atendimento não encontrado.", { status: 404 });
 
   const ws = await getWorkspace(slug);
   const who = appt.customerName || "Paciente";
-  const summary = [appt.service || "Atendimento", who].filter(Boolean).join(" — ");
+  const summary = [appt.service || "Atendimento", who]
+    .filter(Boolean)
+    .join(" — ");
   const description = [
     appt.professional ? `Profissional: ${appt.professional}` : "",
     ws?.name ? `Local: ${ws.name}` : "",

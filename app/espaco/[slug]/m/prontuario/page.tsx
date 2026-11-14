@@ -2,7 +2,12 @@ import Link from "next/link";
 import { FileText, ChevronRight, ShieldCheck } from "lucide-react";
 import { listPatients } from "@/lib/endurance/prontuario";
 import { listTemplates } from "@/lib/endurance/document-templates";
-import { loadModule, DeniedModule, ModuleHeader, EmptyCard } from "../module-kit";
+import {
+  loadModule,
+  DeniedModule,
+  ModuleHeader,
+  EmptyCard,
+} from "../module-kit";
 import Pager from "../pager";
 import PatientSearch from "./patient-search";
 import TemplatesManager from "./templates-manager";
@@ -32,7 +37,11 @@ export default async function ProntuarioPage({
 
   return (
     <div className="space-y-6">
-      <ModuleHeader slug={slug} label={mod.label} description={mod.description} />
+      <ModuleHeader
+        slug={slug}
+        label={mod.label}
+        description={mod.description}
+      />
 
       <div className="flex items-start gap-2 rounded-xl border border-brand-200 bg-brand-500/5 px-4 py-3 text-xs text-slate-600 dark:border-brand-500/20 dark:text-slate-300">
         <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-brand-500" />

@@ -1,7 +1,12 @@
 import Link from "next/link";
 import { ClipboardList, ChevronRight, CheckCircle2, Clock } from "lucide-react";
 import { listAnamnesePatients } from "@/lib/endurance/anamnese";
-import { loadModule, DeniedModule, ModuleHeader, EmptyCard } from "../module-kit";
+import {
+  loadModule,
+  DeniedModule,
+  ModuleHeader,
+  EmptyCard,
+} from "../module-kit";
 import PatientSearch from "./patient-search";
 
 /**
@@ -21,7 +26,11 @@ export default async function AnamnesePage({
 
   return (
     <div className="space-y-6">
-      <ModuleHeader slug={slug} label={mod.label} description={mod.description} />
+      <ModuleHeader
+        slug={slug}
+        label={mod.label}
+        description={mod.description}
+      />
 
       <PatientSearch slug={slug} />
 
@@ -46,7 +55,8 @@ export default async function AnamnesePage({
                     {p.name}
                   </p>
                   <p className="text-xs text-slate-400">
-                    atualizada em {new Date(p.updatedAt).toLocaleDateString("pt-BR")}
+                    atualizada em{" "}
+                    {new Date(p.updatedAt).toLocaleDateString("pt-BR")}
                   </p>
                 </div>
                 {p.status === "concluida" ? (

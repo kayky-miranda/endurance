@@ -46,7 +46,10 @@ export async function startTotpSetupAction(): Promise<
   });
   if (!user) return { ok: false, error: "Usuário não encontrado." };
   if (user.totpEnabledAt)
-    return { ok: false, error: "2FA já está ativo. Desative antes pra reconfigurar." };
+    return {
+      ok: false,
+      error: "2FA já está ativo. Desative antes pra reconfigurar.",
+    };
 
   const secret = generateTotpSecret();
   const otpauth = buildOtpauthUrl({
@@ -87,7 +90,10 @@ export async function enable2faAction(
   if (!secret) return { ok: false, error: "Setup expirou. Comece de novo." };
 
   if (!verifyTotpCode(secret, code))
-    return { ok: false, error: "Código incorreto. Confira o app de autenticação." };
+    return {
+      ok: false,
+      error: "Código incorreto. Confira o app de autenticação.",
+    };
 
   // Gera 8 backup codes; mostra plain ao usuário UMA vez e grava só o hash.
   const plainCodes = generateBackupCodes(8);
@@ -133,7 +139,11 @@ export async function regenerateBackupCodesAction(): Promise<
     where: { id: session.sub },
     data: { totpBackupCodes: hashed },
   });
-  await logActivity(session, "2fa.backup.regenerate", "Backup codes regenerados");
+  await logActivity(
+    session,
+    "2fa.backup.regenerate",
+    "Backup codes regenerados",
+  );
   return { ok: true, backupCodes: plainCodes };
 }
 
@@ -152,7 +162,8 @@ export async function disable2faAction(password: string): Promise<R> {
     select: { passwordHash: true, totpEnabledAt: true },
   });
   if (!user) return { ok: false, error: "Usuário não encontrado." };
-  if (!user.totpEnabledAt) return { ok: false, error: "2FA já está desativado." };
+  if (!user.totpEnabledAt)
+    return { ok: false, error: "2FA já está desativado." };
 
   if (!(await verifyPassword(password, user.passwordHash)))
     return { ok: false, error: "Senha incorreta." };

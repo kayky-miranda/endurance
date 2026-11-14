@@ -45,7 +45,8 @@ export function parsePartialJson(raw: string): unknown | null {
   let inString = false;
   let escaped = false;
 
-  const mark = (end: number) => checkpoints.push({ end, openers: stack.join("") });
+  const mark = (end: number) =>
+    checkpoints.push({ end, openers: stack.join("") });
 
   for (let i = 0; i < s.length; i++) {
     const ch = s[i];
@@ -87,7 +88,8 @@ export function parsePartialJson(raw: string): unknown | null {
     let candidate = s.slice(0, end).trimEnd();
     if (!candidate) continue;
 
-    for (let j = openers.length - 1; j >= 0; j--) candidate += CLOSER[openers[j]];
+    for (let j = openers.length - 1; j >= 0; j--)
+      candidate += CLOSER[openers[j]];
 
     try {
       return JSON.parse(candidate);

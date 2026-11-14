@@ -12,26 +12,24 @@ import {
 import { salesInsightsAction } from "./reports-actions";
 import type { Insight } from "@/lib/endurance/sales-insights";
 
-const STYLE: Record<
-  string,
-  { icon: typeof Info; ring: string; text: string }
-> = {
-  oportunidade: {
-    icon: TrendingUp,
-    ring: "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400",
-    text: "text-emerald-600 dark:text-emerald-400",
-  },
-  alerta: {
-    icon: AlertTriangle,
-    ring: "bg-amber-500/10 text-amber-600 dark:text-amber-400",
-    text: "text-amber-600 dark:text-amber-400",
-  },
-  info: {
-    icon: Info,
-    ring: "bg-brand-500/10 text-brand-600 dark:text-brand-300",
-    text: "text-brand-600 dark:text-brand-300",
-  },
-};
+const STYLE: Record<string, { icon: typeof Info; ring: string; text: string }> =
+  {
+    oportunidade: {
+      icon: TrendingUp,
+      ring: "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400",
+      text: "text-emerald-600 dark:text-emerald-400",
+    },
+    alerta: {
+      icon: AlertTriangle,
+      ring: "bg-amber-500/10 text-amber-600 dark:text-amber-400",
+      text: "text-amber-600 dark:text-amber-400",
+    },
+    info: {
+      icon: Info,
+      ring: "bg-brand-500/10 text-brand-600 dark:text-brand-300",
+      text: "text-brand-600 dark:text-brand-300",
+    },
+  };
 
 export default function InsightsPanel() {
   const [insights, setInsights] = useState<Insight[]>([]);

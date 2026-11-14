@@ -1,7 +1,12 @@
 import Link from "next/link";
 import { TrendingUp, ChevronRight, Activity } from "lucide-react";
 import { listEvolutionPatients } from "@/lib/endurance/evolucao";
-import { loadModule, DeniedModule, ModuleHeader, EmptyCard } from "../module-kit";
+import {
+  loadModule,
+  DeniedModule,
+  ModuleHeader,
+  EmptyCard,
+} from "../module-kit";
 import PatientSearch from "./patient-search";
 
 /**
@@ -21,7 +26,11 @@ export default async function EvolucaoPage({
 
   return (
     <div className="space-y-6">
-      <ModuleHeader slug={slug} label={mod.label} description={mod.description} />
+      <ModuleHeader
+        slug={slug}
+        label={mod.label}
+        description={mod.description}
+      />
 
       <PatientSearch slug={slug} />
 

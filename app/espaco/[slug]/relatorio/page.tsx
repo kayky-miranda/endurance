@@ -61,7 +61,10 @@ export default async function RelatorioPage({
             <Stat label="Vendas" value={String(summary.vendas)} />
             <Stat label="Ticket médio" value={brl(summary.ticketMedio)} />
             <Stat label="Itens vendidos" value={String(summary.itens)} />
-            <Stat label="Faturamento hoje" value={brl(summary.hojeFaturamento)} />
+            <Stat
+              label="Faturamento hoje"
+              value={brl(summary.hojeFaturamento)}
+            />
             <Stat label="Vendas hoje" value={String(summary.hojeVendas)} />
           </div>
         </Section>
@@ -71,7 +74,11 @@ export default async function RelatorioPage({
             <tbody>
               <DreRow label="Receita de vendas" value={cashflow.dre.receita} />
               <DreRow label="(−) CMV" value={-cashflow.dre.cmv} />
-              <DreRow label="= Lucro bruto" value={cashflow.dre.lucroBruto} bold />
+              <DreRow
+                label="= Lucro bruto"
+                value={cashflow.dre.lucroBruto}
+                bold
+              />
               <DreRow
                 label={`Margem bruta`}
                 raw={`${cashflow.dre.margemBruta}%`}
@@ -121,7 +128,9 @@ export default async function RelatorioPage({
         </Section>
 
         <p className="mt-8 border-t border-slate-200 pt-3 text-center text-[11px] text-slate-400">
-          {[marca, "relatório gerencial sem valor fiscal."].filter(Boolean).join(" — ")}
+          {[marca, "relatório gerencial sem valor fiscal."]
+            .filter(Boolean)
+            .join(" — ")}
         </p>
       </div>
     </div>

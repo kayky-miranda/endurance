@@ -35,7 +35,12 @@ export const IMPORT_ENTITIES: ImportEntitySpec[] = [
     description: "Cadastro de fornecedores para compras e reposição.",
     available: true,
     columns: [
-      { key: "name", label: "Nome", required: true, example: "Distribuidora Sul" },
+      {
+        key: "name",
+        label: "Nome",
+        required: true,
+        example: "Distribuidora Sul",
+      },
       { key: "cnpj", label: "CNPJ", example: "11.222.333/0001-44" },
       { key: "phone", label: "Telefone", example: "(19) 3344-5566" },
       { key: "email", label: "Email", example: "vendas@distsul.com.br" },
@@ -86,7 +91,13 @@ export const IMPORT_ENTITIES: ImportEntitySpec[] = [
     columns: [
       { key: "sku", label: "SKU", example: "ARR5" },
       { key: "barcode", label: "Codigo de barras", example: "7891234567890" },
-      { key: "stock", label: "Estoque", required: true, kind: "int", example: "120" },
+      {
+        key: "stock",
+        label: "Estoque",
+        required: true,
+        kind: "int",
+        example: "120",
+      },
     ],
   },
   {
@@ -98,7 +109,13 @@ export const IMPORT_ENTITIES: ImportEntitySpec[] = [
     columns: [
       { key: "sku", label: "SKU", example: "ARR5" },
       { key: "barcode", label: "Codigo de barras", example: "7891234567890" },
-      { key: "price", label: "Preco", required: true, kind: "number", example: "31,90" },
+      {
+        key: "price",
+        label: "Preco",
+        required: true,
+        kind: "number",
+        example: "31,90",
+      },
       { key: "cost", label: "Custo", kind: "number", example: "22,00" },
     ],
   },
@@ -116,10 +133,27 @@ export const IMPORT_ENTITIES: ImportEntitySpec[] = [
         enumValues: ["receber", "pagar"],
         example: "pagar",
       },
-      { key: "description", label: "Descricao", required: true, example: "Aluguel da loja" },
+      {
+        key: "description",
+        label: "Descricao",
+        required: true,
+        example: "Aluguel da loja",
+      },
       { key: "category", label: "Categoria", example: "Despesa fixa" },
-      { key: "amount", label: "Valor", required: true, kind: "number", example: "3500,00" },
-      { key: "dueDate", label: "Vencimento", required: true, kind: "date", example: "31/12/2026" },
+      {
+        key: "amount",
+        label: "Valor",
+        required: true,
+        kind: "number",
+        example: "3500,00",
+      },
+      {
+        key: "dueDate",
+        label: "Vencimento",
+        required: true,
+        kind: "date",
+        example: "31/12/2026",
+      },
     ],
   },
   {

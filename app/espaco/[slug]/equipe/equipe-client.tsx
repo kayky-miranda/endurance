@@ -95,7 +95,12 @@ export type InviteView = {
   createdAt: string;
 };
 
-type PermissionDef = { id: string; label: string; description: string; group: string };
+type PermissionDef = {
+  id: string;
+  label: string;
+  description: string;
+  group: string;
+};
 type ProfileDef = {
   id: string;
   label: string;
@@ -229,7 +234,9 @@ export default function EquipeClient({
   const router = useRouter();
   const [tab, setTab] = useState<"users" | "invites" | "audit">("users");
   const [query, setQuery] = useState("");
-  const [statusFilter, setStatusFilter] = useState<"all" | "active" | "blocked">("all");
+  const [statusFilter, setStatusFilter] = useState<
+    "all" | "active" | "blocked"
+  >("all");
   const [roleFilter, setRoleFilter] = useState<string>("all");
   const [showCreate, setShowCreate] = useState(false);
   const [showInvite, setShowInvite] = useState(false);
@@ -240,7 +247,9 @@ export default function EquipeClient({
 
   const cargos = useMemo(
     () =>
-      Array.from(new Set(members.map((m) => m.jobTitle).filter(Boolean))).sort(),
+      Array.from(
+        new Set(members.map((m) => m.jobTitle).filter(Boolean)),
+      ).sort(),
     [members],
   );
 
@@ -309,7 +318,9 @@ export default function EquipeClient({
       {/* Cabeçalho */}
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight">Gestão de Usuários</h1>
+          <h1 className="text-2xl font-bold tracking-tight">
+            Gestão de Usuários
+          </h1>
           <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
             Crie usuários da sua empresa e defina permissões por perfil (RBAC).
           </p>
@@ -342,17 +353,40 @@ export default function EquipeClient({
 
       {/* Cards de estatística */}
       <div className="mt-6 grid gap-3 sm:grid-cols-3">
-        <StatCard icon={Users} label="Total de usuários" value={stats.total} tone="brand" />
-        <StatCard icon={CircleCheck} label="Ativos" value={stats.active} tone="emerald" />
-        <StatCard icon={CircleSlash} label="Bloqueados" value={stats.blocked} tone="red" />
+        <StatCard
+          icon={Users}
+          label="Total de usuários"
+          value={stats.total}
+          tone="brand"
+        />
+        <StatCard
+          icon={CircleCheck}
+          label="Ativos"
+          value={stats.active}
+          tone="emerald"
+        />
+        <StatCard
+          icon={CircleSlash}
+          label="Bloqueados"
+          value={stats.blocked}
+          tone="red"
+        />
       </div>
 
       {/* Abas */}
       <div className="mt-6 flex gap-1 border-b border-slate-200 dark:border-ink-700">
-        <TabBtn active={tab === "users"} onClick={() => setTab("users")} icon={Users}>
+        <TabBtn
+          active={tab === "users"}
+          onClick={() => setTab("users")}
+          icon={Users}
+        >
           Usuários
         </TabBtn>
-        <TabBtn active={tab === "invites"} onClick={() => setTab("invites")} icon={Mail}>
+        <TabBtn
+          active={tab === "invites"}
+          onClick={() => setTab("invites")}
+          icon={Mail}
+        >
           Convites
           {invites.length > 0 && (
             <span className="ml-1.5 rounded-full bg-brand-500 px-1.5 py-0.5 text-[10px] font-bold text-ink-950">
@@ -360,7 +394,11 @@ export default function EquipeClient({
             </span>
           )}
         </TabBtn>
-        <TabBtn active={tab === "audit"} onClick={() => setTab("audit")} icon={History}>
+        <TabBtn
+          active={tab === "audit"}
+          onClick={() => setTab("audit")}
+          icon={History}
+        >
           Auditoria
         </TabBtn>
       </div>
@@ -383,7 +421,8 @@ export default function EquipeClient({
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder="Buscar por nome, e-mail ou cargo…"
                 className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2.5 pl-9 pr-3 text-sm text-slate-800 outline-none transition focus:border-brand-500 focus:ring-2 focus:ring-brand-500/30 dark:border-ink-600 dark:bg-ink-950 dark:text-slate-100"
-               aria-label="Buscar por nome, e-mail ou cargo" />
+                aria-label="Buscar por nome, e-mail ou cargo"
+              />
             </div>
             <div className="w-full sm:w-52">
               <Combobox
@@ -584,7 +623,8 @@ function UserRow({
               disabled={busy}
               onChange={(e) => onSetLocation(e.target.value || null)}
               className="rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 text-[11px] text-slate-600 outline-none focus:border-brand-500 disabled:opacity-40 dark:border-ink-600 dark:bg-ink-950 dark:text-slate-300"
-              title="Local em que este usuário opera" >
+              title="Local em que este usuário opera"
+            >
               <option value="">
                 Local padrão
                 {locations.find((l) => l.isDefault)
@@ -646,14 +686,23 @@ function UserRow({
               </IconBtn>
             )}
             {!isCurrent && (
-              <IconBtn title="Remover" onClick={onRemove} disabled={busy} tone="red">
+              <IconBtn
+                title="Remover"
+                onClick={onRemove}
+                disabled={busy}
+                tone="red"
+              >
                 <Trash2 className="h-4 w-4" />
               </IconBtn>
             )}
           </>
         )}
         {isOwner && isCurrent && (
-          <IconBtn title="Redefinir minha senha" onClick={onResetPassword} disabled={busy}>
+          <IconBtn
+            title="Redefinir minha senha"
+            onClick={onResetPassword}
+            disabled={busy}
+          >
             <KeyRound className="h-4 w-4" />
           </IconBtn>
         )}
@@ -1106,7 +1155,8 @@ function ResetPasswordModal({
               }}
               placeholder="Nova senha (mín. 6)"
               className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2.5 pl-9 pr-20 text-sm text-slate-800 placeholder:text-slate-400 outline-none transition focus:border-brand-500 focus:ring-2 focus:ring-brand-500/30 dark:border-ink-600 dark:bg-ink-950 dark:text-slate-100"
-             aria-label="Nova senha (mín. 6)" />
+              aria-label="Nova senha (mín. 6)"
+            />
             <div className="absolute right-2 top-1/2 flex -translate-y-1/2 items-center gap-1">
               <button
                 type="button"
@@ -1114,7 +1164,11 @@ function ResetPasswordModal({
                 title={show ? "Ocultar" : "Mostrar"}
                 className="grid h-7 w-7 place-items-center rounded-lg text-slate-400 transition hover:text-brand-500"
               >
-                {show ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                {show ? (
+                  <EyeOff className="h-4 w-4" />
+                ) : (
+                  <Eye className="h-4 w-4" />
+                )}
               </button>
               <button
                 type="button"
@@ -1188,7 +1242,13 @@ function ResetPasswordModal({
 // --------------------------------------------------------------------------
 // Auditoria
 // --------------------------------------------------------------------------
-function AuditList({ activity, slug }: { activity: ActivityView[]; slug: string }) {
+function AuditList({
+  activity,
+  slug,
+}: {
+  activity: ActivityView[];
+  slug: string;
+}) {
   return (
     <div className="mt-5">
       {/* O título dizia "ações na gestão de usuários", mas a consulta que
@@ -1216,7 +1276,9 @@ function AuditList({ activity, slug }: { activity: ActivityView[]; slug: string 
               <span className="absolute -left-[23px] top-3.5 h-2.5 w-2.5 rounded-full bg-brand-500 ring-4 ring-white dark:ring-ink-900" />
               <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
                 <p className="text-sm text-slate-800 dark:text-slate-100">
-                  <span className="font-medium">{a.actorName || "Sistema"}</span>{" "}
+                  <span className="font-medium">
+                    {a.actorName || "Sistema"}
+                  </span>{" "}
                   <span className="text-slate-500">
                     · {ACTION_LABEL[a.action] ?? a.action}
                   </span>
@@ -1226,7 +1288,9 @@ function AuditList({ activity, slug }: { activity: ActivityView[]; slug: string 
                 </time>
               </div>
               {a.detail && (
-                <p className="text-xs text-slate-500 dark:text-slate-400">{a.detail}</p>
+                <p className="text-xs text-slate-500 dark:text-slate-400">
+                  {a.detail}
+                </p>
               )}
             </li>
           ))}
@@ -1257,11 +1321,15 @@ function StatCard({
   };
   return (
     <div className="flex items-center gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-3.5 dark:border-ink-700 dark:bg-ink-900">
-      <div className={`grid h-10 w-10 place-items-center rounded-xl ${tones[tone]}`}>
+      <div
+        className={`grid h-10 w-10 place-items-center rounded-xl ${tones[tone]}`}
+      >
         <Icon className="h-5 w-5" />
       </div>
       <div>
-        <p className="text-xl font-bold text-slate-800 dark:text-slate-100">{value}</p>
+        <p className="text-xl font-bold text-slate-800 dark:text-slate-100">
+          {value}
+        </p>
         <p className="text-xs text-slate-500">{label}</p>
       </div>
     </div>
@@ -1416,9 +1484,7 @@ function Combobox({
             : "border-slate-200 hover:border-slate-300 dark:border-ink-600 dark:hover:border-ink-500"
         }`}
       >
-        {LeadIcon && (
-          <LeadIcon className="h-4 w-4 shrink-0 text-slate-400" />
-        )}
+        {LeadIcon && <LeadIcon className="h-4 w-4 shrink-0 text-slate-400" />}
         <span
           className={`flex-1 truncate ${
             display
@@ -1582,7 +1648,9 @@ function SectionHeader({
         </h3>
       </div>
       {hint && (
-        <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">{hint}</p>
+        <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+          {hint}
+        </p>
       )}
     </div>
   );

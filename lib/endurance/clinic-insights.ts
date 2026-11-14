@@ -76,7 +76,10 @@ export async function generateClinicInsights(
             items: {
               type: Type.OBJECT,
               properties: {
-                kind: { type: Type.STRING, enum: ["oportunidade", "alerta", "info"] },
+                kind: {
+                  type: Type.STRING,
+                  enum: ["oportunidade", "alerta", "info"],
+                },
                 title: { type: Type.STRING },
                 text: { type: Type.STRING },
               },

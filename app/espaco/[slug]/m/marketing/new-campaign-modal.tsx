@@ -50,7 +50,10 @@ export function NewCampaignModal({
       <div className="w-full max-w-lg rounded-2xl bg-white p-6 shadow-2xl dark:bg-ink-900">
         <div className="mb-4 flex items-center justify-between">
           <h2 className="text-lg font-bold">Novo carrossel</h2>
-          <button onClick={onClose} className="text-slate-400 hover:text-slate-600">
+          <button
+            onClick={onClose}
+            className="text-slate-400 hover:text-slate-600"
+          >
             <X className="h-5 w-5" />
           </button>
         </div>
@@ -65,7 +68,8 @@ export function NewCampaignModal({
           placeholder="Ex.: Promoção de final de semana com 30% off em todos os produtos do açougue..."
           rows={4}
           className="w-full resize-none rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm focus:border-brand-500 focus:outline-none dark:border-ink-700 dark:bg-ink-800 dark:text-white"
-         aria-label="Ex.: Promoção de final de semana com 30% off em todos os produtos do açougue..." />
+          aria-label="Ex.: Promoção de final de semana com 30% off em todos os produtos do açougue..."
+        />
 
         <div className="mt-2 flex flex-wrap gap-2">
           {EXAMPLES.map((ex) => (

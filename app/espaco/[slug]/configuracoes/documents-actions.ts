@@ -18,7 +18,8 @@ import {
  * sentido para um documento com responsabilidade técnica individual.
  */
 
-export type DocumentSettingsResult = { ok: true } | { ok: false; error: string };
+export type DocumentSettingsResult =
+  { ok: true } | { ok: false; error: string };
 
 export async function saveDocumentSettingsAction(
   input: DocumentSettingsInput,
@@ -28,8 +29,13 @@ export async function saveDocumentSettingsAction(
   const s = gate.session;
 
   const res = await saveDocumentSettings(s.org, input);
-  if (!res.ok) return { ok: false, error: res.error ?? "Não foi possível salvar." };
-  await logActivity(s, "documents.settings", "Atualizou o papel timbrado dos documentos");
+  if (!res.ok)
+    return { ok: false, error: res.error ?? "Não foi possível salvar." };
+  await logActivity(
+    s,
+    "documents.settings",
+    "Atualizou o papel timbrado dos documentos",
+  );
   revalidatePath(`/espaco/${s.slug}/configuracoes`);
   return { ok: true };
 }
@@ -41,11 +47,14 @@ export async function saveSignatureAction(
   if (!session) return { ok: false, error: "Sessão expirada." };
 
   const res = await saveSignature(session.org, session.sub, signatureDataUrl);
-  if (!res.ok) return { ok: false, error: res.error ?? "Não foi possível salvar." };
+  if (!res.ok)
+    return { ok: false, error: res.error ?? "Não foi possível salvar." };
   await logActivity(
     session,
     "documents.signature",
-    signatureDataUrl ? "Atualizou a própria assinatura" : "Removeu a própria assinatura",
+    signatureDataUrl
+      ? "Atualizou a própria assinatura"
+      : "Removeu a própria assinatura",
   );
   revalidatePath(`/espaco/${session.slug}/configuracoes`);
   return { ok: true };

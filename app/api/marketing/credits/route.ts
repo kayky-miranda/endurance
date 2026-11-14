@@ -1,13 +1,18 @@
 import { NextResponse } from "next/server";
 import { getSession } from "@/lib/auth";
-import { getBalance, changePlan, purchaseExtras } from "@/lib/endurance/marketing/credits";
+import {
+  getBalance,
+  changePlan,
+  purchaseExtras,
+} from "@/lib/endurance/marketing/credits";
 import { PLANS, planById, type PlanId } from "@/lib/endurance/marketing/plans";
 
 export const runtime = "nodejs";
 
 export async function GET() {
   const session = await getSession();
-  if (!session) return NextResponse.json({ error: "Não autorizado." }, { status: 401 });
+  if (!session)
+    return NextResponse.json({ error: "Não autorizado." }, { status: 401 });
 
   const balance = await getBalance(session.org);
   return NextResponse.json({ balance, plans: PLANS });
@@ -15,7 +20,8 @@ export async function GET() {
 
 export async function POST(req: Request) {
   const session = await getSession();
-  if (!session) return NextResponse.json({ error: "Não autorizado." }, { status: 401 });
+  if (!session)
+    return NextResponse.json({ error: "Não autorizado." }, { status: 401 });
 
   const body = await req.json().catch(() => ({}));
   const action: string = body.action ?? "";
@@ -32,7 +38,10 @@ export async function POST(req: Request) {
   if (action === "buy_extra") {
     const qty = Number(body.qty ?? 1);
     if (qty < 1 || qty > 50) {
-      return NextResponse.json({ error: "Quantidade inválida." }, { status: 400 });
+      return NextResponse.json(
+        { error: "Quantidade inválida." },
+        { status: 400 },
+      );
     }
     await purchaseExtras(session.org, qty, `extra_purchase_${qty}`);
     const balance = await getBalance(session.org);

@@ -79,7 +79,10 @@ export async function getPatientExams(
   for (const r of ascending) {
     const value = money(r.value);
     const key = r.name.trim().toLowerCase();
-    trendById.set(r.id, compareWithPrevious(value, previousByName.get(key) ?? null));
+    trendById.set(
+      r.id,
+      compareWithPrevious(value, previousByName.get(key) ?? null),
+    );
     previousByName.set(key, value);
   }
 
@@ -88,7 +91,10 @@ export async function getPatientExams(
     const refMin = dec(r.refMin);
     const refMax = dec(r.refMax);
     const c = classifyExam(value, { refMin, refMax });
-    const t = trendById.get(r.id) ?? { trend: "primeiro" as ExamTrend, delta: 0 };
+    const t = trendById.get(r.id) ?? {
+      trend: "primeiro" as ExamTrend,
+      delta: 0,
+    };
     return {
       id: r.id,
       name: r.name,
@@ -117,7 +123,8 @@ export async function getPatientExams(
   };
 }
 
-export type LabExamResult = { ok: true; id: string } | { ok: false; error: string };
+export type LabExamResult =
+  { ok: true; id: string } | { ok: false; error: string };
 
 export interface LabExamInput {
   customerId: string;
@@ -197,6 +204,9 @@ export async function deleteLabExam(
     select: { id: true },
   });
   if (!existing) return { ok: false, error: "Exame não encontrado." };
-  await prisma.labExam.update({ where: { id }, data: { deletedAt: new Date() } });
+  await prisma.labExam.update({
+    where: { id },
+    data: { deletedAt: new Date() },
+  });
   return { ok: true };
 }

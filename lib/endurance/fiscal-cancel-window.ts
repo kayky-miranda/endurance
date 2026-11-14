@@ -26,7 +26,9 @@ export function cancelWindowMinutes(modelo: string): number {
 
 /** Instante em que o prazo se encerra, contado da AUTORIZAÇÃO. */
 export function cancelWindowEndsAt(modelo: string, autorizadaEm: Date): Date {
-  return new Date(autorizadaEm.getTime() + cancelWindowMinutes(modelo) * 60_000);
+  return new Date(
+    autorizadaEm.getTime() + cancelWindowMinutes(modelo) * 60_000,
+  );
 }
 
 export function withinCancelWindow(

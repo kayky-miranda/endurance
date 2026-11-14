@@ -66,7 +66,9 @@ function Field({
     <label className={`block text-xs font-medium text-slate-500 ${span ?? ""}`}>
       {label}
       <div className="mt-1">{children}</div>
-      {hint && <span className="mt-0.5 block text-[11px] text-slate-400">{hint}</span>}
+      {hint && (
+        <span className="mt-0.5 block text-[11px] text-slate-400">{hint}</span>
+      )}
     </label>
   );
 }
@@ -91,7 +93,9 @@ export default function WizardClient({
   const [current, setCurrent] = useState<StepId>(resumeAt);
   const [form, setForm] = useState(data);
   const [pending, startTransition] = useTransition();
-  const [msg, setMsg] = useState<{ tone: "ok" | "err"; text: string } | null>(null);
+  const [msg, setMsg] = useState<{ tone: "ok" | "err"; text: string } | null>(
+    null,
+  );
   const [badField, setBadField] = useState<string | null>(null);
   const [looking, setLooking] = useState(false);
 
@@ -229,7 +233,9 @@ export default function WizardClient({
             >
               <Icon className={`mt-0.5 h-4 w-4 shrink-0 ${cls}`} />
               <span className="min-w-0">
-                <span className="block text-sm font-medium">{s.step.label}</span>
+                <span className="block text-sm font-medium">
+                  {s.step.label}
+                </span>
                 {s.blocking.length > 0 && (
                   <span className="block text-[11px] text-red-500">
                     {s.blocking.length}{" "}
@@ -276,16 +282,18 @@ export default function WizardClient({
         {/* Ressalvas da etapa: o menu marcava ⚠️ e o formulário não dizia por
             quê — o cliente ficava com a etapa amarela sem saber o que resolver.
             Não bloqueiam, então o tom é de recomendação. */}
-        {etapaAtual && etapaAtual.blocking.length === 0 && etapaAtual.warnings.length > 0 && (
-          <div className="rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
-            <p className="font-medium">Recomendado (não impede emitir):</p>
-            <ul className="mt-1 list-inside list-disc">
-              {etapaAtual.warnings.map((w) => (
-                <li key={w.field}>{w.label}</li>
-              ))}
-            </ul>
-          </div>
-        )}
+        {etapaAtual &&
+          etapaAtual.blocking.length === 0 &&
+          etapaAtual.warnings.length > 0 && (
+            <div className="rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
+              <p className="font-medium">Recomendado (não impede emitir):</p>
+              <ul className="mt-1 list-inside list-disc">
+                {etapaAtual.warnings.map((w) => (
+                  <li key={w.field}>{w.label}</li>
+                ))}
+              </ul>
+            </div>
+          )}
 
         {current === "empresa" && (
           <Card title="Dados da empresa">
@@ -333,7 +341,10 @@ export default function WizardClient({
                   className={input}
                 />
               </Field>
-              <Field label="Inscrição Estadual" hint="Exigida para NF-e e NFC-e">
+              <Field
+                label="Inscrição Estadual"
+                hint="Exigida para NF-e e NFC-e"
+              >
                 <input
                   value={form.ie}
                   onChange={(e) => set("ie", e.target.value)}
@@ -362,7 +373,11 @@ export default function WizardClient({
                   className={input}
                 />
               </Field>
-              <Field label="CNAEs secundários" span="sm:col-span-2" hint="Separados por vírgula">
+              <Field
+                label="CNAEs secundários"
+                span="sm:col-span-2"
+                hint="Separados por vírgula"
+              >
                 <input
                   value={form.cnaeSecundarios}
                   onChange={(e) => set("cnaeSecundarios", e.target.value)}
@@ -451,10 +466,25 @@ export default function WizardClient({
               pending={pending}
               onSave={() =>
                 save("empresa", [
-                  "cnpj", "razaoSocial", "nomeFantasia", "ie", "inscricaoMunicipal",
-                  "cnaePrincipal", "cnaeSecundarios", "naturezaJuridica", "porte",
-                  "dataAbertura", "situacaoCadastral", "email", "telefone", "site",
-                  "respNome", "respCpf", "respEmail", "respTelefone", "respCargo",
+                  "cnpj",
+                  "razaoSocial",
+                  "nomeFantasia",
+                  "ie",
+                  "inscricaoMunicipal",
+                  "cnaePrincipal",
+                  "cnaeSecundarios",
+                  "naturezaJuridica",
+                  "porte",
+                  "dataAbertura",
+                  "situacaoCadastral",
+                  "email",
+                  "telefone",
+                  "site",
+                  "respNome",
+                  "respCpf",
+                  "respEmail",
+                  "respTelefone",
+                  "respCargo",
                 ])
               }
             />
@@ -529,10 +559,7 @@ export default function WizardClient({
                   className={input}
                 />
               </Field>
-              <Field
-                label="Código IBGE"
-                hint="7 dígitos — vai no XML da nota"
-              >
+              <Field label="Código IBGE" hint="7 dígitos — vai no XML da nota">
                 <input
                   value={form.cMun}
                   onChange={(e) => set("cMun", e.target.value)}
@@ -551,8 +578,15 @@ export default function WizardClient({
               pending={pending}
               onSave={() =>
                 save("endereco", [
-                  "cep", "logradouro", "numeroEnd", "complemento", "bairro",
-                  "municipio", "uf", "cMun", "pais",
+                  "cep",
+                  "logradouro",
+                  "numeroEnd",
+                  "complemento",
+                  "bairro",
+                  "municipio",
+                  "uf",
+                  "cMun",
+                  "pais",
                 ])
               }
             />
@@ -569,7 +603,9 @@ export default function WizardClient({
                   className={input}
                 >
                   <option value="1">1 — Simples Nacional</option>
-                  <option value="2">2 — Simples Nacional, excesso de sublimite</option>
+                  <option value="2">
+                    2 — Simples Nacional, excesso de sublimite
+                  </option>
                   <option value="3">3 — Regime Normal (Presumido/Real)</option>
                 </select>
               </Field>
@@ -634,7 +670,13 @@ export default function WizardClient({
             <SaveBar
               pending={pending}
               onSave={() =>
-                save("fiscal", ["crt", "indicadorIe", "cscId", "csc", "defaultNcm"])
+                save("fiscal", [
+                  "crt",
+                  "indicadorIe",
+                  "cscId",
+                  "csc",
+                  "defaultNcm",
+                ])
               }
             />
           </Card>
@@ -696,7 +738,10 @@ export default function WizardClient({
               escolhe alíquota — esses valores vêm do seu contador.
             </p>
             <div className="mt-2 grid gap-3 sm:grid-cols-2">
-              <Field label="CFOP padrão" hint="5xxx dentro do estado, 6xxx interestadual">
+              <Field
+                label="CFOP padrão"
+                hint="5xxx dentro do estado, 6xxx interestadual"
+              >
                 <input
                   value={form.cfopPadrao}
                   onChange={(e) => set("cfopPadrao", e.target.value)}
@@ -710,7 +755,9 @@ export default function WizardClient({
                   className={input}
                 >
                   {ORIGEM_OPTIONS.map((o) => (
-                    <option key={o.value} value={o.value}>{o.label}</option>
+                    <option key={o.value} value={o.value}>
+                      {o.label}
+                    </option>
                   ))}
                 </select>
               </Field>
@@ -754,7 +801,9 @@ export default function WizardClient({
                   className={input}
                 >
                   {FINALIDADE_OPTIONS.map((o) => (
-                    <option key={o.value} value={o.value}>{o.label}</option>
+                    <option key={o.value} value={o.value}>
+                      {o.label}
+                    </option>
                   ))}
                 </select>
               </Field>
@@ -765,7 +814,9 @@ export default function WizardClient({
                   className={input}
                 >
                   {PRESENCA_OPTIONS.map((o) => (
-                    <option key={o.value} value={o.value}>{o.label}</option>
+                    <option key={o.value} value={o.value}>
+                      {o.label}
+                    </option>
                   ))}
                 </select>
               </Field>
@@ -776,7 +827,9 @@ export default function WizardClient({
                   className={input}
                 >
                   {CONSUMIDOR_OPTIONS.map((o) => (
-                    <option key={o.value} value={o.value}>{o.label}</option>
+                    <option key={o.value} value={o.value}>
+                      {o.label}
+                    </option>
                   ))}
                 </select>
               </Field>
@@ -801,10 +854,19 @@ export default function WizardClient({
               pending={pending}
               onSave={() =>
                 save("emissao", [
-                  "serie", "proxNumero", "ambiente", "naturezaOperacao",
-                  "cfopPadrao", "icmsOrigem", "csosn", "cstIcms",
-                  "pisSituacao", "cofinsSituacao", "finalidade",
-                  "consumidorFinal", "presencaComprador",
+                  "serie",
+                  "proxNumero",
+                  "ambiente",
+                  "naturezaOperacao",
+                  "cfopPadrao",
+                  "icmsOrigem",
+                  "csosn",
+                  "cstIcms",
+                  "pisSituacao",
+                  "cofinsSituacao",
+                  "finalidade",
+                  "consumidorFinal",
+                  "presencaComprador",
                 ])
               }
             />
@@ -817,7 +879,9 @@ export default function WizardClient({
               <div>
                 <dt className="text-xs text-slate-400">Provedor de emissão</dt>
                 <dd className="font-medium text-slate-700 dark:text-slate-200">
-                  {form.provider === "focusnfe" ? "Focus NFe" : "Simulada (sem provedor)"}
+                  {form.provider === "focusnfe"
+                    ? "Focus NFe"
+                    : "Simulada (sem provedor)"}
                 </dd>
               </div>
               <div>
@@ -841,7 +905,9 @@ export default function WizardClient({
                 </dd>
               </div>
               <div>
-                <dt className="text-xs text-slate-400">Certificado válido até</dt>
+                <dt className="text-xs text-slate-400">
+                  Certificado válido até
+                </dt>
                 <dd className="font-medium text-slate-700 dark:text-slate-200">
                   {form.certValidoAte
                     ? new Date(form.certValidoAte).toLocaleDateString("pt-BR")
@@ -862,7 +928,13 @@ export default function WizardClient({
   );
 }
 
-function Card({ title, children }: { title: string; children: React.ReactNode }) {
+function Card({
+  title,
+  children,
+}: {
+  title: string;
+  children: React.ReactNode;
+}) {
   return (
     <section className="rounded-2xl border border-slate-200 bg-white p-5 dark:border-ink-700 dark:bg-ink-900">
       <h2 className="flex items-center gap-2 text-sm font-semibold text-slate-800 dark:text-slate-100">
@@ -873,7 +945,13 @@ function Card({ title, children }: { title: string; children: React.ReactNode })
   );
 }
 
-function SaveBar({ pending, onSave }: { pending: boolean; onSave: () => void }) {
+function SaveBar({
+  pending,
+  onSave,
+}: {
+  pending: boolean;
+  onSave: () => void;
+}) {
   return (
     <div className="mt-5 flex justify-end">
       <button

@@ -60,10 +60,17 @@ export default function BlockModal({
         className="max-h-[92vh] w-full overflow-y-auto rounded-t-3xl bg-white p-5 dark:bg-ink-900 sm:max-w-md sm:rounded-3xl"
       >
         <div className="mb-4 flex items-center justify-between">
-          <h2 id="block-modal-title" className="flex items-center gap-2 text-base font-bold text-slate-900 dark:text-white">
+          <h2
+            id="block-modal-title"
+            className="flex items-center gap-2 text-base font-bold text-slate-900 dark:text-white"
+          >
             <Ban className="h-4 w-4 text-rose-500" /> Bloquear horário
           </h2>
-          <button onClick={onClose} aria-label="Fechar" className="grid h-8 w-8 place-items-center rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-ink-800">
+          <button
+            onClick={onClose}
+            aria-label="Fechar"
+            className="grid h-8 w-8 place-items-center rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-ink-800"
+          >
             <X className="h-4 w-4" />
           </button>
         </div>
@@ -72,18 +79,30 @@ export default function BlockModal({
           <div className="grid grid-cols-2 gap-3">
             <label className="block text-xs font-medium text-slate-500">
               Tipo
-              <select value={kind} onChange={(e) => setKind(e.target.value)} className={inputCls}>
+              <select
+                value={kind}
+                onChange={(e) => setKind(e.target.value)}
+                className={inputCls}
+              >
                 {BLOCK_KINDS.map((k) => (
-                  <option key={k.value} value={k.value}>{k.label}</option>
+                  <option key={k.value} value={k.value}>
+                    {k.label}
+                  </option>
                 ))}
               </select>
             </label>
             <label className="block text-xs font-medium text-slate-500">
               Profissional
-              <select value={professionalId} onChange={(e) => setProfessionalId(e.target.value)} className={inputCls}>
+              <select
+                value={professionalId}
+                onChange={(e) => setProfessionalId(e.target.value)}
+                className={inputCls}
+              >
                 <option value="">Toda a agenda</option>
                 {professionals.map((p) => (
-                  <option key={p.id} value={p.id}>{p.name}</option>
+                  <option key={p.id} value={p.id}>
+                    {p.name}
+                  </option>
                 ))}
               </select>
             </label>
@@ -92,25 +111,50 @@ export default function BlockModal({
           <div className="grid grid-cols-2 gap-3">
             <label className="block text-xs font-medium text-slate-500">
               Início
-              <input type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} className={inputCls} />
+              <input
+                type="date"
+                value={startDate}
+                onChange={(e) => setStartDate(e.target.value)}
+                className={inputCls}
+              />
             </label>
             <label className="block text-xs font-medium text-slate-500">
               Hora
-              <input type="time" value={startTime} onChange={(e) => setStartTime(e.target.value)} className={inputCls} />
+              <input
+                type="time"
+                value={startTime}
+                onChange={(e) => setStartTime(e.target.value)}
+                className={inputCls}
+              />
             </label>
             <label className="block text-xs font-medium text-slate-500">
               Fim
-              <input type="date" value={endDate} onChange={(e) => setEndDate(e.target.value)} className={inputCls} />
+              <input
+                type="date"
+                value={endDate}
+                onChange={(e) => setEndDate(e.target.value)}
+                className={inputCls}
+              />
             </label>
             <label className="block text-xs font-medium text-slate-500">
               Hora
-              <input type="time" value={endTime} onChange={(e) => setEndTime(e.target.value)} className={inputCls} />
+              <input
+                type="time"
+                value={endTime}
+                onChange={(e) => setEndTime(e.target.value)}
+                className={inputCls}
+              />
             </label>
           </div>
 
           <label className="block text-xs font-medium text-slate-500">
             Motivo (opcional)
-            <input value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Almoço, congresso, folga…" className={inputCls} />
+            <input
+              value={reason}
+              onChange={(e) => setReason(e.target.value)}
+              placeholder="Almoço, congresso, folga…"
+              className={inputCls}
+            />
           </label>
 
           {error && (
@@ -121,7 +165,10 @@ export default function BlockModal({
         </div>
 
         <div className="mt-5 flex items-center justify-end gap-2">
-          <button onClick={onClose} className="rounded-xl px-4 py-2.5 text-sm font-semibold text-slate-500 hover:text-slate-700 dark:hover:text-slate-300">
+          <button
+            onClick={onClose}
+            className="rounded-xl px-4 py-2.5 text-sm font-semibold text-slate-500 hover:text-slate-700 dark:hover:text-slate-300"
+          >
             Cancelar
           </button>
           <button

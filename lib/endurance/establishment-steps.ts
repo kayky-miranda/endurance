@@ -91,10 +91,7 @@ export function computeSteps(docs: DocReadiness[]): StepState[] {
   const blockingByStep = new Map<string, Map<string, Requirement>>();
   const warningByStep = new Map<string, Map<string, Requirement>>();
 
-  const push = (
-    map: Map<string, Map<string, Requirement>>,
-    r: Requirement,
-  ) => {
+  const push = (map: Map<string, Map<string, Requirement>>, r: Requirement) => {
     const bucket = map.get(r.step) ?? new Map<string, Requirement>();
     // Chave pelo campo: o mesmo requisito aparece em vários documentos.
     bucket.set(r.field, r);
@@ -145,7 +142,9 @@ export function firstIncompleteStep(states: StepState[]): StepId {
 
 /** Percentual concluído — só conta etapas que podem bloquear. */
 export function completionPercent(states: StepState[]): number {
-  const contam = states.filter((s) => !s.step.optional && s.step.id !== "revisao");
+  const contam = states.filter(
+    (s) => !s.step.optional && s.step.id !== "revisao",
+  );
   if (contam.length === 0) return 100;
   const ok = contam.filter((s) => s.status !== "bloqueado").length;
   return Math.round((ok / contam.length) * 100);

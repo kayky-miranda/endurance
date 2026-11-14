@@ -86,13 +86,12 @@ function OpenForm({ pending, run }: { pending: boolean; run: RunFn }) {
             onChange={(e) => setAmount(e.target.value)}
             inputMode="decimal"
             placeholder="0,00"
-            className={inputCls} />
+            className={inputCls}
+          />
         </label>
         <button
           onClick={() =>
-            run(() =>
-              openCashAction(parseFloat(amount.replace(",", ".")) || 0),
-            )
+            run(() => openCashAction(parseFloat(amount.replace(",", ".")) || 0))
           }
           disabled={pending}
           className="inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-500 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-emerald-600 disabled:opacity-50"
@@ -166,7 +165,10 @@ function OpenPanel({
           </p>
           <div className="divide-y divide-slate-100 dark:divide-ink-800">
             {open.movements.map((m) => (
-              <div key={m.id} className="flex items-center gap-3 px-5 py-2.5 text-sm">
+              <div
+                key={m.id}
+                className="flex items-center gap-3 px-5 py-2.5 text-sm"
+              >
                 {m.type === "suprimento" ? (
                   <ArrowUpCircle className="h-4 w-4 text-emerald-500" />
                 ) : (
@@ -234,13 +236,15 @@ function MovementForm({ pending, run }: { pending: boolean; run: RunFn }) {
           inputMode="decimal"
           placeholder="Valor (R$)"
           className={inputCls}
-         aria-label="Valor (R$)" />
+          aria-label="Valor (R$)"
+        />
         <input
           value={reason}
           onChange={(e) => setReason(e.target.value)}
           placeholder="Motivo (ex.: troco, pagamento fornecedor)"
           className={inputCls}
-         aria-label="Motivo (ex.: troco, pagamento fornecedor)" />
+          aria-label="Motivo (ex.: troco, pagamento fornecedor)"
+        />
         <button
           onClick={() => {
             run(() =>
@@ -293,7 +297,8 @@ function CloseForm({
             onChange={(e) => setCounted(e.target.value)}
             inputMode="decimal"
             placeholder="0,00"
-            className={inputCls} />
+            className={inputCls}
+          />
         </label>
         {diff !== null && (
           <div
@@ -323,13 +328,18 @@ function CloseForm({
           onChange={(e) => setNote(e.target.value)}
           placeholder="Observação (opcional)"
           className={inputCls}
-         aria-label="Observação (opcional)" />
+          aria-label="Observação (opcional)"
+        />
         <button
           onClick={() => run(() => closeCashAction(c, note))}
           disabled={pending || counted === ""}
           className="flex w-full items-center justify-center gap-2 rounded-xl bg-ink-900 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-ink-800 disabled:opacity-50 dark:bg-brand-500 dark:hover:bg-brand-600"
         >
-          {pending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Lock className="h-4 w-4" />}
+          {pending ? (
+            <Loader2 className="h-4 w-4 animate-spin" />
+          ) : (
+            <Lock className="h-4 w-4" />
+          )}
           Fechar caixa
         </button>
       </div>

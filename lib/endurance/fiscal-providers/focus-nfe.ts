@@ -24,7 +24,6 @@ const PAG_TPAG: Record<string, string> = {
   pix: "17",
 };
 
-
 const digits = (s: string) => (s ?? "").replace(/\D/g, "");
 const round2 = (n: number) => Math.round(n * 100) / 100;
 const emissaoISO = (d: Date) => d.toISOString().replace(/\.\d{3}Z$/, "-03:00");
@@ -136,7 +135,10 @@ function firstError(r: FocusResponse): string | undefined {
   return (
     r.mensagem_sefaz ||
     r.mensagem ||
-    r.erros?.map((e) => e.mensagem).filter(Boolean).join("; ") ||
+    r.erros
+      ?.map((e) => e.mensagem)
+      .filter(Boolean)
+      .join("; ") ||
     undefined
   );
 }
@@ -267,7 +269,10 @@ export function createFocusNfeProvider(deps: FocusNfeDeps): FiscalProvider {
           { justificativa },
         );
         if (data.status === "cancelado" || httpOk) return { ok: true };
-        return { ok: false, mensagem: firstError(data) ?? "Falha ao cancelar." };
+        return {
+          ok: false,
+          mensagem: firstError(data) ?? "Falha ao cancelar.",
+        };
       } catch (e) {
         return {
           ok: false,

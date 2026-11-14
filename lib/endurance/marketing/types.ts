@@ -1,11 +1,5 @@
 export type SlideLayout =
-  | "hero"
-  | "problem"
-  | "solution"
-  | "features"
-  | "details"
-  | "steps"
-  | "cta";
+  "hero" | "problem" | "solution" | "features" | "details" | "steps" | "cta";
 
 export type SlideBackground = "light" | "dark" | "gradient";
 

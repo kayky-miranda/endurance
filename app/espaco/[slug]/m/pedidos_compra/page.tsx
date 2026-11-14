@@ -29,20 +29,31 @@ export default async function PedidosCompraPage({
   if (!session) {
     return (
       <div className="space-y-6">
-        <ModuleHeader slug={slug} label={mod.label} description={mod.description} />
+        <ModuleHeader
+          slug={slug}
+          label={mod.label}
+          description={mod.description}
+        />
         <EmptyCard>Sessão expirada.</EmptyCard>
       </div>
     );
   }
 
   const [data, orderable] = await Promise.all([
-    listPurchaseOrders(session.org, { status: sp.status, page: parsePage(sp.pagina) }),
+    listPurchaseOrders(session.org, {
+      status: sp.status,
+      page: parsePage(sp.pagina),
+    }),
     listOrderableQuotations(session.org),
   ]);
 
   return (
     <div className="space-y-6">
-      <ModuleHeader slug={slug} label={mod.label} description={mod.description} />
+      <ModuleHeader
+        slug={slug}
+        label={mod.label}
+        description={mod.description}
+      />
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <KpiCard
           icon={ShoppingCart}

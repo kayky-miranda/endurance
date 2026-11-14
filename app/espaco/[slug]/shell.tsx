@@ -262,7 +262,11 @@ export default function Shell({
                 className="grid h-9 w-9 place-items-center rounded-lg border border-slate-200 text-slate-500 transition hover:text-brand-500 dark:border-ink-700 dark:text-slate-400"
                 aria-label="Alternar tema"
               >
-                {dark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+                {dark ? (
+                  <Sun className="h-4 w-4" />
+                ) : (
+                  <Moon className="h-4 w-4" />
+                )}
               </button>
               <span className="hidden text-sm font-medium sm:inline">
                 {userName}
@@ -454,7 +458,11 @@ export default function Shell({
                 aria-label="Alternar tema"
                 title="Alternar tema claro/escuro"
               >
-                {dark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+                {dark ? (
+                  <Sun className="h-4 w-4" />
+                ) : (
+                  <Moon className="h-4 w-4" />
+                )}
               </button>
               <button
                 className="relative grid h-9 w-9 place-items-center rounded-lg border border-slate-200 text-slate-500 dark:border-ink-700 dark:text-slate-400"
@@ -535,7 +543,10 @@ function NavItem({
       />
       <span className="truncate">{label}</span>
       {locked && (
-        <Lock className="ml-auto h-3 w-3 shrink-0 text-slate-500" aria-label="Disponível em plano superior" />
+        <Lock
+          className="ml-auto h-3 w-3 shrink-0 text-slate-500"
+          aria-label="Disponível em plano superior"
+        />
       )}
     </Link>
   );

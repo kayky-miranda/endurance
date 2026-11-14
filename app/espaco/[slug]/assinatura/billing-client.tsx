@@ -50,8 +50,10 @@ function formatDate(iso: string | null): string {
 const STATUS_TONE: Record<string, string> = {
   active:
     "bg-emerald-500/15 text-emerald-600 ring-emerald-500/30 dark:text-emerald-300",
-  trialing: "bg-brand-500/15 text-brand-600 ring-brand-500/30 dark:text-brand-300",
-  past_due: "bg-amber-500/15 text-amber-600 ring-amber-500/30 dark:text-amber-300",
+  trialing:
+    "bg-brand-500/15 text-brand-600 ring-brand-500/30 dark:text-brand-300",
+  past_due:
+    "bg-amber-500/15 text-amber-600 ring-amber-500/30 dark:text-amber-300",
   canceled: "bg-red-500/15 text-red-600 ring-red-500/30 dark:text-red-300",
 };
 
@@ -94,7 +96,9 @@ export default function BillingClient({
   const seatLimit = current.seats; // 0 = ilimitado
   const overSeats = seatLimit > 0 && seatsUsed > seatLimit;
   const seatPct =
-    seatLimit > 0 ? Math.min(100, Math.round((seatsUsed / seatLimit) * 100)) : 0;
+    seatLimit > 0
+      ? Math.min(100, Math.round((seatsUsed / seatLimit) * 100))
+      : 0;
 
   function run(
     fn: () => Promise<{
@@ -126,7 +130,10 @@ export default function BillingClient({
         });
         router.refresh();
       } else {
-        setMsg({ tone: "err", text: res.error ?? "Não foi possível concluir." });
+        setMsg({
+          tone: "err",
+          text: res.error ?? "Não foi possível concluir.",
+        });
         if (res.needsDocument) setPedirDocumento((n) => n + 1);
       }
     });
@@ -144,7 +151,9 @@ export default function BillingClient({
           <CreditCard className="h-5 w-5" />
         </div>
         <div>
-          <h1 className="text-2xl font-bold tracking-tight">Plano e cobrança</h1>
+          <h1 className="text-2xl font-bold tracking-tight">
+            Plano e cobrança
+          </h1>
           <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
             Gerencie o plano contratado, os limites do espaço e as faturas.
           </p>
@@ -178,8 +187,8 @@ export default function BillingClient({
             {plans.find((p) => p.id === billing.pendingPlan)?.name ??
               billing.pendingPlan}
           </strong>{" "}
-          será aplicada assim que o pagamento for confirmado. Enquanto isso,
-          seu plano atual permanece ativo. Se desistir, basta não concluir o
+          será aplicada assim que o pagamento for confirmado. Enquanto isso, seu
+          plano atual permanece ativo. Se desistir, basta não concluir o
           pagamento — nada será alterado.
         </div>
       )}
@@ -429,7 +438,8 @@ export default function BillingClient({
                       {planLabel(inv.plan)}
                     </td>
                     <td className="px-6 py-3 text-slate-500 dark:text-slate-400">
-                      {formatDate(inv.periodStart)} – {formatDate(inv.periodEnd)}
+                      {formatDate(inv.periodStart)} –{" "}
+                      {formatDate(inv.periodEnd)}
                     </td>
                     <td className="px-6 py-3 text-slate-500 dark:text-slate-400">
                       {formatDate(inv.issuedAt)}

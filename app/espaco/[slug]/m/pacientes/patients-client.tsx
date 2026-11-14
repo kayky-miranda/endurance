@@ -53,8 +53,8 @@ export default function PatientsClient({
       {patients.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-slate-300 bg-white px-6 py-14 text-center dark:border-ink-700 dark:bg-ink-900">
           <p className="text-sm text-slate-500 dark:text-slate-400">
-            Nenhum paciente encontrado. Clique em <strong>Novo paciente</strong> para
-            cadastrar a ficha completa.
+            Nenhum paciente encontrado. Clique em <strong>Novo paciente</strong>{" "}
+            para cadastrar a ficha completa.
           </p>
         </div>
       ) : (

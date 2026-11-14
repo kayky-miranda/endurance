@@ -46,12 +46,13 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 /** Transitório = vale a pena tentar de novo (timeout/rede, throttle, 5xx). */
 function isTransient(status?: number): boolean {
-  return status === undefined || status === 429 || (status >= 500 && status <= 599);
+  return (
+    status === undefined || status === 429 || (status >= 500 && status <= 599)
+  );
 }
 
 type PostOutcome =
-  | { ok: true; id?: string }
-  | { ok: false; status?: number; detail: string };
+  { ok: true; id?: string } | { ok: false; status?: number; detail: string };
 
 async function postToResend(key: string, body: string): Promise<PostOutcome> {
   const controller = new AbortController();
@@ -102,7 +103,11 @@ export async function sendEmail(opts: SendOptions): Promise<SendResult> {
       const out = await postToResend(key, body);
       if (out.ok) {
         if (attempt > 1)
-          logger.info("E-mail enviado após retry", { to: opts.to, attempt, id: out.id });
+          logger.info("E-mail enviado após retry", {
+            to: opts.to,
+            attempt,
+            id: out.id,
+          });
         return { ok: true, id: out.id };
       }
       // Erro permanente (4xx que não 429: domínio não verificado, destinatário
@@ -115,7 +120,10 @@ export async function sendEmail(opts: SendOptions): Promise<SendResult> {
         return { ok: false, error: `resend_${out.status}` };
       }
       lastError = `resend_${out.status}`;
-      logger.warn("E-mail — falha transitória do Resend", { status: out.status, attempt });
+      logger.warn("E-mail — falha transitória do Resend", {
+        status: out.status,
+        attempt,
+      });
     } catch (e) {
       const aborted = e instanceof Error && e.name === "AbortError";
       lastError = aborted ? "timeout" : "network";
@@ -124,7 +132,10 @@ export async function sendEmail(opts: SendOptions): Promise<SendResult> {
     if (attempt < MAX_ATTEMPTS) await sleep(BACKOFF_MS * attempt);
   }
 
-  logger.error("E-mail falhou após todas as tentativas", { to: opts.to, error: lastError });
+  logger.error("E-mail falhou após todas as tentativas", {
+    to: opts.to,
+    error: lastError,
+  });
   return { ok: false, error: lastError };
 }
 
@@ -173,7 +184,12 @@ export async function sendVerificationEmail(opts: {
      <p style="font-size:13px;color:#94a3b8;margin-top:24px;">O link expira em 7 dias. Se você não criou esta conta, ignore esta mensagem.</p>`,
   );
   const text = `Olá ${opts.name},\n\nConfirme seu e-mail no ${BRAND} acessando:\n${url}\n\nO link expira em 7 dias.`;
-  return sendEmail({ to: opts.to, subject: `Confirme seu e-mail no ${BRAND}`, html, text });
+  return sendEmail({
+    to: opts.to,
+    subject: `Confirme seu e-mail no ${BRAND}`,
+    html,
+    text,
+  });
 }
 
 export async function sendTeamInviteEmail(opts: {
@@ -262,7 +278,10 @@ export async function sendStockDigestEmail(opts: {
   const text =
     `Olá ${opts.name},\n\nProdutos com estoque crítico no ${opts.orgName}:\n` +
     opts.items
-      .map((i) => `- ${i.name}: ${i.stock} un. (${i.level === "rompido" ? "esgotado" : "crítico"})`)
+      .map(
+        (i) =>
+          `- ${i.name}: ${i.stock} un. (${i.level === "rompido" ? "esgotado" : "crítico"})`,
+      )
       .join("\n");
   return sendEmail({
     to: opts.to,
@@ -288,7 +307,12 @@ export async function sendPasswordResetEmail(opts: {
      <p style="font-size:13px;color:#94a3b8;margin-top:24px;">O link expira em 1 hora. Se você não solicitou isso, ignore esta mensagem — sua senha continua igual.</p>`,
   );
   const text = `Olá ${opts.name},\n\nRedefina sua senha no ${BRAND} acessando:\n${url}\n\nO link expira em 1 hora. Se você não solicitou, ignore.`;
-  return sendEmail({ to: opts.to, subject: `Redefinir senha no ${BRAND}`, html, text });
+  return sendEmail({
+    to: opts.to,
+    subject: `Redefinir senha no ${BRAND}`,
+    html,
+    text,
+  });
 }
 
 export interface FinanceDigestItem {

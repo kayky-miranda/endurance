@@ -17,7 +17,12 @@ export default async function ProdutosPage({
   searchParams,
 }: {
   params: Promise<{ slug: string }>;
-  searchParams: Promise<{ q?: string; pagina?: string; ord?: string; dir?: string }>;
+  searchParams: Promise<{
+    q?: string;
+    pagina?: string;
+    ord?: string;
+    dir?: string;
+  }>;
 }) {
   const { slug } = await params;
   const sp = await searchParams;
@@ -27,7 +32,10 @@ export default async function ProdutosPage({
   // Busca, ordenação e paginação no banco — catálogos grandes não vêm inteiros.
   const q = (sp.q ?? "").trim();
   const page = Math.max(1, parseInt(sp.pagina ?? "1", 10) || 1);
-  const sort = parseSort(sp, PRODUCT_SORT_FIELDS, { field: "createdAt", dir: "desc" });
+  const sort = parseSort(sp, PRODUCT_SORT_FIELDS, {
+    field: "createdAt",
+    dir: "desc",
+  });
   const where = {
     organizationId: session?.org ?? "",
     ...(q

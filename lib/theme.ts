@@ -1,7 +1,11 @@
 import "server-only";
 import { prisma } from "@/lib/db";
 import { cache } from "react";
-import { DEFAULT_PRESET, presetById, type ThemePreset } from "@/lib/theme-presets";
+import {
+  DEFAULT_PRESET,
+  presetById,
+  type ThemePreset,
+} from "@/lib/theme-presets";
 
 /**
  * Resolve o tema aplicado a uma organização: parte do preset escolhido e

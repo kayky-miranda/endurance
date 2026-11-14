@@ -84,7 +84,10 @@ export type DocumentPayload =
 const hhmm = (d: Date) =>
   d.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
 
-async function patientLite(org: string, customerId: string): Promise<PatientLite | null> {
+async function patientLite(
+  org: string,
+  customerId: string,
+): Promise<PatientLite | null> {
   const [customer, profile] = await Promise.all([
     prisma.customer.findFirst({
       where: { id: customerId, organizationId: org },
@@ -136,7 +139,9 @@ export async function buildDocument(
           ? {
               startsAt: a.startsAt.toISOString(),
               startTime: hhmm(a.startsAt),
-              endTime: hhmm(new Date(a.startsAt.getTime() + a.durationMin * 60_000)),
+              endTime: hhmm(
+                new Date(a.startsAt.getTime() + a.durationMin * 60_000),
+              ),
               professional: a.professional,
             }
           : null,
@@ -164,7 +169,10 @@ export async function buildDocument(
         where: { organizationId: org, customerId },
         select: {
           status: true,
-          items: { orderBy: { position: "asc" }, select: { question: true, answer: true } },
+          items: {
+            orderBy: { position: "asc" },
+            select: { question: true, answer: true },
+          },
         },
       });
       return {
@@ -192,7 +200,10 @@ export async function buildDocument(
       return {
         type,
         patient,
-        notes: notes.map((n) => ({ ...n, createdAt: n.createdAt.toISOString() })),
+        notes: notes.map((n) => ({
+          ...n,
+          createdAt: n.createdAt.toISOString(),
+        })),
       };
     }
 
@@ -225,7 +236,12 @@ export async function buildDocument(
         where: { organizationId: org, customerId },
         orderBy: { startsAt: "desc" },
         take: 100,
-        select: { startsAt: true, service: true, professional: true, status: true },
+        select: {
+          startsAt: true,
+          service: true,
+          professional: true,
+          status: true,
+        },
       });
       return {
         type,

@@ -15,8 +15,7 @@ import {
  */
 
 export type ExamActionResult =
-  | { ok: true; id?: string }
-  | { ok: false; error: string };
+  { ok: true; id?: string } | { ok: false; error: string };
 
 function revalidate(slug: string, customerId: string) {
   revalidatePath(`/espaco/${slug}/m/prontuario/${customerId}`);
@@ -49,7 +48,12 @@ export async function deleteExamAction(payload: {
   const s = gate.session;
   const res = await deleteLabExam(s.org, payload.id);
   if (!res.ok) return { ok: false, error: res.error ?? "Falha ao excluir." };
-  await logActivity(s, "exam.delete", "Removeu um resultado de exame", payload.customerId);
+  await logActivity(
+    s,
+    "exam.delete",
+    "Removeu um resultado de exame",
+    payload.customerId,
+  );
   revalidate(s.slug, payload.customerId);
   return { ok: true };
 }

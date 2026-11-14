@@ -17,8 +17,7 @@ import {
 /** Ações do Cadastro de pacientes. Gate `pacientes.manage` em toda mutação. */
 
 export type PatientActionResult =
-  | { ok: true; id?: string }
-  | { ok: false; error: string };
+  { ok: true; id?: string } | { ok: false; error: string };
 
 function revalidate(slug: string, customerId?: string) {
   revalidatePath(`/espaco/${slug}/m/pacientes`);
@@ -58,7 +57,12 @@ export async function deletePatientAction(
   const s = gate.session;
   const res = await deletePatient(s.org, customerId);
   if (!res.ok) return { ok: false, error: res.error ?? "Falha ao excluir." };
-  await logActivity(s, "patient.delete", "Excluiu a ficha de um paciente", customerId);
+  await logActivity(
+    s,
+    "patient.delete",
+    "Excluiu a ficha de um paciente",
+    customerId,
+  );
   revalidate(s.slug, customerId);
   return { ok: true };
 }
@@ -83,7 +87,12 @@ export async function addAttachmentAction(payload: {
   const s = gate.session;
   const res = await addAttachment(s.org, { id: s.sub, name: s.name }, payload);
   if (!res.ok) return { ok: false, error: res.error ?? "Falha." };
-  await logActivity(s, "patient.attachment.add", `Anexou "${payload.name}" ao paciente`, payload.customerId);
+  await logActivity(
+    s,
+    "patient.attachment.add",
+    `Anexou "${payload.name}" ao paciente`,
+    payload.customerId,
+  );
   revalidate(s.slug, payload.customerId);
   return { ok: true, id: res.id };
 }
@@ -97,7 +106,12 @@ export async function deleteAttachmentAction(payload: {
   const s = gate.session;
   const res = await deleteAttachment(s.org, payload.id);
   if (!res.ok) return { ok: false, error: res.error ?? "Falha." };
-  await logActivity(s, "patient.attachment.delete", "Removeu um anexo do paciente", payload.customerId);
+  await logActivity(
+    s,
+    "patient.attachment.delete",
+    "Removeu um anexo do paciente",
+    payload.customerId,
+  );
   revalidate(s.slug, payload.customerId);
   return { ok: true };
 }

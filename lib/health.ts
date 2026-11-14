@@ -56,7 +56,9 @@ function checkEmail(): HealthCheck {
     key: "email",
     label: "E-mail transacional",
     level: configured ? "ok" : "info",
-    detail: configured ? "Operacional (Resend)" : "Modo stub — sem RESEND_API_KEY",
+    detail: configured
+      ? "Operacional (Resend)"
+      : "Modo stub — sem RESEND_API_KEY",
   };
 }
 

@@ -41,7 +41,13 @@ export default function ConferenciaClient({
   categories: string[];
   locations: { id: string; name: string; isDefault: boolean }[];
   canApprove: boolean;
-  filters: { status: string; type: string; resp: string; from: string; to: string };
+  filters: {
+    status: string;
+    type: string;
+    resp: string;
+    from: string;
+    to: string;
+  };
 }) {
   const router = useRouter();
   const [showNew, setShowNew] = useState(false);
@@ -54,7 +60,11 @@ export default function ConferenciaClient({
   }
 
   const hasFilters =
-    filters.status || filters.type || filters.resp || filters.from || filters.to;
+    filters.status ||
+    filters.type ||
+    filters.resp ||
+    filters.from ||
+    filters.to;
 
   return (
     <div className="space-y-4">
@@ -108,14 +118,16 @@ export default function ConferenciaClient({
           onChange={(e) => applyFilter("from", e.target.value)}
           className={SELECT}
           title="De"
-         aria-label="De" />
+          aria-label="De"
+        />
         <input
           type="date"
           value={filters.to}
           onChange={(e) => applyFilter("to", e.target.value)}
           className={SELECT}
           title="Até"
-         aria-label="Até" />
+          aria-label="Até"
+        />
         {hasFilters && (
           <button
             onClick={() => router.push(`/espaco/${slug}/m/conferencia`)}
@@ -156,8 +168,12 @@ export default function ConferenciaClient({
                   <th className="px-4 py-2.5 font-medium">Tipo</th>
                   <th className="px-4 py-2.5 font-medium">Status</th>
                   <th className="px-4 py-2.5 font-medium">Responsável</th>
-                  <th className="px-4 py-2.5 font-medium text-center">Conferidos</th>
-                  <th className="px-4 py-2.5 font-medium text-center">Divergências</th>
+                  <th className="px-4 py-2.5 font-medium text-center">
+                    Conferidos
+                  </th>
+                  <th className="px-4 py-2.5 font-medium text-center">
+                    Divergências
+                  </th>
                   <th className="px-4 py-2.5 font-medium text-right">Valor</th>
                   <th className="px-4 py-2.5 font-medium">Criada</th>
                 </tr>
@@ -166,7 +182,9 @@ export default function ConferenciaClient({
                 {list.map((c) => (
                   <tr
                     key={c.id}
-                    onClick={() => router.push(`/espaco/${slug}/m/conferencia/${c.id}`)}
+                    onClick={() =>
+                      router.push(`/espaco/${slug}/m/conferencia/${c.id}`)
+                    }
                     className="cursor-pointer border-b border-slate-100 transition last:border-0 hover:bg-slate-50 dark:border-ink-800 dark:hover:bg-ink-800/50"
                   >
                     <td className="px-4 py-3">
@@ -262,7 +280,8 @@ function NewCountModal({
         autoLoad: type === "geral" || (type === "ciclica" && !!category),
         categoryFilter: type === "ciclica" ? category || undefined : undefined,
       });
-      if (res.ok && res.id) router.push(`/espaco/${slug}/m/conferencia/${res.id}`);
+      if (res.ok && res.id)
+        router.push(`/espaco/${slug}/m/conferencia/${res.id}`);
       else setError(res.error ?? "Não foi possível criar.");
     });
   }
@@ -281,7 +300,10 @@ function NewCountModal({
         onClick={(e) => e.stopPropagation()}
       >
         <div className="mb-4 flex items-center justify-between">
-          <h3 id="new-count-title" className="text-base font-bold text-slate-900 dark:text-white">
+          <h3
+            id="new-count-title"
+            className="text-base font-bold text-slate-900 dark:text-white"
+          >
             Nova conferência de estoque
           </h3>
           <button
@@ -303,7 +325,9 @@ function NewCountModal({
               className={INPUT}
             >
               <option value="geral">Geral (carrega todos os produtos)</option>
-              <option value="parcial">Parcial (adiciona itens manualmente)</option>
+              <option value="parcial">
+                Parcial (adiciona itens manualmente)
+              </option>
               <option value="ciclica">Cíclica (por categoria)</option>
               <option value="localizacao">Por localização</option>
             </select>
@@ -361,7 +385,8 @@ function NewCountModal({
               value={location}
               onChange={(e) => setLocation(e.target.value)}
               placeholder="Ex.: Depósito central, Prateleira A3…"
-              className={INPUT} />
+              className={INPUT}
+            />
           </label>
 
           <label className="block">

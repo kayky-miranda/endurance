@@ -22,7 +22,10 @@ import {
 import { createBlock, deleteBlock } from "@/lib/endurance/schedule-blocks";
 import { blockKindLabel } from "@/lib/endurance/schedule-block";
 import { getWorkspace } from "@/lib/endurance/workspace";
-import { buildConfirmationMessage, waLink } from "@/lib/endurance/appointment-message";
+import {
+  buildConfirmationMessage,
+  waLink,
+} from "@/lib/endurance/appointment-message";
 
 /**
  * Ações da Agenda de atendimentos. Toda mutação abre com o gate de
@@ -219,7 +222,12 @@ export async function deleteBlockAction(id: string): Promise<ActionResult> {
   const s = gate.session;
   const res = await deleteBlock(s.org, id);
   if (!res.ok) return { ok: false, error: res.error ?? "Falha ao remover." };
-  await logActivity(s, "agenda.block.delete", "Removeu um bloqueio de agenda", id);
+  await logActivity(
+    s,
+    "agenda.block.delete",
+    "Removeu um bloqueio de agenda",
+    id,
+  );
   revalidate(s.slug);
   return { ok: true };
 }
@@ -240,9 +248,14 @@ export async function createSeriesAction(
     return { ok: false, error: "Frequência inválida." };
 
   const start = combine(payload.date, payload.time);
-  if (isNaN(start.getTime())) return { ok: false, error: "Data e hora inválidas." };
+  if (isNaN(start.getTime()))
+    return { ok: false, error: "Data e hora inválidas." };
 
-  const dates = recurrenceDates(start, payload.freq, Number(payload.count) || 1);
+  const dates = recurrenceDates(
+    start,
+    payload.freq,
+    Number(payload.count) || 1,
+  );
   const res = await createRecurringSeries(
     s.org,
     { id: s.sub, name: s.name },
@@ -278,17 +291,22 @@ export async function rescheduleAction(
   if (!gate.ok) return gate;
   const s = gate.session;
   const newStart = combine(date, time);
-  if (isNaN(newStart.getTime())) return { ok: false, error: "Horário inválido." };
+  if (isNaN(newStart.getTime()))
+    return { ok: false, error: "Horário inválido." };
   const res = await rescheduleAppointment(s.org, id, newStart);
   if (!res.ok) return { ok: false, error: res.error ?? "Falha ao remarcar." };
-  await logActivity(s, "appointment.reschedule", `Remarcou atendimento para ${date} ${time}`, id);
+  await logActivity(
+    s,
+    "appointment.reschedule",
+    `Remarcou atendimento para ${date} ${time}`,
+    id,
+  );
   revalidate(s.slug);
   return { ok: true, id };
 }
 
 export type WhatsAppConfirmResult =
-  | { ok: true; url: string }
-  | { ok: false; error: string };
+  { ok: true; url: string } | { ok: false; error: string };
 
 /**
  * Handoff de confirmação de consulta por WhatsApp: monta a mensagem e devolve a
@@ -315,7 +333,10 @@ export async function confirmByWhatsappAction(
   });
   if (!appt) return { ok: false, error: "Atendimento não encontrado." };
   if (!appt.customerId)
-    return { ok: false, error: "Vincule o paciente ao cadastro para confirmar por WhatsApp." };
+    return {
+      ok: false,
+      error: "Vincule o paciente ao cadastro para confirmar por WhatsApp.",
+    };
 
   const cust = await prisma.customer.findFirst({
     where: { id: appt.customerId, organizationId: s.org },
@@ -344,7 +365,10 @@ export async function confirmByWhatsappAction(
 
   const url = waLink(cust?.phone ?? "", text);
   if (!url)
-    return { ok: false, error: "O paciente não tem um telefone válido no cadastro." };
+    return {
+      ok: false,
+      error: "O paciente não tem um telefone válido no cadastro.",
+    };
 
   await logActivity(
     s,

@@ -28,7 +28,8 @@ const FLAG_STYLE: Record<ExamFlag, string> = {
   normal: "bg-emerald-500/10 text-emerald-600 dark:text-emerald-300",
   alto: "bg-rose-500/10 text-rose-600 dark:text-rose-300",
   baixo: "bg-amber-500/10 text-amber-600 dark:text-amber-300",
-  sem_referencia: "bg-slate-100 text-slate-500 dark:bg-ink-800 dark:text-slate-400",
+  sem_referencia:
+    "bg-slate-100 text-slate-500 dark:bg-ink-800 dark:text-slate-400",
 };
 
 const dt = (iso: string) => new Date(iso).toLocaleDateString("pt-BR");
@@ -51,7 +52,8 @@ export default function ExamsPanel({
   const [error, setError] = useState("");
 
   function remove(e: LabExamRow) {
-    if (!confirm(`Remover o resultado de ${e.name} (${dt(e.collectedAt)})?`)) return;
+    if (!confirm(`Remover o resultado de ${e.name} (${dt(e.collectedAt)})?`))
+      return;
     setError("");
     setPendingId(e.id);
     startTransition(async () => {
@@ -66,7 +68,8 @@ export default function ExamsPanel({
     <section className="rounded-2xl border border-slate-200 bg-white p-5 dark:border-ink-700 dark:bg-ink-900">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="flex items-center gap-2 text-sm font-semibold text-slate-800 dark:text-slate-100">
-          <FlaskConical className="h-4 w-4 text-brand-500" /> Exames laboratoriais
+          <FlaskConical className="h-4 w-4 text-brand-500" /> Exames
+          laboratoriais
           {data.alteredCount > 0 && (
             <span className="rounded-full bg-amber-500/10 px-2 py-0.5 text-[10px] font-semibold text-amber-600 dark:text-amber-300">
               {data.alteredCount} fora da referência
@@ -97,8 +100,8 @@ export default function ExamsPanel({
 
       {data.exams.length === 0 ? (
         <p className="py-8 text-center text-sm text-slate-400">
-          Nenhum resultado registrado. Informe a faixa de referência do laudo para
-          o sistema sinalizar valores fora do esperado.
+          Nenhum resultado registrado. Informe a faixa de referência do laudo
+          para o sistema sinalizar valores fora do esperado.
         </p>
       ) : (
         <div className="mt-3 overflow-x-auto">
@@ -116,14 +119,25 @@ export default function ExamsPanel({
             </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-ink-800">
               {data.exams.map((e) => (
-                <tr key={e.id} className="hover:bg-slate-50 dark:hover:bg-ink-800/40">
+                <tr
+                  key={e.id}
+                  className="hover:bg-slate-50 dark:hover:bg-ink-800/40"
+                >
                   <td className="py-2 pr-3">
-                    <p className="font-medium text-slate-800 dark:text-slate-100">{e.name}</p>
-                    {e.panel && <p className="text-[11px] text-slate-400">{e.panel}</p>}
+                    <p className="font-medium text-slate-800 dark:text-slate-100">
+                      {e.name}
+                    </p>
+                    {e.panel && (
+                      <p className="text-[11px] text-slate-400">{e.panel}</p>
+                    )}
                   </td>
                   <td className="py-2 pr-3 text-right font-semibold text-slate-700 dark:text-slate-200">
                     {num(e.value)}
-                    {e.unit && <span className="ml-1 text-xs font-normal text-slate-400">{e.unit}</span>}
+                    {e.unit && (
+                      <span className="ml-1 text-xs font-normal text-slate-400">
+                        {e.unit}
+                      </span>
+                    )}
                   </td>
                   <td className="py-2 pr-3 text-xs text-slate-500 dark:text-slate-400">
                     {e.rangeLabel}
@@ -144,7 +158,9 @@ export default function ExamsPanel({
                     ) : (
                       <span className="inline-flex items-center gap-1">
                         {e.trend === "subiu" && <ArrowUp className="h-3 w-3" />}
-                        {e.trend === "desceu" && <ArrowDown className="h-3 w-3" />}
+                        {e.trend === "desceu" && (
+                          <ArrowDown className="h-3 w-3" />
+                        )}
                         {e.trend === "estavel" && <Minus className="h-3 w-3" />}
                         {e.delta > 0 ? "+" : ""}
                         {e.delta !== 0 ? num(e.delta) : "sem mudança"}
@@ -260,7 +276,10 @@ function ExamModal({
         className="max-h-[92vh] w-full overflow-y-auto rounded-t-3xl bg-white p-5 dark:bg-ink-900 sm:max-w-lg sm:rounded-3xl"
       >
         <div className="mb-4 flex items-center justify-between">
-          <h2 id="exam-modal-title" className="text-base font-bold text-slate-900 dark:text-white">
+          <h2
+            id="exam-modal-title"
+            className="text-base font-bold text-slate-900 dark:text-white"
+          >
             Registrar resultado de exame
           </h2>
           <button
@@ -342,8 +361,9 @@ function ExamModal({
             </label>
           </div>
           <p className="text-[11px] text-slate-400">
-            A faixa de referência vem do laudo e é o que permite sinalizar valores
-            fora do esperado. Sem ela, o resultado é guardado mas não classificado.
+            A faixa de referência vem do laudo e é o que permite sinalizar
+            valores fora do esperado. Sem ela, o resultado é guardado mas não
+            classificado.
           </p>
           <label className="block text-xs font-medium text-slate-500">
             Observações

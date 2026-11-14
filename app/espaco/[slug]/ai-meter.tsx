@@ -21,7 +21,10 @@ export default async function AiMeter({
   const balance = await getAiBalance(orgId);
   if (balance.unlimited || balance.included <= 0) return null;
 
-  const pct = Math.min(100, Math.round((balance.used / balance.included) * 100));
+  const pct = Math.min(
+    100,
+    Math.round((balance.used / balance.included) * 100),
+  );
   const low = balance.remaining <= Math.max(3, balance.included * 0.1);
   const empty = balance.remaining <= 0;
 

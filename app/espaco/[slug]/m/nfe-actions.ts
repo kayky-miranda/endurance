@@ -18,7 +18,9 @@ export async function emitNfeAction(
     revalidatePath(`/espaco/${s.slug}/m/nfe`);
     await logActivity(s, "nfe.emit", `Emitiu NF-e nº ${res.numero}`, res.docId);
   }
-  return res.ok ? { ok: true, docId: res.docId } : { ok: false, error: res.error };
+  return res.ok
+    ? { ok: true, docId: res.docId }
+    : { ok: false, error: res.error };
 }
 
 export async function cancelNfeAction(

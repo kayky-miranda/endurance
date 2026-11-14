@@ -1,10 +1,27 @@
 import Link from "next/link";
-import { ArrowLeft, FileText, ShoppingCart, TrendingUp, Trophy, Wallet } from "lucide-react";
+import {
+  ArrowLeft,
+  FileText,
+  ShoppingCart,
+  TrendingUp,
+  Trophy,
+  Wallet,
+} from "lucide-react";
 import { getSalesSummary } from "@/lib/endurance/sales-analytics";
 import { getCashflow, type DRE } from "@/lib/endurance/cashflow";
 import InsightsPanel from "../insights-panel";
-import { SalesByDayChart, PaymentMixChart, CashflowChart } from "../charts-lazy";
-import { loadModule, DeniedModule, KpiCard, RankList, brl } from "../module-kit";
+import {
+  SalesByDayChart,
+  PaymentMixChart,
+  CashflowChart,
+} from "../charts-lazy";
+import {
+  loadModule,
+  DeniedModule,
+  KpiCard,
+  RankList,
+  brl,
+} from "../module-kit";
 import { PeriodFilter } from "../period-filter";
 import { hasPermission } from "@/lib/endurance/permissions";
 import { parsePeriod, periodLabel } from "@/lib/endurance/period";
@@ -26,7 +43,8 @@ export default async function RelatoriosPage({
   // Escopo por registro: quem não pode ver as vendas da equipe enxerga só as
   // próprias no painel (o relatório fica "meu desempenho", não o da loja).
   const scopedSeller =
-    session && !hasPermission(session.role, session.permissions, "sales.view_all")
+    session &&
+    !hasPermission(session.role, session.permissions, "sales.view_all")
       ? session.sub
       : null;
   const summary = session
@@ -49,8 +67,8 @@ export default async function RelatoriosPage({
             Painel executivo
           </h1>
           <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-            Vendas dos últimos {periodo} — em tempo real, com insights
-            gerados por IA.
+            Vendas dos últimos {periodo} — em tempo real, com insights gerados
+            por IA.
           </p>
           {scopedSeller && (
             <p className="mt-1 inline-flex items-center gap-1.5 rounded-full bg-brand-500/10 px-2.5 py-0.5 text-xs font-medium text-brand-600 dark:text-brand-300">

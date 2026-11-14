@@ -101,7 +101,9 @@ export interface MercadoPagoDeps {
 }
 
 /** Monta o corpo do POST /v1/payments (função pura/testável). */
-export function buildMpPaymentBody(input: PixChargeInput): Record<string, unknown> {
+export function buildMpPaymentBody(
+  input: PixChargeInput,
+): Record<string, unknown> {
   const body: Record<string, unknown> = {
     transaction_amount: round2(input.amount),
     description: input.descricao || "Cobrança PIX",
@@ -196,7 +198,8 @@ export function createMercadoPagoProvider(deps: MercadoPagoDeps): PixProvider {
             txid: input.ref,
             brCode: td?.qr_code ?? "",
             mensagem:
-              firstError(data) ?? "Falha ao criar a cobrança PIX no Mercado Pago.",
+              firstError(data) ??
+              "Falha ao criar a cobrança PIX no Mercado Pago.",
           };
         }
         return {
@@ -253,7 +256,10 @@ export function createMercadoPagoProvider(deps: MercadoPagoDeps): PixProvider {
           { status: "cancelled" },
         );
         if (httpOk || data.status === "cancelled") return { ok: true };
-        return { ok: false, mensagem: firstError(data) ?? "Falha ao cancelar." };
+        return {
+          ok: false,
+          mensagem: firstError(data) ?? "Falha ao cancelar.",
+        };
       } catch (e) {
         return {
           ok: false,
@@ -336,7 +342,8 @@ export function createMercadoPagoProvider(deps: MercadoPagoDeps): PixProvider {
           `/point/integration-api/payment-intents/${encodeURIComponent(intentId)}`,
         );
         const status = mapIntentState(data.state);
-        const paymentRef = data.payment?.id != null ? String(data.payment.id) : undefined;
+        const paymentRef =
+          data.payment?.id != null ? String(data.payment.id) : undefined;
         return {
           status,
           paymentRef,
@@ -362,7 +369,8 @@ export function createMercadoPagoProvider(deps: MercadoPagoDeps): PixProvider {
         if (httpOk) return { ok: true };
         return {
           ok: false,
-          mensagem: data.message ?? data.error ?? "Falha ao cancelar na maquininha.",
+          mensagem:
+            data.message ?? data.error ?? "Falha ao cancelar na maquininha.",
         };
       } catch (e) {
         return {

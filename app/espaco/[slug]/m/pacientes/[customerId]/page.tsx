@@ -64,9 +64,7 @@ export default async function PatientDetailPage({
     ? sessionHasPermission(session, "prontuario.manage")
     : false;
   const availableDocs = session
-    ? documentsFor((m) =>
-        canAccessModule(session.role, session.permissions, m),
-      )
+    ? documentsFor((m) => canAccessModule(session.role, session.permissions, m))
     : [];
 
   return (

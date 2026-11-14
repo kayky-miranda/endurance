@@ -16,7 +16,11 @@ export default function BarcodeSvg({
   showValue?: boolean;
 }) {
   if (!value) return null;
-  const { rects, width } = barcodeBars(encodeCode128(value), moduleWidth, height);
+  const { rects, width } = barcodeBars(
+    encodeCode128(value),
+    moduleWidth,
+    height,
+  );
   const textH = showValue ? 16 : 0;
   return (
     <svg
@@ -29,7 +33,14 @@ export default function BarcodeSvg({
     >
       <rect x={0} y={0} width={width} height={height + textH} fill="#ffffff" />
       {rects.map((r, i) => (
-        <rect key={i} x={r.x} y={0} width={r.w} height={height} fill="#111111" />
+        <rect
+          key={i}
+          x={r.x}
+          y={0}
+          width={r.w}
+          height={height}
+          fill="#111111"
+        />
       ))}
       {showValue && (
         <text

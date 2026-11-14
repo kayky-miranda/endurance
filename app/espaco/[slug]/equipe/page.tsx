@@ -7,7 +7,10 @@ import {
   PROFILES,
 } from "@/lib/endurance/permissions";
 import { activeLocations } from "@/lib/endurance/locations";
-import EquipeClient, { type MemberView, type ActivityView } from "./equipe-client";
+import EquipeClient, {
+  type MemberView,
+  type ActivityView,
+} from "./equipe-client";
 
 export default async function EquipePage({
   params,

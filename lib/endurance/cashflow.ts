@@ -61,7 +61,10 @@ export async function getCashflow(
     const entry = { entradas: 0, saidas: 0 };
     byDay.set(key, entry);
     series.push({
-      label: d.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" }),
+      label: d.toLocaleDateString("pt-BR", {
+        day: "2-digit",
+        month: "2-digit",
+      }),
       entradas: 0,
       saidas: 0,
     });
@@ -117,7 +120,11 @@ export async function getCashflow(
 
   // Despesas operacionais: contas a pagar com vencimento no período.
   const payables = await prisma.financialEntry.findMany({
-    where: { organizationId: org, kind: "pagar", dueDate: { gte: start, lte: now } },
+    where: {
+      organizationId: org,
+      kind: "pagar",
+      dueDate: { gte: start, lte: now },
+    },
     select: { amount: true },
   });
   const despesas = round2(payables.reduce((a, p) => a + money(p.amount), 0));

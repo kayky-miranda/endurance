@@ -38,13 +38,43 @@ export function AppointmentsByDayChart({ data }: { data: DayPoint[] }) {
     <div className="h-[260px] w-full">
       <ResponsiveContainer width="100%" height="100%">
         <BarChart data={data} barGap={2}>
-          <CartesianGrid strokeDasharray="3 3" stroke="rgba(148,163,184,0.18)" vertical={false} />
-          <XAxis dataKey="date" tick={axisTick} axisLine={false} tickLine={false} />
-          <YAxis tick={axisTick} axisLine={false} tickLine={false} width={28} allowDecimals={false} />
-          <Tooltip cursor={{ fill: "rgba(148,163,184,0.1)" }} contentStyle={tooltipStyle} />
+          <CartesianGrid
+            strokeDasharray="3 3"
+            stroke="rgba(148,163,184,0.18)"
+            vertical={false}
+          />
+          <XAxis
+            dataKey="date"
+            tick={axisTick}
+            axisLine={false}
+            tickLine={false}
+          />
+          <YAxis
+            tick={axisTick}
+            axisLine={false}
+            tickLine={false}
+            width={28}
+            allowDecimals={false}
+          />
+          <Tooltip
+            cursor={{ fill: "rgba(148,163,184,0.1)" }}
+            contentStyle={tooltipStyle}
+          />
           <Legend wrapperStyle={{ fontSize: 12 }} />
-          <Bar name="Agendadas" dataKey="agendados" fill="#06b6d4" radius={[4, 4, 0, 0]} maxBarSize={22} />
-          <Bar name="Atendidas" dataKey="atendidos" fill="#10b981" radius={[4, 4, 0, 0]} maxBarSize={22} />
+          <Bar
+            name="Agendadas"
+            dataKey="agendados"
+            fill="#06b6d4"
+            radius={[4, 4, 0, 0]}
+            maxBarSize={22}
+          />
+          <Bar
+            name="Atendidas"
+            dataKey="atendidos"
+            fill="#10b981"
+            radius={[4, 4, 0, 0]}
+            maxBarSize={22}
+          />
         </BarChart>
       </ResponsiveContainer>
     </div>
@@ -69,7 +99,14 @@ export function StatusMixChart({ data }: { data: StatusSlice[] }) {
     <div className="h-[220px] w-full">
       <ResponsiveContainer width="100%" height="100%">
         <PieChart>
-          <Pie data={rows} dataKey="value" nameKey="name" innerRadius={48} outerRadius={78} paddingAngle={2}>
+          <Pie
+            data={rows}
+            dataKey="value"
+            nameKey="name"
+            innerRadius={48}
+            outerRadius={78}
+            paddingAngle={2}
+          >
             {rows.map((r) => (
               <Cell key={r.name} fill={r.color} />
             ))}

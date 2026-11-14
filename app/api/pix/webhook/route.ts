@@ -1,4 +1,7 @@
-import { getChargeByProviderRef, refreshCharge } from "@/lib/endurance/pix-service";
+import {
+  getChargeByProviderRef,
+  refreshCharge,
+} from "@/lib/endurance/pix-service";
 import { verifyMercadoPagoSignature } from "@/lib/webhook-signature";
 import { hit, clientIp } from "@/lib/rate-limit";
 import { logger } from "@/lib/logger";
@@ -55,15 +58,25 @@ export async function POST(req: Request): Promise<Response> {
     // Valida HMAC do Mercado Pago antes de tocar no banco.
     const sig = verifyMercadoPagoSignature(req, paymentId);
     if (!sig.ok) {
-      logger.warn("PIX webhook assinatura inválida", { reason: sig.reason, paymentId });
-      return Response.json({ ok: false, error: "invalid_signature" }, { status: 401 });
+      logger.warn("PIX webhook assinatura inválida", {
+        reason: sig.reason,
+        paymentId,
+      });
+      return Response.json(
+        { ok: false, error: "invalid_signature" },
+        { status: 401 },
+      );
     }
 
     const charge = await getChargeByProviderRef(paymentId);
-    if (!charge) return Response.json({ ok: true, ignored: "cobrança ausente" });
+    if (!charge)
+      return Response.json({ ok: true, ignored: "cobrança ausente" });
 
     await refreshCharge(charge);
-    logger.info("PIX webhook processado", { paymentId, verified: sig.verified });
+    logger.info("PIX webhook processado", {
+      paymentId,
+      verified: sig.verified,
+    });
     return Response.json({ ok: true });
   } catch (e) {
     logger.exception("PIX webhook erro", e);

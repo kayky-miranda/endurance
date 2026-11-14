@@ -1,7 +1,11 @@
 import "server-only";
 import { prisma } from "@/lib/db";
 import { ensureFiscalConfig, getFiscalReadiness } from "./fiscal-service";
-import { computeSteps, completionPercent, firstIncompleteStep } from "./establishment-steps";
+import {
+  computeSteps,
+  completionPercent,
+  firstIncompleteStep,
+} from "./establishment-steps";
 
 /**
  * Cadastro do estabelecimento: leitura e gravação por ETAPA.
@@ -69,7 +73,9 @@ export interface EstablishmentView {
   certHabilitado: boolean;
 }
 
-export async function getEstablishment(org: string): Promise<EstablishmentView> {
+export async function getEstablishment(
+  org: string,
+): Promise<EstablishmentView> {
   const c = await ensureFiscalConfig(org);
   return {
     cnpj: c.cnpj,
@@ -81,7 +87,9 @@ export async function getEstablishment(org: string): Promise<EstablishmentView> 
     cnaeSecundarios: c.cnaeSecundarios,
     naturezaJuridica: c.naturezaJuridica,
     porte: c.porte,
-    dataAbertura: c.dataAbertura ? c.dataAbertura.toISOString().slice(0, 10) : null,
+    dataAbertura: c.dataAbertura
+      ? c.dataAbertura.toISOString().slice(0, 10)
+      : null,
     situacaoCadastral: c.situacaoCadastral,
     email: c.email,
     telefone: c.telefone,

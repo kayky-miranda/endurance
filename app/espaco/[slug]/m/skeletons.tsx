@@ -35,7 +35,13 @@ function KpiRow({ count = 4 }: { count?: number }) {
   );
 }
 
-function TableBlock({ rows = 8, toolbar = false }: { rows?: number; toolbar?: boolean }) {
+function TableBlock({
+  rows = 8,
+  toolbar = false,
+}: {
+  rows?: number;
+  toolbar?: boolean;
+}) {
   return (
     <div className="space-y-3">
       {toolbar && <div className={`h-11 w-full ${CARD}`} />}

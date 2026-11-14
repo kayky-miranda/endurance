@@ -91,7 +91,9 @@ export default function ClinicInsightsPanel({ days }: { days: number }) {
                 key={i}
                 className="flex items-start gap-3 rounded-xl border border-slate-200 bg-white p-3 dark:border-ink-700 dark:bg-ink-900"
               >
-                <div className={`grid h-8 w-8 shrink-0 place-items-center rounded-lg ${st.ring}`}>
+                <div
+                  className={`grid h-8 w-8 shrink-0 place-items-center rounded-lg ${st.ring}`}
+                >
                   <Icon className="h-4 w-4" />
                 </div>
                 <div>

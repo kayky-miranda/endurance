@@ -29,7 +29,12 @@ type Receipt = {
   status: string;
   receivedBy: string;
   createdAt: string;
-  items: { name: string; qtyReceived: number; qtyOrdered: number; qualityOk: boolean }[];
+  items: {
+    name: string;
+    qtyReceived: number;
+    qtyOrdered: number;
+    qualityOk: boolean;
+  }[];
 };
 
 type LineDraft = { qty: string; qualityOk: boolean; note: string };
@@ -207,8 +212,9 @@ export default function ReceivingClient({
               <>
                 <div className="flex-1 space-y-4 overflow-y-auto px-5 py-5">
                   <p className="text-sm text-slate-500 dark:text-slate-400">
-                    Confira a quantidade recebida de cada item. Itens fora do padrão
-                    de qualidade podem ser desmarcados (não entram no estoque).
+                    Confira a quantidade recebida de cada item. Itens fora do
+                    padrão de qualidade podem ser desmarcados (não entram no
+                    estoque).
                   </p>
 
                   <div className="space-y-3">
@@ -232,14 +238,16 @@ export default function ReceivingClient({
                                 {it.name}
                               </p>
                               <p className="text-xs text-slate-400">
-                                Pedido: {it.ordered} · Já recebido: {it.received} ·
-                                Falta: {it.remaining} · {brl(it.unitCost)}/un
+                                Pedido: {it.ordered} · Já recebido:{" "}
+                                {it.received} · Falta: {it.remaining} ·{" "}
+                                {brl(it.unitCost)}/un
                               </p>
                             </div>
                           </div>
                           {done ? (
                             <p className="mt-2 inline-flex items-center gap-1 text-xs font-medium text-emerald-600 dark:text-emerald-400">
-                              <CheckCircle2 className="h-3.5 w-3.5" /> Item já recebido
+                              <CheckCircle2 className="h-3.5 w-3.5" /> Item já
+                              recebido
                             </p>
                           ) : (
                             <div className="mt-2.5 flex flex-wrap items-center gap-3">
@@ -247,7 +255,9 @@ export default function ReceivingClient({
                                 Recebido agora
                                 <input
                                   value={d?.qty ?? ""}
-                                  onChange={(e) => setLine(it.id, { qty: e.target.value })}
+                                  onChange={(e) =>
+                                    setLine(it.id, { qty: e.target.value })
+                                  }
                                   inputMode="numeric"
                                   className="mt-1 block w-24 rounded-lg border border-slate-200 bg-slate-50 px-2 py-1.5 text-sm text-slate-800 outline-none focus:border-brand-500 dark:border-ink-600 dark:bg-ink-950 dark:text-slate-100"
                                 />
@@ -257,7 +267,9 @@ export default function ReceivingClient({
                                   type="checkbox"
                                   checked={d?.qualityOk !== false}
                                   onChange={(e) =>
-                                    setLine(it.id, { qualityOk: e.target.checked })
+                                    setLine(it.id, {
+                                      qualityOk: e.target.checked,
+                                    })
                                   }
                                   className="h-4 w-4 accent-emerald-500"
                                 />
@@ -285,7 +297,8 @@ export default function ReceivingClient({
                       value={note}
                       onChange={(e) => setNote(e.target.value)}
                       className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm outline-none focus:border-brand-500 dark:border-ink-600 dark:bg-ink-950 dark:text-slate-100"
-                     aria-label="Observação do recebimento" />
+                      aria-label="Observação do recebimento"
+                    />
                   </div>
 
                   {receipts.length > 0 && (
@@ -303,8 +316,8 @@ export default function ReceivingClient({
                               {r.number}
                             </span>
                             <span className="text-slate-400">
-                              {r.items.reduce((a, i) => a + i.qtyReceived, 0)} un ·{" "}
-                              {r.createdAt}
+                              {r.items.reduce((a, i) => a + i.qtyReceived, 0)}{" "}
+                              un · {r.createdAt}
                             </span>
                           </div>
                         ))}

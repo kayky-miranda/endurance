@@ -28,7 +28,12 @@ export async function markPaidAction(id: string): Promise<R> {
   const res = await markEntryPaid(s.org, id);
   if (res.ok) {
     revalidatePath(`/espaco/${s.slug}/m/financeiro`);
-    await logActivity(s, "finance.entry_paid", "Deu baixa em lançamento financeiro", id);
+    await logActivity(
+      s,
+      "finance.entry_paid",
+      "Deu baixa em lançamento financeiro",
+      id,
+    );
   }
   return res;
 }
@@ -41,7 +46,12 @@ export async function markReconciledAction(chargeId: string): Promise<R> {
   const res = await markReconciled(s.org, chargeId);
   if (res.ok) {
     revalidatePath(`/espaco/${s.slug}/m/financeiro`);
-    await logActivity(s, "finance.pix_reconciled", "Conciliou cobrança PIX", chargeId);
+    await logActivity(
+      s,
+      "finance.pix_reconciled",
+      "Conciliou cobrança PIX",
+      chargeId,
+    );
   }
   return res;
 }
@@ -83,7 +93,10 @@ export async function previewOfxAction(
   try {
     const preview = await buildOfxPreview(s.org, content);
     if (preview.total === 0)
-      return { ok: false, error: "Nenhuma transação encontrada no arquivo OFX." };
+      return {
+        ok: false,
+        error: "Nenhuma transação encontrada no arquivo OFX.",
+      };
     return { ok: true, preview };
   } catch {
     return { ok: false, error: "Não foi possível ler o arquivo OFX." };

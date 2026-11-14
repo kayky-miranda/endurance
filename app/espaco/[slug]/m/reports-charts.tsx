@@ -49,7 +49,12 @@ export function SalesByDayChart({
             stroke="rgba(148,163,184,0.18)"
             vertical={false}
           />
-          <XAxis dataKey="label" tick={axisTick} axisLine={false} tickLine={false} />
+          <XAxis
+            dataKey="label"
+            tick={axisTick}
+            axisLine={false}
+            tickLine={false}
+          />
           <YAxis tick={axisTick} axisLine={false} tickLine={false} width={36} />
           <Tooltip
             cursor={{ fill: "rgba(148,163,184,0.1)" }}
@@ -60,7 +65,12 @@ export function SalesByDayChart({
               fontSize: 12,
             }}
           />
-          <Bar dataKey="total" fill="#06b6d4" radius={[4, 4, 0, 0]} maxBarSize={34} />
+          <Bar
+            dataKey="total"
+            fill="#06b6d4"
+            radius={[4, 4, 0, 0]}
+            maxBarSize={34}
+          />
         </BarChart>
       </ResponsiveContainer>
     </div>
@@ -81,7 +91,12 @@ export function CashflowChart({
             stroke="rgba(148,163,184,0.18)"
             vertical={false}
           />
-          <XAxis dataKey="label" tick={axisTick} axisLine={false} tickLine={false} />
+          <XAxis
+            dataKey="label"
+            tick={axisTick}
+            axisLine={false}
+            tickLine={false}
+          />
           <YAxis tick={axisTick} axisLine={false} tickLine={false} width={36} />
           <Tooltip
             cursor={{ fill: "rgba(148,163,184,0.1)" }}
@@ -95,8 +110,18 @@ export function CashflowChart({
               fontSize: 12,
             }}
           />
-          <Bar dataKey="entradas" fill="#10b981" radius={[4, 4, 0, 0]} maxBarSize={18} />
-          <Bar dataKey="saidas" fill="#f43f5e" radius={[4, 4, 0, 0]} maxBarSize={18} />
+          <Bar
+            dataKey="entradas"
+            fill="#10b981"
+            radius={[4, 4, 0, 0]}
+            maxBarSize={18}
+          />
+          <Bar
+            dataKey="saidas"
+            fill="#f43f5e"
+            radius={[4, 4, 0, 0]}
+            maxBarSize={18}
+          />
         </BarChart>
       </ResponsiveContainer>
     </div>
@@ -150,7 +175,10 @@ export function PaymentMixChart({
       </div>
       <div className="mt-2 space-y-1.5">
         {rows.map((r) => (
-          <div key={r.name} className="flex items-center justify-between text-xs">
+          <div
+            key={r.name}
+            className="flex items-center justify-between text-xs"
+          >
             <span className="flex items-center gap-2 text-slate-600 dark:text-slate-400">
               <span
                 className="h-2.5 w-2.5 rounded-sm"

@@ -35,7 +35,11 @@ export default async function PrecificacaoPage({
 
   return (
     <div className="space-y-6">
-      <ModuleHeader slug={slug} label={mod.label} description={mod.description} />
+      <ModuleHeader
+        slug={slug}
+        label={mod.label}
+        description={mod.description}
+      />
       {!analysis || analysis.rows.length === 0 ? (
         <EmptyCard>
           Cadastre produtos com preço e custo no{" "}

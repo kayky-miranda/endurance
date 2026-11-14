@@ -63,7 +63,9 @@ export interface PixProvider {
   createCharge(input: PixChargeInput): Promise<PixChargeResult>;
   /** Consulta por `providerRef` (id do PSP). */
   getCharge(providerRef: string): Promise<PixChargeStatusResult>;
-  cancelCharge(providerRef: string): Promise<{ ok: boolean; mensagem?: string }>;
+  cancelCharge(
+    providerRef: string,
+  ): Promise<{ ok: boolean; mensagem?: string }>;
 
   // --- Maquininha (terminal) ---
   /** Lista as maquininhas pareadas (para configurar o aparelho). */

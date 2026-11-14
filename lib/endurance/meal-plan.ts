@@ -47,7 +47,9 @@ export interface GroupedMeal<T extends PlanItemLike> {
  * vão para o fim, em ordem alfabética). Dentro de cada refeição, ordena por
  * `position`. Refeições sem item não aparecem.
  */
-export function groupByMeal<T extends PlanItemLike>(items: T[]): GroupedMeal<T>[] {
+export function groupByMeal<T extends PlanItemLike>(
+  items: T[],
+): GroupedMeal<T>[] {
   const byMeal = new Map<string, T[]>();
   for (const it of items) {
     const list = byMeal.get(it.meal) ?? [];

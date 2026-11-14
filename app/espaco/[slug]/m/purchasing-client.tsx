@@ -129,7 +129,10 @@ function NewOrder({
     setItems((prev) =>
       prev.some((i) => i.productId === id)
         ? prev
-        : [...prev, { productId: p.id, name: p.name, quantity: 1, unitCost: p.cost }],
+        : [
+            ...prev,
+            { productId: p.id, name: p.name, quantity: 1, unitCost: p.cost },
+          ],
     );
     setPick("");
   }
@@ -145,7 +148,9 @@ function NewOrder({
     );
   }
   function update(idx: number, patch: Partial<POItem>) {
-    setItems((prev) => prev.map((it, i) => (i === idx ? { ...it, ...patch } : it)));
+    setItems((prev) =>
+      prev.map((it, i) => (i === idx ? { ...it, ...patch } : it)),
+    );
   }
   function remove(idx: number) {
     setItems((prev) => prev.filter((_, i) => i !== idx));
@@ -229,7 +234,9 @@ function NewOrder({
                     value={it.quantity}
                     aria-label="Quantidade do item"
                     onChange={(e) =>
-                      update(idx, { quantity: Math.max(0, Number(e.target.value)) })
+                      update(idx, {
+                        quantity: Math.max(0, Number(e.target.value)),
+                      })
                     }
                     className="w-16 rounded-lg border border-slate-200 bg-slate-50 px-2 py-1.5 text-center text-sm dark:border-ink-600 dark:bg-ink-950"
                   />
@@ -239,7 +246,9 @@ function NewOrder({
                     value={it.unitCost}
                     aria-label="Custo unitário do item"
                     onChange={(e) =>
-                      update(idx, { unitCost: Math.max(0, Number(e.target.value)) })
+                      update(idx, {
+                        unitCost: Math.max(0, Number(e.target.value)),
+                      })
                     }
                     className="w-20 rounded-lg border border-slate-200 bg-slate-50 px-2 py-1.5 text-right text-sm dark:border-ink-600 dark:bg-ink-950"
                   />
@@ -266,7 +275,8 @@ function NewOrder({
             onChange={(e) => setNote(e.target.value)}
             placeholder="Observação (opcional)"
             className={inputCls}
-           aria-label="Observação (opcional)" />
+            aria-label="Observação (opcional)"
+          />
           {err && <p className="text-sm text-red-500">{err}</p>}
           <button
             onClick={save}
@@ -330,12 +340,36 @@ function Suppliers({
 
       {show && (
         <div className="mb-3 space-y-2 rounded-xl border border-slate-100 p-3 dark:border-ink-800">
-          <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Nome / razão social" className={inputCls}  aria-label="Nome / razão social" />
+          <input
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            placeholder="Nome / razão social"
+            className={inputCls}
+            aria-label="Nome / razão social"
+          />
           <div className="grid grid-cols-2 gap-2">
-            <input value={cnpj} onChange={(e) => setCnpj(e.target.value)} placeholder="CNPJ" className={inputCls}  aria-label="CNPJ" />
-            <input value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="Telefone" className={inputCls}  aria-label="Telefone" />
+            <input
+              value={cnpj}
+              onChange={(e) => setCnpj(e.target.value)}
+              placeholder="CNPJ"
+              className={inputCls}
+              aria-label="CNPJ"
+            />
+            <input
+              value={phone}
+              onChange={(e) => setPhone(e.target.value)}
+              placeholder="Telefone"
+              className={inputCls}
+              aria-label="Telefone"
+            />
           </div>
-          <input value={email} onChange={(e) => setEmail(e.target.value)} placeholder="E-mail" className={inputCls}  aria-label="E-mail" />
+          <input
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            placeholder="E-mail"
+            className={inputCls}
+            aria-label="E-mail"
+          />
           {err && <p className="text-sm text-red-500">{err}</p>}
           <button
             onClick={save}
@@ -408,7 +442,10 @@ function OrdersTable({
           <tbody>
             {orders.length === 0 && (
               <tr>
-                <td colSpan={6} className="px-5 py-10 text-center text-slate-400">
+                <td
+                  colSpan={6}
+                  className="px-5 py-10 text-center text-slate-400"
+                >
                   Nenhum pedido ainda.
                 </td>
               </tr>
@@ -443,43 +480,49 @@ function OrdersTable({
                       {brl(o.total)}
                     </td>
                     <td className="px-5 py-3">
-                      <span className={`rounded-full px-2.5 py-1 text-xs font-medium ${st.cls}`}>
+                      <span
+                        className={`rounded-full px-2.5 py-1 text-xs font-medium ${st.cls}`}
+                      >
                         {st.label}
                       </span>
                     </td>
                     <td className="px-5 py-3 text-right">
                       <div className="flex items-center justify-end gap-2">
-                      <Link
-                        href={`/espaco/${slug}/pedido/${o.id}`}
-                        onClick={(e) => e.stopPropagation()}
-                        className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs text-slate-600 transition hover:border-brand-500 hover:text-brand-500 dark:border-ink-600 dark:text-slate-300"
-                        title={o.sentAt ? `Enviado ${o.sentAt}` : "Enviar ao fornecedor"}
-                      >
-                        <Send className="h-3.5 w-3.5" />
-                        {o.sentAt ? "Reenviar" : "Enviar"}
-                      </Link>
-                      {o.status === "enviado" && (
-                        <button
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            receive(o.id);
-                          }}
-                          disabled={busy === o.id}
-                          className="inline-flex items-center gap-1 rounded-lg bg-emerald-500 px-2.5 py-1.5 text-xs font-medium text-white transition hover:bg-emerald-600 disabled:opacity-40"
+                        <Link
+                          href={`/espaco/${slug}/pedido/${o.id}`}
+                          onClick={(e) => e.stopPropagation()}
+                          className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs text-slate-600 transition hover:border-brand-500 hover:text-brand-500 dark:border-ink-600 dark:text-slate-300"
+                          title={
+                            o.sentAt
+                              ? `Enviado ${o.sentAt}`
+                              : "Enviar ao fornecedor"
+                          }
                         >
-                          {busy === o.id ? (
-                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                          ) : (
-                            <PackageCheck className="h-3.5 w-3.5" />
-                          )}
-                          Receber
-                        </button>
-                      )}
-                      {o.receivedAt && (
-                        <span className="text-xs text-slate-400">
-                          recebido {o.receivedAt}
-                        </span>
-                      )}
+                          <Send className="h-3.5 w-3.5" />
+                          {o.sentAt ? "Reenviar" : "Enviar"}
+                        </Link>
+                        {o.status === "enviado" && (
+                          <button
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              receive(o.id);
+                            }}
+                            disabled={busy === o.id}
+                            className="inline-flex items-center gap-1 rounded-lg bg-emerald-500 px-2.5 py-1.5 text-xs font-medium text-white transition hover:bg-emerald-600 disabled:opacity-40"
+                          >
+                            {busy === o.id ? (
+                              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                            ) : (
+                              <PackageCheck className="h-3.5 w-3.5" />
+                            )}
+                            Receber
+                          </button>
+                        )}
+                        {o.receivedAt && (
+                          <span className="text-xs text-slate-400">
+                            recebido {o.receivedAt}
+                          </span>
+                        )}
                       </div>
                     </td>
                   </tr>
@@ -496,7 +539,8 @@ function OrdersTable({
                                 {it.quantity}× {it.name}
                               </span>
                               <span>
-                                {brl(it.unitCost)} un · {brl(it.quantity * it.unitCost)}
+                                {brl(it.unitCost)} un ·{" "}
+                                {brl(it.quantity * it.unitCost)}
                               </span>
                             </div>
                           ))}

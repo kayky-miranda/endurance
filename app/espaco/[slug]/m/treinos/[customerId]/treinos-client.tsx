@@ -72,7 +72,10 @@ export default function TreinosClient({
   const [pendingId, setPendingId] = useState<string | null>(null);
   const [error, setError] = useState("");
 
-  function quick(fn: () => Promise<{ ok: boolean; error?: string }>, id: string) {
+  function quick(
+    fn: () => Promise<{ ok: boolean; error?: string }>,
+    id: string,
+  ) {
     setError("");
     setPendingId(id);
     startTransition(async () => {
@@ -123,8 +126,8 @@ export default function TreinosClient({
       {workouts.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-slate-300 bg-white px-6 py-14 text-center dark:border-ink-700 dark:bg-ink-900">
           <p className="text-sm text-slate-500 dark:text-slate-400">
-            Nenhuma ficha ainda. Clique em <strong>Nova ficha</strong> para montar
-            o treino.
+            Nenhuma ficha ainda. Clique em <strong>Nova ficha</strong> para
+            montar o treino.
           </p>
         </div>
       ) : (
@@ -149,7 +152,9 @@ export default function TreinosClient({
                     )}
                   </p>
                   {w.goal && (
-                    <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">{w.goal}</p>
+                    <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+                      {w.goal}
+                    </p>
                   )}
                 </div>
                 <div className="flex items-center gap-1">
@@ -170,19 +175,38 @@ export default function TreinosClient({
                       <button
                         onClick={() =>
                           quick(
-                            () => setWorkoutActiveAction({ id: w.id, customerId, active: !w.active }),
+                            () =>
+                              setWorkoutActiveAction({
+                                id: w.id,
+                                customerId,
+                                active: !w.active,
+                              }),
                             w.id,
                           )
                         }
-                        aria-label={w.active ? "Arquivar ficha" : "Ativar ficha"}
+                        aria-label={
+                          w.active ? "Arquivar ficha" : "Ativar ficha"
+                        }
                         className="grid h-8 w-8 place-items-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-brand-500 dark:hover:bg-ink-800"
                       >
-                        {w.active ? <Archive className="h-3.5 w-3.5" /> : <CheckCircle2 className="h-3.5 w-3.5" />}
+                        {w.active ? (
+                          <Archive className="h-3.5 w-3.5" />
+                        ) : (
+                          <CheckCircle2 className="h-3.5 w-3.5" />
+                        )}
                       </button>
                       <button
                         onClick={() => {
-                          if (!confirm("Remover esta ficha? O histórico é preservado.")) return;
-                          quick(() => deleteWorkoutAction({ id: w.id, customerId }), w.id);
+                          if (
+                            !confirm(
+                              "Remover esta ficha? O histórico é preservado.",
+                            )
+                          )
+                            return;
+                          quick(
+                            () => deleteWorkoutAction({ id: w.id, customerId }),
+                            w.id,
+                          );
                         }}
                         aria-label="Remover ficha"
                         className="grid h-8 w-8 place-items-center rounded-lg text-slate-400 hover:bg-rose-50 hover:text-rose-500 dark:hover:bg-rose-500/10"
@@ -204,14 +228,25 @@ export default function TreinosClient({
                       <table className="w-full text-sm">
                         <tbody>
                           {g.items.map((it, i) => (
-                            <tr key={i} className="border-b border-slate-50 last:border-0 dark:border-ink-800">
+                            <tr
+                              key={i}
+                              className="border-b border-slate-50 last:border-0 dark:border-ink-800"
+                            >
                               <td className="py-1.5 pr-3 font-medium text-slate-700 dark:text-slate-200">
                                 {it.exercise}
                               </td>
-                              <td className="py-1.5 pr-3 text-slate-500">{it.sets}</td>
-                              <td className="py-1.5 pr-3 text-slate-500">{it.load}</td>
-                              <td className="py-1.5 pr-3 text-slate-400">{it.rest}</td>
-                              <td className="py-1.5 text-xs text-slate-400">{it.notes}</td>
+                              <td className="py-1.5 pr-3 text-slate-500">
+                                {it.sets}
+                              </td>
+                              <td className="py-1.5 pr-3 text-slate-500">
+                                {it.load}
+                              </td>
+                              <td className="py-1.5 pr-3 text-slate-400">
+                                {it.rest}
+                              </td>
+                              <td className="py-1.5 text-xs text-slate-400">
+                                {it.notes}
+                              </td>
                             </tr>
                           ))}
                         </tbody>
@@ -243,13 +278,20 @@ function WorkoutEditor({
   const [error, setError] = useState("");
   const [title, setTitle] = useState(workout?.title ?? "");
   const [goal, setGoal] = useState(workout?.goal ?? "");
-  const [rows, setRows] = useState<EditorRow[]>(workout ? toRows(workout) : [mkRow()]);
+  const [rows, setRows] = useState<EditorRow[]>(
+    workout ? toRows(workout) : [mkRow()],
+  );
 
   const update = (key: string, patch: Partial<EditorRow>) =>
-    setRows((prev) => prev.map((r) => (r.key === key ? { ...r, ...patch } : r)));
+    setRows((prev) =>
+      prev.map((r) => (r.key === key ? { ...r, ...patch } : r)),
+    );
   const removeRow = (key: string) =>
-    setRows((prev) => (prev.length > 1 ? prev.filter((r) => r.key !== key) : prev));
-  const addRow = () => setRows((prev) => [...prev, mkRow(prev[prev.length - 1]?.group)]);
+    setRows((prev) =>
+      prev.length > 1 ? prev.filter((r) => r.key !== key) : prev,
+    );
+  const addRow = () =>
+    setRows((prev) => [...prev, mkRow(prev[prev.length - 1]?.group)]);
 
   function submit() {
     setError("");
@@ -329,7 +371,9 @@ function WorkoutEditor({
             >
               <input
                 value={r.group}
-                onChange={(e) => update(r.key, { group: e.target.value.toUpperCase() })}
+                onChange={(e) =>
+                  update(r.key, { group: e.target.value.toUpperCase() })
+                }
                 list="workout-groups"
                 aria-label="Divisão"
                 className={inputCls}

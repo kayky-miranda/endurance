@@ -25,7 +25,12 @@ export default async function EstoquePage({
   searchParams,
 }: {
   params: Promise<{ slug: string }>;
-  searchParams: Promise<{ q?: string; pagina?: string; ord?: string; dir?: string }>;
+  searchParams: Promise<{
+    q?: string;
+    pagina?: string;
+    ord?: string;
+    dir?: string;
+  }>;
 }) {
   const { slug } = await params;
   const sp = await searchParams;
@@ -36,7 +41,10 @@ export default async function EstoquePage({
   const q = (sp.q ?? "").trim();
   const page = Math.max(1, parseInt(sp.pagina ?? "1", 10) || 1);
   // Padrão do Estoque: menor saldo primeiro (o que precisa de atenção no topo).
-  const sort = parseSort(sp, PRODUCT_SORT_FIELDS, { field: "stock", dir: "asc" });
+  const sort = parseSort(sp, PRODUCT_SORT_FIELDS, {
+    field: "stock",
+    dir: "asc",
+  });
   const where = {
     organizationId: session?.org ?? "",
     ...(q
@@ -88,7 +96,11 @@ export default async function EstoquePage({
 
   return (
     <div className="space-y-6">
-      <ModuleHeader slug={slug} label={mod.label} description={mod.description} />
+      <ModuleHeader
+        slug={slug}
+        label={mod.label}
+        description={mod.description}
+      />
       <div className="grid gap-4 sm:grid-cols-3">
         <StockStat
           label="Produtos cadastrados"
@@ -179,7 +191,8 @@ function ReplenishmentTable({
   if (items.length === 0) {
     return (
       <div className="rounded-2xl border border-slate-200 bg-white p-5 text-sm text-slate-500 shadow-sm dark:border-ink-700 dark:bg-ink-900 dark:text-slate-400">
-        Nenhuma reposição necessária no momento — estoque dentro da cobertura. ✅
+        Nenhuma reposição necessária no momento — estoque dentro da cobertura.
+        ✅
       </div>
     );
   }

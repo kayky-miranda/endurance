@@ -85,11 +85,15 @@ export async function createCountAction(input: {
 }
 
 /** Busca produtos por código, SKU, descrição ou código de barras (para adicionar). */
-export async function searchProductsAction(
-  query: string,
-): Promise<{
+export async function searchProductsAction(query: string): Promise<{
   ok: boolean;
-  products?: { id: string; name: string; barcode: string; sku: string; stock: number }[];
+  products?: {
+    id: string;
+    name: string;
+    barcode: string;
+    sku: string;
+    stock: number;
+  }[];
   error?: string;
 }> {
   const gate = await requirePermission("count.manage");
@@ -147,7 +151,10 @@ export async function scanCountAction(
   return res;
 }
 
-export async function removeItemAction(countId: string, itemId: string): Promise<R> {
+export async function removeItemAction(
+  countId: string,
+  itemId: string,
+): Promise<R> {
   const gate = await requirePermission("count.manage");
   if (!gate.ok) return gate;
   const s = gate.session;
@@ -188,7 +195,12 @@ export async function finalizeCountAction(countId: string): Promise<R> {
     name: s.name,
   });
   if (!res.ok) return res;
-  await logActivity(s, "stock_count.finalize", "Finalizou a conferência para aprovação", countId);
+  await logActivity(
+    s,
+    "stock_count.finalize",
+    "Finalizou a conferência para aprovação",
+    countId,
+  );
   revalidate(s.slug, countId);
   return { ok: true };
 }
@@ -198,9 +210,17 @@ export async function approveCountAction(countId: string): Promise<R> {
   const gate = await requirePermission("count.approve");
   if (!gate.ok) return gate;
   const s = gate.session;
-  const res = await transition(s.org, countId, "aprovada", { id: s.sub, name: s.name });
+  const res = await transition(s.org, countId, "aprovada", {
+    id: s.sub,
+    name: s.name,
+  });
   if (!res.ok) return res;
-  await logActivity(s, "stock_count.approve", "Aprovou as divergências da conferência", countId);
+  await logActivity(
+    s,
+    "stock_count.approve",
+    "Aprovou as divergências da conferência",
+    countId,
+  );
   revalidate(s.slug, countId);
   return { ok: true };
 }
@@ -210,9 +230,17 @@ export async function reopenCountAction(countId: string): Promise<R> {
   const gate = await requirePermission("count.approve");
   if (!gate.ok) return gate;
   const s = gate.session;
-  const res = await transition(s.org, countId, "em_conferencia", { id: s.sub, name: s.name });
+  const res = await transition(s.org, countId, "em_conferencia", {
+    id: s.sub,
+    name: s.name,
+  });
   if (!res.ok) return res;
-  await logActivity(s, "stock_count.reopen", "Devolveu a conferência para recontagem", countId);
+  await logActivity(
+    s,
+    "stock_count.reopen",
+    "Devolveu a conferência para recontagem",
+    countId,
+  );
   revalidate(s.slug, countId);
   return { ok: true };
 }
@@ -238,10 +266,12 @@ export async function cancelCountAction(countId: string): Promise<R> {
   const gate = await requirePermission("count.manage");
   if (!gate.ok) return gate;
   const s = gate.session;
-  const res = await transition(s.org, countId, "cancelada", { id: s.sub, name: s.name });
+  const res = await transition(s.org, countId, "cancelada", {
+    id: s.sub,
+    name: s.name,
+  });
   if (!res.ok) return res;
   await logActivity(s, "stock_count.cancel", "Cancelou a conferência", countId);
   revalidate(s.slug, countId);
   return { ok: true };
 }
-

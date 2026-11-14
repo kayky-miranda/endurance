@@ -66,7 +66,8 @@ export async function getLetterhead(org: string): Promise<Letterhead> {
 
   const accent = settings?.accentColor ?? "";
   return {
-    clinicName: settings?.displayName?.trim() || organization?.name || "Clínica",
+    clinicName:
+      settings?.displayName?.trim() || organization?.name || "Clínica",
     legalName: fiscal?.razaoSocial ?? "",
     cnpj: settings?.showCnpj === false ? "" : (fiscal?.cnpj ?? ""),
     address: settings?.address?.trim() || fallbackAddress,
@@ -161,7 +162,10 @@ export async function getDocumentSettings(
 ): Promise<DocumentSettingsView> {
   const [row, organization, theme] = await Promise.all([
     prisma.documentSettings.findUnique({ where: { organizationId: org } }),
-    prisma.organization.findUnique({ where: { id: org }, select: { name: true } }),
+    prisma.organization.findUnique({
+      where: { id: org },
+      select: { name: true },
+    }),
     prisma.themeSettings.findFirst({
       where: { organizationId: org },
       select: { logoDataUrl: true },
@@ -196,7 +200,8 @@ export interface DocumentSettingsInput {
   accentColor?: string;
 }
 
-const str = (v: string | undefined, max: number) => (v ?? "").trim().slice(0, max);
+const str = (v: string | undefined, max: number) =>
+  (v ?? "").trim().slice(0, max);
 
 export async function saveDocumentSettings(
   org: string,
@@ -235,8 +240,14 @@ export async function saveSignature(
   // Limite conservador: a assinatura vai inline no HTML impresso e é guardada
   // no banco como data URL (mesma abordagem já usada para o logo).
   if (signatureDataUrl && signatureDataUrl.length > 300_000)
-    return { ok: false, error: "Imagem de assinatura muito grande (máx. ~200 KB)." };
-  if (signatureDataUrl && !/^data:image\/(png|jpeg|webp);base64,/.test(signatureDataUrl))
+    return {
+      ok: false,
+      error: "Imagem de assinatura muito grande (máx. ~200 KB).",
+    };
+  if (
+    signatureDataUrl &&
+    !/^data:image\/(png|jpeg|webp);base64,/.test(signatureDataUrl)
+  )
     return { ok: false, error: "Envie uma imagem PNG, JPEG ou WebP." };
 
   await prisma.professionalProfile.upsert({

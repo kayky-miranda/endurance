@@ -23,7 +23,10 @@ import {
   markReconciledAction,
 } from "./finance-actions";
 import type { FinanceRow } from "@/lib/endurance/finance";
-import type { ReconOverview, ReconStatus } from "@/lib/endurance/reconciliation";
+import type {
+  ReconOverview,
+  ReconStatus,
+} from "@/lib/endurance/reconciliation";
 import type { PageMeta } from "@/lib/endurance/pagination";
 import Pager from "./pager";
 import OfxReconcileModal from "./ofx-reconcile-modal";
@@ -52,7 +55,9 @@ export default function FinanceClient({
   conciliacao: ReconOverview | null;
 }) {
   const router = useRouter();
-  const [tab, setTab] = useState<"receber" | "pagar" | "conciliacao">("receber");
+  const [tab, setTab] = useState<"receber" | "pagar" | "conciliacao">(
+    "receber",
+  );
   const [showForm, setShowForm] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
@@ -128,107 +133,119 @@ export default function FinanceClient({
         <ReconPanel data={conciliacao} />
       ) : (
         <>
-      {showForm && (
-        <EntryForm
-          defaultKind={tab}
-          onSaved={() => {
-            setShowForm(false);
-            router.refresh();
-          }}
-        />
-      )}
+          {showForm && (
+            <EntryForm
+              defaultKind={tab}
+              onSaved={() => {
+                setShowForm(false);
+                router.refresh();
+              }}
+            />
+          )}
 
-      <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-ink-700 dark:bg-ink-900">
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="border-b border-slate-100 text-left text-xs uppercase tracking-wider text-slate-400 dark:border-ink-800">
-                <SortableTh field="description" label="Descrição" sort={sort} />
-                <SortableTh field="category" label="Categoria" sort={sort} />
-                <SortableTh field="dueDate" label="Vencimento" sort={sort} />
-                <SortableTh field="amount" label="Valor" sort={sort} />
-                <SortableTh field="status" label="Status" sort={sort} />
-                <th className="px-5 py-2.5 text-right font-medium">Ação</th>
-              </tr>
-            </thead>
-            <tbody>
-              {rows.length === 0 && (
-                <tr>
-                  <td colSpan={6} className="px-5 py-10 text-center text-slate-400">
-                    Nenhum lançamento.
-                  </td>
-                </tr>
-              )}
-              {rows.map((r) => (
-                <tr
-                  key={r.id}
-                  className="border-b border-slate-100 last:border-0 dark:border-ink-800"
-                >
-                  <td className="px-5 py-3 font-medium text-slate-700 dark:text-slate-200">
-                    {r.description}
-                  </td>
-                  <td className="px-5 py-3 text-slate-500 dark:text-slate-400">
-                    {r.category}
-                  </td>
-                  <td
-                    className={`px-5 py-3 ${
-                      r.overdue
-                        ? "font-medium text-red-600 dark:text-red-400"
-                        : "text-slate-500 dark:text-slate-400"
-                    }`}
-                  >
-                    {r.dueDate}
-                    {r.overdue && " · vencido"}
-                  </td>
-                  <td className="px-5 py-3 font-medium text-slate-700 dark:text-slate-200">
-                    {brl(r.amount)}
-                  </td>
-                  <td className="px-5 py-3">
-                    {r.status === "pago" ? (
-                      <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-2.5 py-1 text-xs font-medium text-emerald-600 dark:text-emerald-400">
-                        <CheckCircle2 className="h-3.5 w-3.5" />
-                        {tab === "receber" ? "Recebido" : "Pago"}
-                      </span>
-                    ) : (
-                      <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/15 px-2.5 py-1 text-xs font-medium text-amber-600 dark:text-amber-400">
-                        Pendente
-                      </span>
-                    )}
-                  </td>
-                  <td className="px-5 py-3 text-right">
-                    {r.status === "pendente" && (
-                      <button
-                        onClick={() => markPaid(r.id)}
-                        disabled={busy === r.id}
-                        className="inline-flex items-center gap-1 rounded-lg border border-emerald-200 px-2.5 py-1.5 text-xs text-emerald-600 transition hover:bg-emerald-500/10 disabled:opacity-40 dark:border-emerald-500/30 dark:text-emerald-400"
+          <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-ink-700 dark:bg-ink-900">
+            <div className="overflow-x-auto">
+              <table className="w-full text-sm">
+                <thead>
+                  <tr className="border-b border-slate-100 text-left text-xs uppercase tracking-wider text-slate-400 dark:border-ink-800">
+                    <SortableTh
+                      field="description"
+                      label="Descrição"
+                      sort={sort}
+                    />
+                    <SortableTh
+                      field="category"
+                      label="Categoria"
+                      sort={sort}
+                    />
+                    <SortableTh
+                      field="dueDate"
+                      label="Vencimento"
+                      sort={sort}
+                    />
+                    <SortableTh field="amount" label="Valor" sort={sort} />
+                    <SortableTh field="status" label="Status" sort={sort} />
+                    <th className="px-5 py-2.5 text-right font-medium">Ação</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {rows.length === 0 && (
+                    <tr>
+                      <td
+                        colSpan={6}
+                        className="px-5 py-10 text-center text-slate-400"
                       >
-                        {busy === r.id ? (
-                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                        Nenhum lançamento.
+                      </td>
+                    </tr>
+                  )}
+                  {rows.map((r) => (
+                    <tr
+                      key={r.id}
+                      className="border-b border-slate-100 last:border-0 dark:border-ink-800"
+                    >
+                      <td className="px-5 py-3 font-medium text-slate-700 dark:text-slate-200">
+                        {r.description}
+                      </td>
+                      <td className="px-5 py-3 text-slate-500 dark:text-slate-400">
+                        {r.category}
+                      </td>
+                      <td
+                        className={`px-5 py-3 ${
+                          r.overdue
+                            ? "font-medium text-red-600 dark:text-red-400"
+                            : "text-slate-500 dark:text-slate-400"
+                        }`}
+                      >
+                        {r.dueDate}
+                        {r.overdue && " · vencido"}
+                      </td>
+                      <td className="px-5 py-3 font-medium text-slate-700 dark:text-slate-200">
+                        {brl(r.amount)}
+                      </td>
+                      <td className="px-5 py-3">
+                        {r.status === "pago" ? (
+                          <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-2.5 py-1 text-xs font-medium text-emerald-600 dark:text-emerald-400">
+                            <CheckCircle2 className="h-3.5 w-3.5" />
+                            {tab === "receber" ? "Recebido" : "Pago"}
+                          </span>
                         ) : (
-                          <Check className="h-3.5 w-3.5" />
+                          <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/15 px-2.5 py-1 text-xs font-medium text-amber-600 dark:text-amber-400">
+                            Pendente
+                          </span>
                         )}
-                        {tab === "receber" ? "Receber" : "Pagar"}
-                      </button>
-                    )}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </div>
+                      </td>
+                      <td className="px-5 py-3 text-right">
+                        {r.status === "pendente" && (
+                          <button
+                            onClick={() => markPaid(r.id)}
+                            disabled={busy === r.id}
+                            className="inline-flex items-center gap-1 rounded-lg border border-emerald-200 px-2.5 py-1.5 text-xs text-emerald-600 transition hover:bg-emerald-500/10 disabled:opacity-40 dark:border-emerald-500/30 dark:text-emerald-400"
+                          >
+                            {busy === r.id ? (
+                              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                            ) : (
+                              <Check className="h-3.5 w-3.5" />
+                            )}
+                            {tab === "receber" ? "Receber" : "Pagar"}
+                          </button>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
 
-      <Pager param={tab === "receber" ? "rec" : "pag"} meta={meta} />
+          <Pager param={tab === "receber" ? "rec" : "pag"} meta={meta} />
         </>
       )}
     </div>
   );
 }
 
-const RECON_BADGE: Record<
-  ReconStatus,
-  { label: string; cls: string }
-> = {
+const RECON_BADGE: Record<ReconStatus, { label: string; cls: string }> = {
   conciliado: {
     label: "Conciliado",
     cls: "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400",
@@ -332,7 +349,10 @@ function ReconPanel({ data }: { data: ReconOverview | null }) {
             <tbody>
               {data.rows.length === 0 && (
                 <tr>
-                  <td colSpan={6} className="px-5 py-10 text-center text-slate-400">
+                  <td
+                    colSpan={6}
+                    className="px-5 py-10 text-center text-slate-400"
+                  >
                     Nenhuma cobrança PIX ainda.
                   </td>
                 </tr>
@@ -479,7 +499,8 @@ function EntryForm({
             value={description}
             onChange={(e) => setDescription(e.target.value)}
             placeholder="Ex.: Aluguel da loja"
-            className={inputCls} />
+            className={inputCls}
+          />
         </label>
         <label className="block">
           <span className="mb-1 block text-xs text-slate-500">Categoria</span>
@@ -487,7 +508,8 @@ function EntryForm({
             value={category}
             onChange={(e) => setCategory(e.target.value)}
             placeholder="Ex.: Despesa fixa"
-            className={inputCls} />
+            className={inputCls}
+          />
         </label>
         <label className="block">
           <span className="mb-1 block text-xs text-slate-500">Valor (R$)</span>
@@ -496,7 +518,8 @@ function EntryForm({
             onChange={(e) => setAmount(e.target.value)}
             inputMode="decimal"
             placeholder="0,00"
-            className={inputCls} />
+            className={inputCls}
+          />
         </label>
       </div>
       {err && <p className="mt-3 text-sm text-red-500">{err}</p>}

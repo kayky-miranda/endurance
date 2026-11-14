@@ -20,12 +20,34 @@ import { nfceQrUrl } from "./nfce-qr-urls";
 
 // Códigos de UF do IBGE (cUF) — usados no início da chave de acesso.
 const UF_CODE: Record<string, string> = {
-  RO: "11", AC: "12", AM: "13", RR: "14", PA: "15", AP: "16", TO: "17",
-  MA: "21", PI: "22", CE: "23", RN: "24", PB: "25", PE: "26", AL: "27",
-  SE: "28", BA: "29", MG: "31", ES: "32", RJ: "33", SP: "35", PR: "41",
-  SC: "42", RS: "43", MS: "50", MT: "51", GO: "52", DF: "53",
+  RO: "11",
+  AC: "12",
+  AM: "13",
+  RR: "14",
+  PA: "15",
+  AP: "16",
+  TO: "17",
+  MA: "21",
+  PI: "22",
+  CE: "23",
+  RN: "24",
+  PB: "25",
+  PE: "26",
+  AL: "27",
+  SE: "28",
+  BA: "29",
+  MG: "31",
+  ES: "32",
+  RJ: "33",
+  SP: "35",
+  PR: "41",
+  SC: "42",
+  RS: "43",
+  MS: "50",
+  MT: "51",
+  GO: "52",
+  DF: "53",
 };
-
 
 const onlyDigits = (s: string) => (s ?? "").replace(/\D/g, "");
 const pad = (v: string | number, n: number) =>
@@ -120,7 +142,15 @@ export function buildProtocolo(uf: string, emissao: Date): string {
 
 const esc = (s: string) =>
   (s ?? "").replace(/[<>&"']/g, (c) =>
-    c === "<" ? "&lt;" : c === ">" ? "&gt;" : c === "&" ? "&amp;" : c === '"' ? "&quot;" : "&apos;",
+    c === "<"
+      ? "&lt;"
+      : c === ">"
+        ? "&gt;"
+        : c === "&"
+          ? "&amp;"
+          : c === '"'
+            ? "&quot;"
+            : "&apos;",
   );
 const num = (n: number, d = 2) => n.toFixed(d);
 
@@ -158,7 +188,12 @@ export interface XmlInput {
     cstIcms: string;
   };
   dest?: { nome: string; doc: string } | null;
-  itens: { nome: string; quantidade: number; valorUnit: number; codigo: string }[];
+  itens: {
+    nome: string;
+    quantidade: number;
+    valorUnit: number;
+    codigo: string;
+  }[];
   subtotal: number;
   desconto: number;
   total: number;
@@ -208,7 +243,8 @@ export function buildNfceXml(i: XmlInput): string {
     .join("\n");
   const pag = i.pagamentos
     .map(
-      (p) => `      <detPag><tPag>${PAG_TPAG[p.metodo] ?? "99"}</tPag><vPag>${num(p.valor, 2)}</vPag></detPag>`,
+      (p) =>
+        `      <detPag><tPag>${PAG_TPAG[p.metodo] ?? "99"}</tPag><vPag>${num(p.valor, 2)}</vPag></detPag>`,
     )
     .join("\n");
   const dest = i.dest?.doc

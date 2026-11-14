@@ -22,7 +22,11 @@ import {
 } from "./locations-actions";
 
 /** Locais de estoque: matriz, filiais, lojas e depósitos. */
-export default function LocationsSection({ locations }: { locations: LocationRow[] }) {
+export default function LocationsSection({
+  locations,
+}: {
+  locations: LocationRow[];
+}) {
   const router = useRouter();
   const [adding, setAdding] = useState(false);
   const [name, setName] = useState("");
@@ -34,7 +38,10 @@ export default function LocationsSection({ locations }: { locations: LocationRow
   const [error, setError] = useState("");
   const [busy, startTransition] = useTransition();
 
-  function run(fn: () => Promise<{ ok: boolean; error?: string }>, after?: () => void) {
+  function run(
+    fn: () => Promise<{ ok: boolean; error?: string }>,
+    after?: () => void,
+  ) {
     setError("");
     startTransition(async () => {
       const res = await fn();
@@ -47,13 +54,16 @@ export default function LocationsSection({ locations }: { locations: LocationRow
 
   function add() {
     if (!name.trim()) return;
-    run(() => createLocationAction({ name, code, city, state: uf }), () => {
-      setName("");
-      setCode("");
-      setCity("");
-      setUf("");
-      setAdding(false);
-    });
+    run(
+      () => createLocationAction({ name, code, city, state: uf }),
+      () => {
+        setName("");
+        setCode("");
+        setCity("");
+        setUf("");
+        setAdding(false);
+      },
+    );
   }
 
   return (
@@ -64,8 +74,8 @@ export default function LocationsSection({ locations }: { locations: LocationRow
             <Store className="h-4 w-4 text-brand-500" /> Locais de estoque
           </h2>
           <p className="mt-1 text-xs text-slate-500">
-            Matriz, filiais, lojas e depósitos. Cada produto tem saldo próprio em
-            cada local; o total do catálogo é a soma de todos.
+            Matriz, filiais, lojas e depósitos. Cada produto tem saldo próprio
+            em cada local; o total do catálogo é a soma de todos.
           </p>
         </div>
         {!adding && (
@@ -87,27 +97,31 @@ export default function LocationsSection({ locations }: { locations: LocationRow
               onChange={(e) => setName(e.target.value)}
               placeholder="Nome (ex.: Loja Centro)"
               className="sm:col-span-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm dark:border-ink-600 dark:bg-ink-950 dark:text-slate-100"
-             aria-label="Nome (ex.: Loja Centro)" />
+              aria-label="Nome (ex.: Loja Centro)"
+            />
             <input
               value={code}
               onChange={(e) => setCode(e.target.value)}
               placeholder="Sigla"
               className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm dark:border-ink-600 dark:bg-ink-950 dark:text-slate-100"
-             aria-label="Sigla" />
+              aria-label="Sigla"
+            />
             <div className="flex gap-2">
               <input
                 value={city}
                 onChange={(e) => setCity(e.target.value)}
                 placeholder="Cidade"
                 className="min-w-0 flex-1 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm dark:border-ink-600 dark:bg-ink-950 dark:text-slate-100"
-               aria-label="Cidade" />
+                aria-label="Cidade"
+              />
               <input
                 value={uf}
                 onChange={(e) => setUf(e.target.value)}
                 placeholder="UF"
                 maxLength={2}
                 className="w-14 rounded-lg border border-slate-200 bg-slate-50 px-2 py-2 text-center text-sm uppercase dark:border-ink-600 dark:bg-ink-950 dark:text-slate-100"
-               aria-label="UF" />
+                aria-label="UF"
+              />
             </div>
           </div>
           <div className="flex justify-end gap-2">
@@ -122,7 +136,8 @@ export default function LocationsSection({ locations }: { locations: LocationRow
               disabled={busy || !name.trim()}
               className="inline-flex items-center gap-1.5 rounded-lg bg-brand-500 px-3 py-1.5 text-xs font-semibold text-ink-950 hover:bg-brand-400 disabled:opacity-40"
             >
-              {busy && <Loader2 className="h-3.5 w-3.5 animate-spin" />} Adicionar
+              {busy && <Loader2 className="h-3.5 w-3.5 animate-spin" />}{" "}
+              Adicionar
             </button>
           </div>
         </div>
@@ -147,8 +162,9 @@ export default function LocationsSection({ locations }: { locations: LocationRow
                     onChange={(e) => setEditName(e.target.value)}
                     onKeyDown={(e) => {
                       if (e.key === "Enter")
-                        run(() => updateLocationAction(l.id, { name: editName }), () =>
-                          setEditingId(null),
+                        run(
+                          () => updateLocationAction(l.id, { name: editName }),
+                          () => setEditingId(null),
                         );
                       if (e.key === "Escape") setEditingId(null);
                     }}
@@ -156,8 +172,9 @@ export default function LocationsSection({ locations }: { locations: LocationRow
                   />
                   <button
                     onClick={() =>
-                      run(() => updateLocationAction(l.id, { name: editName }), () =>
-                        setEditingId(null),
+                      run(
+                        () => updateLocationAction(l.id, { name: editName }),
+                        () => setEditingId(null),
                       )
                     }
                     className="grid h-7 w-7 place-items-center rounded-lg text-emerald-600 hover:bg-emerald-500/10"
@@ -176,7 +193,9 @@ export default function LocationsSection({ locations }: { locations: LocationRow
                   <p className="flex items-center gap-1.5 truncate text-sm font-medium text-slate-700 dark:text-slate-200">
                     {l.name}
                     {l.code && (
-                      <span className="font-mono text-[11px] text-slate-400">{l.code}</span>
+                      <span className="font-mono text-[11px] text-slate-400">
+                        {l.code}
+                      </span>
                     )}
                     {l.isDefault && (
                       <span className="inline-flex items-center gap-1 rounded-full bg-brand-500/10 px-2 py-0.5 text-[11px] font-medium text-brand-600 dark:text-brand-300">
@@ -190,8 +209,9 @@ export default function LocationsSection({ locations }: { locations: LocationRow
                     )}
                   </p>
                   <p className="truncate text-xs text-slate-400">
-                    {[l.city, l.state].filter(Boolean).join("/") || "sem endereço"} ·{" "}
-                    {l.skus} produto(s) · {l.units} unidade(s)
+                    {[l.city, l.state].filter(Boolean).join("/") ||
+                      "sem endereço"}{" "}
+                    · {l.skus} produto(s) · {l.units} unidade(s)
                   </p>
                 </>
               )}
@@ -221,7 +241,9 @@ export default function LocationsSection({ locations }: { locations: LocationRow
                 )}
                 {!l.isDefault && (
                   <button
-                    onClick={() => run(() => setLocationActiveAction(l.id, !l.active))}
+                    onClick={() =>
+                      run(() => setLocationActiveAction(l.id, !l.active))
+                    }
                     disabled={busy}
                     className={`grid h-8 w-8 place-items-center rounded-lg border border-slate-200 transition disabled:opacity-40 dark:border-ink-600 ${
                       l.active

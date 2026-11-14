@@ -55,7 +55,8 @@ export default function ConviteForm({ token }: { token: string }) {
             required
             autoFocus
             placeholder="Como você quer ser chamado(a)"
-            className="ml-2 w-full bg-transparent py-2.5 text-sm focus:outline-none dark:text-white" />
+            className="ml-2 w-full bg-transparent py-2.5 text-sm focus:outline-none dark:text-white"
+          />
         </div>
       </label>
       <label className="block">
@@ -71,7 +72,8 @@ export default function ConviteForm({ token }: { token: string }) {
             required
             minLength={8}
             placeholder="Mínimo 8 chars com letra e número"
-            className="ml-2 w-full bg-transparent py-2.5 text-sm focus:outline-none dark:text-white" />
+            className="ml-2 w-full bg-transparent py-2.5 text-sm focus:outline-none dark:text-white"
+          />
         </div>
       </label>
       {error && (

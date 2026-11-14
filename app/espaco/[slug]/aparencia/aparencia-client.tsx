@@ -28,10 +28,22 @@ const COLOR_FIELDS: {
   label: string;
   hint: string;
 }[] = [
-  { key: "primaryColor", label: "Cor primária", hint: "Botões, links, destaque" },
+  {
+    key: "primaryColor",
+    label: "Cor primária",
+    hint: "Botões, links, destaque",
+  },
   { key: "secondaryColor", label: "Cor secundária", hint: "Acento mais suave" },
-  { key: "buttonTextColor", label: "Texto sobre primária", hint: "Texto nos botões coloridos" },
-  { key: "sidebarBgDark", label: "Sidebar (escuro)", hint: "Fundo da barra lateral" },
+  {
+    key: "buttonTextColor",
+    label: "Texto sobre primária",
+    hint: "Texto nos botões coloridos",
+  },
+  {
+    key: "sidebarBgDark",
+    label: "Sidebar (escuro)",
+    hint: "Fundo da barra lateral",
+  },
 ];
 
 interface State {
@@ -80,7 +92,11 @@ export default function AparenciaClient({ initial }: { initial: State }) {
   }
 
   function update<K extends keyof State>(key: K, value: State[K]) {
-    setState((s) => ({ ...s, [key]: value, presetId: "default" === s.presetId ? s.presetId : s.presetId }));
+    setState((s) => ({
+      ...s,
+      [key]: value,
+      presetId: "default" === s.presetId ? s.presetId : s.presetId,
+    }));
     setSaved(false);
   }
 
@@ -105,7 +121,10 @@ export default function AparenciaClient({ initial }: { initial: State }) {
   }
 
   async function reset() {
-    if (!confirm("Restaurar a aparência padrão? Você perderá as customizações.")) return;
+    if (
+      !confirm("Restaurar a aparência padrão? Você perderá as customizações.")
+    )
+      return;
     setResetting(true);
     await resetThemeAction();
     setResetting(false);
@@ -124,7 +143,9 @@ export default function AparenciaClient({ initial }: { initial: State }) {
 
       {/* PRESETS */}
       <section className="rounded-2xl border border-slate-200 bg-white p-5 dark:border-ink-700 dark:bg-ink-900">
-        <h2 className="text-sm font-bold text-slate-800 dark:text-slate-100">Temas prontos</h2>
+        <h2 className="text-sm font-bold text-slate-800 dark:text-slate-100">
+          Temas prontos
+        </h2>
         <p className="mt-1 text-xs text-slate-500">
           Comece de um preset e ajuste cores individualmente se quiser.
         </p>
@@ -150,9 +171,17 @@ export default function AparenciaClient({ initial }: { initial: State }) {
                     </span>
                   )}
                 </div>
-                <p className="mt-1 line-clamp-2 text-[11px] text-white/60">{p.description}</p>
+                <p className="mt-1 line-clamp-2 text-[11px] text-white/60">
+                  {p.description}
+                </p>
                 <div className="mt-3 flex gap-1.5">
-                  {[p.primary, p.primaryLight, p.primarySoft, p.chrome700, p.chrome950].map((c) => (
+                  {[
+                    p.primary,
+                    p.primaryLight,
+                    p.primarySoft,
+                    p.chrome700,
+                    p.chrome950,
+                  ].map((c) => (
                     <span
                       key={c}
                       className="h-5 w-5 rounded-md ring-1 ring-white/10"
@@ -174,7 +203,8 @@ export default function AparenciaClient({ initial }: { initial: State }) {
             Personalização
           </h2>
           <p className="mt-1 text-xs text-slate-500">
-            Override individual sobre o preset. Veja o resultado em tempo real ao lado.
+            Override individual sobre o preset. Veja o resultado em tempo real
+            ao lado.
           </p>
 
           <div className="mt-4 grid gap-3 sm:grid-cols-2">
@@ -188,7 +218,10 @@ export default function AparenciaClient({ initial }: { initial: State }) {
                   value={(state[f.key as keyof State] as string) || "#000000"}
                   aria-label={`Cor: ${f.label}`}
                   onChange={(e) =>
-                    update(f.key as keyof State, e.target.value as State[keyof State])
+                    update(
+                      f.key as keyof State,
+                      e.target.value as State[keyof State],
+                    )
                   }
                   className="h-10 w-10 cursor-pointer rounded-lg border-0 bg-transparent"
                 />
@@ -203,7 +236,10 @@ export default function AparenciaClient({ initial }: { initial: State }) {
                   value={state[f.key as keyof State] as string}
                   aria-label={`Código da cor: ${f.label}`}
                   onChange={(e) =>
-                    update(f.key as keyof State, e.target.value as State[keyof State])
+                    update(
+                      f.key as keyof State,
+                      e.target.value as State[keyof State],
+                    )
                   }
                   className="w-20 rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 font-mono text-[11px] uppercase focus:border-brand-500 focus:outline-none dark:border-ink-700 dark:bg-ink-800 dark:text-white"
                 />
@@ -250,7 +286,9 @@ export default function AparenciaClient({ initial }: { initial: State }) {
                       : "Falha WCAG"}
               </p>
               <p className="mt-0.5 opacity-80">
-                Mínimo recomendado: 4.5:1 (AA). Atual {level === "fail" ? "não atinge" : "atinge"} o limiar de leitura confortável.
+                Mínimo recomendado: 4.5:1 (AA). Atual{" "}
+                {level === "fail" ? "não atinge" : "atinge"} o limiar de leitura
+                confortável.
               </p>
             </div>
           </div>
@@ -261,7 +299,11 @@ export default function AparenciaClient({ initial }: { initial: State }) {
               disabled={resetting || saving}
               className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 px-3 py-2 text-xs font-medium text-slate-600 hover:bg-slate-50 disabled:opacity-50 dark:border-ink-700 dark:text-slate-300 dark:hover:bg-ink-800"
             >
-              {resetting ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RotateCcw className="h-3.5 w-3.5" />}
+              {resetting ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <RotateCcw className="h-3.5 w-3.5" />
+              )}
               Restaurar padrão
             </button>
             <div className="flex items-center gap-3">
@@ -285,8 +327,12 @@ export default function AparenciaClient({ initial }: { initial: State }) {
 
         {/* PREVIEW */}
         <section className="rounded-2xl border border-slate-200 bg-white p-5 dark:border-ink-700 dark:bg-ink-900">
-          <h2 className="text-sm font-bold text-slate-800 dark:text-slate-100">Pré-visualização</h2>
-          <p className="mt-1 text-xs text-slate-500">Componentes-chave com a paleta atual.</p>
+          <h2 className="text-sm font-bold text-slate-800 dark:text-slate-100">
+            Pré-visualização
+          </h2>
+          <p className="mt-1 text-xs text-slate-500">
+            Componentes-chave com a paleta atual.
+          </p>
 
           <div className="mt-4 space-y-3">
             <button
@@ -309,7 +355,10 @@ export default function AparenciaClient({ initial }: { initial: State }) {
               <div className="mb-2 text-[10px] uppercase tracking-wider opacity-60">
                 Sidebar
               </div>
-              <div className="flex items-center gap-2 rounded-lg px-2 py-1.5" style={{ background: "rgba(255,255,255,0.06)" }}>
+              <div
+                className="flex items-center gap-2 rounded-lg px-2 py-1.5"
+                style={{ background: "rgba(255,255,255,0.06)" }}
+              >
                 <span className="h-1.5 w-1.5 rounded-full bg-brand-500" />
                 Item ativo
               </div>
@@ -384,7 +433,8 @@ function LogoSection({
         Logo da empresa
       </h2>
       <p className="mt-1 text-xs text-slate-500">
-        Aparece na sidebar e nos e-mails enviados pelo sistema. PNG, SVG, JPEG ou WebP até 200KB.
+        Aparece na sidebar e nos e-mails enviados pelo sistema. PNG, SVG, JPEG
+        ou WebP até 200KB.
       </p>
 
       <div className="mt-4 flex flex-wrap items-center gap-4">
@@ -402,13 +452,26 @@ function LogoSection({
         </div>
 
         <div className="flex flex-col gap-2">
-          <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-brand-500 px-4 py-2 text-xs font-semibold hover:bg-brand-600" style={{ color: "var(--color-button-text)" }}>
-            {uploading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Upload className="h-3.5 w-3.5" />}
-            {uploading ? "Enviando…" : logoDataUrl ? "Trocar logo" : "Enviar logo"}
+          <label
+            className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-brand-500 px-4 py-2 text-xs font-semibold hover:bg-brand-600"
+            style={{ color: "var(--color-button-text)" }}
+          >
+            {uploading ? (
+              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+            ) : (
+              <Upload className="h-3.5 w-3.5" />
+            )}
+            {uploading
+              ? "Enviando…"
+              : logoDataUrl
+                ? "Trocar logo"
+                : "Enviar logo"}
             <input
               type="file"
               accept="image/png,image/svg+xml,image/jpeg,image/webp"
-              onChange={(e) => e.target.files?.[0] && handleFile(e.target.files[0])}
+              onChange={(e) =>
+                e.target.files?.[0] && handleFile(e.target.files[0])
+              }
               className="hidden"
               disabled={uploading}
             />

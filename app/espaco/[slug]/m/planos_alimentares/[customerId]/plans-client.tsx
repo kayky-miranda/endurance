@@ -41,7 +41,13 @@ function planToRows(plan: MealPlanFull): EditorRow[] {
   const rows: EditorRow[] = [];
   for (const m of plan.meals)
     for (const it of m.items)
-      rows.push({ key: `r${rowSeq++}`, meal: m.meal, food: it.food, amount: it.amount, notes: it.notes });
+      rows.push({
+        key: `r${rowSeq++}`,
+        meal: m.meal,
+        food: it.food,
+        amount: it.amount,
+        notes: it.notes,
+      });
   return rows.length ? rows : [newRow()];
 }
 
@@ -115,8 +121,8 @@ export default function PlansClient({
       {plans.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-slate-300 bg-white px-6 py-14 text-center dark:border-ink-700 dark:bg-ink-900">
           <p className="text-sm text-slate-500 dark:text-slate-400">
-            Nenhum plano ainda. Clique em <strong>Novo plano</strong> para montar
-            o primeiro cardápio.
+            Nenhum plano ainda. Clique em <strong>Novo plano</strong> para
+            montar o primeiro cardápio.
           </p>
         </div>
       ) : (
@@ -173,7 +179,9 @@ export default function PlansClient({
                             p.id,
                           )
                         }
-                        aria-label={p.active ? "Arquivar plano" : "Ativar plano"}
+                        aria-label={
+                          p.active ? "Arquivar plano" : "Ativar plano"
+                        }
                         className="grid h-8 w-8 place-items-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-brand-500 dark:hover:bg-ink-800"
                       >
                         {p.active ? (
@@ -184,7 +192,12 @@ export default function PlansClient({
                       </button>
                       <button
                         onClick={() => {
-                          if (!confirm("Remover este plano? O histórico é preservado.")) return;
+                          if (
+                            !confirm(
+                              "Remover este plano? O histórico é preservado.",
+                            )
+                          )
+                            return;
                           quickAction(
                             () => deletePlanAction({ id: p.id, customerId }),
                             p.id,
@@ -213,10 +226,14 @@ export default function PlansClient({
                             {it.food}
                           </span>
                           {it.amount && (
-                            <span className="text-slate-400">— {it.amount}</span>
+                            <span className="text-slate-400">
+                              — {it.amount}
+                            </span>
                           )}
                           {it.notes && (
-                            <span className="text-xs text-slate-400">({it.notes})</span>
+                            <span className="text-xs text-slate-400">
+                              ({it.notes})
+                            </span>
                           )}
                         </li>
                       ))}
@@ -254,10 +271,14 @@ function PlanEditor({
   );
 
   function update(key: string, patch: Partial<EditorRow>) {
-    setRows((prev) => prev.map((r) => (r.key === key ? { ...r, ...patch } : r)));
+    setRows((prev) =>
+      prev.map((r) => (r.key === key ? { ...r, ...patch } : r)),
+    );
   }
   function removeRow(key: string) {
-    setRows((prev) => (prev.length > 1 ? prev.filter((r) => r.key !== key) : prev));
+    setRows((prev) =>
+      prev.length > 1 ? prev.filter((r) => r.key !== key) : prev,
+    );
   }
   function addRow() {
     setRows((prev) => [...prev, newRow(prev[prev.length - 1]?.meal)]);

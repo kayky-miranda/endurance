@@ -1,12 +1,7 @@
 import "server-only";
 import { prisma } from "@/lib/db";
 import { money } from "./money";
-import {
-  PAGE_SIZE,
-  clampPage,
-  pageMeta,
-  type PageMeta,
-} from "./pagination";
+import { PAGE_SIZE, clampPage, pageMeta, type PageMeta } from "./pagination";
 
 export type Segment = "novo" | "ativo" | "em_risco" | "inativo";
 
@@ -76,7 +71,9 @@ export async function getCustomerInsights(
     const lastDays = Math.floor((now - last.getTime()) / DAY);
     // Intervalo médio entre compras = (última − primeira) / (n − 1).
     const avgInterval =
-      orders >= 2 ? (last.getTime() - first.getTime()) / DAY / (orders - 1) : null;
+      orders >= 2
+        ? (last.getTime() - first.getTime()) / DAY / (orders - 1)
+        : null;
     const segment: Segment =
       lastDays <= 30 ? "ativo" : lastDays <= 60 ? "em_risco" : "inativo";
     return {
@@ -165,7 +162,10 @@ export async function getCustomerInsights(
   });
 
   const isRow = (r: CustomerRow | null): r is CustomerRow => r !== null;
-  const customers = [...pageBuyers.map(buyerRow).filter(isRow), ...novos.map(novoRow)];
+  const customers = [
+    ...pageBuyers.map(buyerRow).filter(isRow),
+    ...novos.map(novoRow),
+  ];
   const dueTop = dueTopStats.map(buyerRow).filter(isRow);
 
   return {

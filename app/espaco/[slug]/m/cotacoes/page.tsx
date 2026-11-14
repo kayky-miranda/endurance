@@ -25,7 +25,8 @@ export default async function CotacoesPage({
 }) {
   const { slug } = await params;
   const sp = await searchParams;
-  const { mod, session, denied, planLocked, planFeature, requiredPlan } = await loadModule(slug, "cotacoes");
+  const { mod, session, denied, planLocked, planFeature, requiredPlan } =
+    await loadModule(slug, "cotacoes");
   if (denied) return <DeniedModule slug={slug} mod={mod} />;
   if (planLocked && planFeature)
     return (
@@ -39,7 +40,11 @@ export default async function CotacoesPage({
   if (!session) {
     return (
       <div className="space-y-6">
-        <ModuleHeader slug={slug} label={mod.label} description={mod.description} />
+        <ModuleHeader
+          slug={slug}
+          label={mod.label}
+          description={mod.description}
+        />
         <EmptyCard>Sessão expirada.</EmptyCard>
       </div>
     );
@@ -53,7 +58,11 @@ export default async function CotacoesPage({
 
   return (
     <div className="space-y-6">
-      <ModuleHeader slug={slug} label={mod.label} description={mod.description} />
+      <ModuleHeader
+        slug={slug}
+        label={mod.label}
+        description={mod.description}
+      />
       <div className="grid gap-4 sm:grid-cols-3">
         <KpiCard
           icon={GitCompare}

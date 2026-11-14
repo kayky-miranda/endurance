@@ -25,7 +25,11 @@ export default async function RecebimentoPage({
   if (!session) {
     return (
       <div className="space-y-6">
-        <ModuleHeader slug={slug} label={mod.label} description={mod.description} />
+        <ModuleHeader
+          slug={slug}
+          label={mod.label}
+          description={mod.description}
+        />
         <EmptyCard>Sessão expirada.</EmptyCard>
       </div>
     );
@@ -37,7 +41,11 @@ export default async function RecebimentoPage({
 
   return (
     <div className="space-y-6">
-      <ModuleHeader slug={slug} label={mod.label} description={mod.description} />
+      <ModuleHeader
+        slug={slug}
+        label={mod.label}
+        description={mod.description}
+      />
       <div className="grid gap-4 sm:grid-cols-3">
         <KpiCard
           icon={Truck}

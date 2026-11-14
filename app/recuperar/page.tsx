@@ -13,13 +13,17 @@ export default function RecuperarPage() {
           Recuperar senha
         </h1>
         <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-          Informe o e-mail da sua conta e enviaremos um link para criar uma nova senha.
+          Informe o e-mail da sua conta e enviaremos um link para criar uma nova
+          senha.
         </p>
         <div className="mt-6">
           <RecuperarForm />
         </div>
         <p className="mt-6 text-center text-xs text-slate-400">
-          <a href="/entrar" className="underline underline-offset-2 hover:text-slate-600">
+          <a
+            href="/entrar"
+            className="underline underline-offset-2 hover:text-slate-600"
+          >
             Voltar ao login
           </a>
         </p>

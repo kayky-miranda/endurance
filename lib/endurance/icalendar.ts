@@ -50,7 +50,9 @@ function fold(line: string): string {
 }
 
 export function buildIcs(event: IcsEvent): string {
-  const dur = Number.isFinite(event.durationMin) ? Math.max(1, event.durationMin) : 30;
+  const dur = Number.isFinite(event.durationMin)
+    ? Math.max(1, event.durationMin)
+    : 30;
   const end = new Date(event.start.getTime() + dur * 60_000);
   const stamp = event.stamp ?? new Date();
 
@@ -66,7 +68,9 @@ export function buildIcs(event: IcsEvent): string {
     `DTSTART:${toUtcStamp(event.start)}`,
     `DTEND:${toUtcStamp(end)}`,
     `SUMMARY:${escapeText(event.summary)}`,
-    ...(event.description ? [`DESCRIPTION:${escapeText(event.description)}`] : []),
+    ...(event.description
+      ? [`DESCRIPTION:${escapeText(event.description)}`]
+      : []),
     ...(event.location ? [`LOCATION:${escapeText(event.location)}`] : []),
     "END:VEVENT",
     "END:VCALENDAR",
@@ -77,12 +81,13 @@ export function buildIcs(event: IcsEvent): string {
 
 /** Nome de arquivo seguro para o .ics a partir de um rótulo livre. */
 export function icsFilename(label: string): string {
-  const slug = (label || "atendimento")
-    .normalize("NFD")
-    .replace(/[̀-ͯ]/g, "")
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "")
-    .slice(0, 40) || "atendimento";
+  const slug =
+    (label || "atendimento")
+      .normalize("NFD")
+      .replace(/[̀-ͯ]/g, "")
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-+|-+$/g, "")
+      .slice(0, 40) || "atendimento";
   return `${slug}.ics`;
 }

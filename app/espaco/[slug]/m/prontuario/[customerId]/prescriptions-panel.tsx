@@ -14,7 +14,10 @@ import {
   Search,
 } from "lucide-react";
 import type { ProfessionalOption } from "@/lib/endurance/agenda";
-import type { PrescriptionSummary, PrescriptionFull } from "@/lib/endurance/prescriptions";
+import type {
+  PrescriptionSummary,
+  PrescriptionFull,
+} from "@/lib/endurance/prescriptions";
 import type { CidCode } from "@/lib/endurance/cid";
 import {
   savePrescriptionAction,
@@ -31,7 +34,12 @@ interface ItemRow {
 }
 
 let seq = 0;
-const mkRow = (): ItemRow => ({ key: `m${seq++}`, medication: "", dosage: "", quantity: "" });
+const mkRow = (): ItemRow => ({
+  key: `m${seq++}`,
+  medication: "",
+  dosage: "",
+  quantity: "",
+});
 
 export default function PrescriptionsPanel({
   slug,
@@ -112,7 +120,9 @@ export default function PrescriptionsPanel({
       )}
 
       {prescriptions.length === 0 ? (
-        <p className="py-4 text-center text-sm text-slate-400">Nenhuma receita emitida.</p>
+        <p className="py-4 text-center text-sm text-slate-400">
+          Nenhuma receita emitida.
+        </p>
       ) : (
         <ul className="mt-3 divide-y divide-slate-100 dark:divide-ink-800">
           {prescriptions.map((p) => (
@@ -123,7 +133,9 @@ export default function PrescriptionsPanel({
                   {p.itemsCount} medicamento{p.itemsCount === 1 ? "" : "s"}
                 </p>
                 <p className="truncate text-xs text-slate-400">
-                  {[p.professional, p.cid ? `CID ${p.cid}` : ""].filter(Boolean).join(" · ") || "—"}
+                  {[p.professional, p.cid ? `CID ${p.cid}` : ""]
+                    .filter(Boolean)
+                    .join(" · ") || "—"}
                 </p>
               </div>
               {pendingId === p.id ? (
@@ -139,10 +151,18 @@ export default function PrescriptionsPanel({
                   >
                     <Printer className="h-3.5 w-3.5" />
                   </a>
-                  <button onClick={() => openEdit(p.id)} aria-label="Editar receita" className="grid h-8 w-8 place-items-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-brand-500 dark:hover:bg-ink-800">
+                  <button
+                    onClick={() => openEdit(p.id)}
+                    aria-label="Editar receita"
+                    className="grid h-8 w-8 place-items-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-brand-500 dark:hover:bg-ink-800"
+                  >
                     <Pencil className="h-3.5 w-3.5" />
                   </button>
-                  <button onClick={() => remove(p.id)} aria-label="Remover receita" className="grid h-8 w-8 place-items-center rounded-lg text-slate-400 hover:bg-rose-50 hover:text-rose-500 dark:hover:bg-rose-500/10">
+                  <button
+                    onClick={() => remove(p.id)}
+                    aria-label="Remover receita"
+                    className="grid h-8 w-8 place-items-center rounded-lg text-slate-400 hover:bg-rose-50 hover:text-rose-500 dark:hover:bg-rose-500/10"
+                  >
                     <Trash2 className="h-3.5 w-3.5" />
                   </button>
                 </>
@@ -171,20 +191,35 @@ function PrescriptionEditor({
   const [busy, startTransition] = useTransition();
   const [error, setError] = useState("");
   const [professionalId, setProfessionalId] = useState(""); // seleção só define snapshot ao salvar
-  const [professionalCouncil, setProfessionalCouncil] = useState(prescription?.professionalCouncil ?? "");
+  const [professionalCouncil, setProfessionalCouncil] = useState(
+    prescription?.professionalCouncil ?? "",
+  );
   const [cid, setCid] = useState(prescription?.cid ?? "");
-  const [cidDescription, setCidDescription] = useState(prescription?.cidDescription ?? "");
-  const [instructions, setInstructions] = useState(prescription?.instructions ?? "");
+  const [cidDescription, setCidDescription] = useState(
+    prescription?.cidDescription ?? "",
+  );
+  const [instructions, setInstructions] = useState(
+    prescription?.instructions ?? "",
+  );
   const [rows, setRows] = useState<ItemRow[]>(
     prescription && prescription.items.length
-      ? prescription.items.map((it) => ({ key: `m${seq++}`, medication: it.medication, dosage: it.dosage, quantity: it.quantity }))
+      ? prescription.items.map((it) => ({
+          key: `m${seq++}`,
+          medication: it.medication,
+          dosage: it.dosage,
+          quantity: it.quantity,
+        }))
       : [mkRow()],
   );
 
   const update = (key: string, patch: Partial<ItemRow>) =>
-    setRows((prev) => prev.map((r) => (r.key === key ? { ...r, ...patch } : r)));
+    setRows((prev) =>
+      prev.map((r) => (r.key === key ? { ...r, ...patch } : r)),
+    );
   const removeRow = (key: string) =>
-    setRows((prev) => (prev.length > 1 ? prev.filter((r) => r.key !== key) : prev));
+    setRows((prev) =>
+      prev.length > 1 ? prev.filter((r) => r.key !== key) : prev,
+    );
   const addRow = () => setRows((prev) => [...prev, mkRow()]);
 
   function submit() {
@@ -199,7 +234,11 @@ function PrescriptionEditor({
         cid,
         cidDescription,
         instructions,
-        items: rows.map((r) => ({ medication: r.medication, dosage: r.dosage, quantity: r.quantity })),
+        items: rows.map((r) => ({
+          medication: r.medication,
+          dosage: r.dosage,
+          quantity: r.quantity,
+        })),
       });
       if (res.ok) onSaved();
       else setError(res.error);
@@ -213,9 +252,14 @@ function PrescriptionEditor({
     <section className="rounded-2xl border border-slate-200 bg-white p-5 dark:border-ink-700 dark:bg-ink-900">
       <div className="mb-3 flex items-center justify-between">
         <h2 className="flex items-center gap-2 text-sm font-semibold text-slate-800 dark:text-slate-100">
-          <Pill className="h-4 w-4 text-brand-500" /> {prescription ? "Editar receita" : "Nova receita"}
+          <Pill className="h-4 w-4 text-brand-500" />{" "}
+          {prescription ? "Editar receita" : "Nova receita"}
         </h2>
-        <button onClick={onClose} aria-label="Fechar" className="grid h-8 w-8 place-items-center rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-ink-800">
+        <button
+          onClick={onClose}
+          aria-label="Fechar"
+          className="grid h-8 w-8 place-items-center rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-ink-800"
+        >
           <X className="h-4 w-4" />
         </button>
       </div>
@@ -234,21 +278,37 @@ function PrescriptionEditor({
             className={`mt-1 w-full ${inputCls}`}
           >
             <option value="">
-              {prescription?.professional ? `Manter (${prescription.professional})` : "— (você)"}
+              {prescription?.professional
+                ? `Manter (${prescription.professional})`
+                : "— (você)"}
             </option>
             {professionals.map((p) => (
-              <option key={p.id} value={p.id}>{p.name}</option>
+              <option key={p.id} value={p.id}>
+                {p.name}
+              </option>
             ))}
           </select>
         </label>
         <label className="block text-xs font-medium text-slate-500">
           Registro (CRM/CRN/CRP)
-          <input value={professionalCouncil} onChange={(e) => setProfessionalCouncil(e.target.value)} placeholder="CRM-SP 123456" className={`mt-1 w-full ${inputCls}`} />
+          <input
+            value={professionalCouncil}
+            onChange={(e) => setProfessionalCouncil(e.target.value)}
+            placeholder="CRM-SP 123456"
+            className={`mt-1 w-full ${inputCls}`}
+          />
         </label>
       </div>
 
       <div className="mt-3">
-        <CidPicker code={cid} description={cidDescription} onPick={(c, d) => { setCid(c); setCidDescription(d); }} />
+        <CidPicker
+          code={cid}
+          description={cidDescription}
+          onPick={(c, d) => {
+            setCid(c);
+            setCidDescription(d);
+          }}
+        />
       </div>
 
       {/* Itens */}
@@ -261,24 +321,58 @@ function PrescriptionEditor({
         </div>
         <ul className="space-y-2">
           {rows.map((r) => (
-            <li key={r.key} className="grid grid-cols-1 gap-2 sm:grid-cols-[1fr_1fr_7rem_2rem] sm:items-center">
-              <input value={r.medication} onChange={(e) => update(r.key, { medication: e.target.value })} placeholder="Ex.: Amoxicilina 500mg" aria-label="Medicamento" className={inputCls} />
-              <input value={r.dosage} onChange={(e) => update(r.key, { dosage: e.target.value })} placeholder="1 cp 8/8h por 7 dias" aria-label="Posologia" className={inputCls} />
-              <input value={r.quantity} onChange={(e) => update(r.key, { quantity: e.target.value })} placeholder="1 caixa" aria-label="Quantidade" className={inputCls} />
-              <button onClick={() => removeRow(r.key)} disabled={rows.length === 1} aria-label="Remover item" className="grid h-8 w-8 place-items-center justify-self-start rounded-lg text-slate-400 hover:bg-rose-50 hover:text-rose-500 disabled:opacity-30 dark:hover:bg-rose-500/10">
+            <li
+              key={r.key}
+              className="grid grid-cols-1 gap-2 sm:grid-cols-[1fr_1fr_7rem_2rem] sm:items-center"
+            >
+              <input
+                value={r.medication}
+                onChange={(e) => update(r.key, { medication: e.target.value })}
+                placeholder="Ex.: Amoxicilina 500mg"
+                aria-label="Medicamento"
+                className={inputCls}
+              />
+              <input
+                value={r.dosage}
+                onChange={(e) => update(r.key, { dosage: e.target.value })}
+                placeholder="1 cp 8/8h por 7 dias"
+                aria-label="Posologia"
+                className={inputCls}
+              />
+              <input
+                value={r.quantity}
+                onChange={(e) => update(r.key, { quantity: e.target.value })}
+                placeholder="1 caixa"
+                aria-label="Quantidade"
+                className={inputCls}
+              />
+              <button
+                onClick={() => removeRow(r.key)}
+                disabled={rows.length === 1}
+                aria-label="Remover item"
+                className="grid h-8 w-8 place-items-center justify-self-start rounded-lg text-slate-400 hover:bg-rose-50 hover:text-rose-500 disabled:opacity-30 dark:hover:bg-rose-500/10"
+              >
                 <Trash2 className="h-3.5 w-3.5" />
               </button>
             </li>
           ))}
         </ul>
-        <button onClick={addRow} className="mt-3 inline-flex items-center gap-1.5 rounded-lg border border-dashed border-slate-300 px-3 py-1.5 text-xs font-medium text-slate-500 hover:border-brand-400 hover:text-brand-500 dark:border-ink-600">
+        <button
+          onClick={addRow}
+          className="mt-3 inline-flex items-center gap-1.5 rounded-lg border border-dashed border-slate-300 px-3 py-1.5 text-xs font-medium text-slate-500 hover:border-brand-400 hover:text-brand-500 dark:border-ink-600"
+        >
           <Plus className="h-3.5 w-3.5" /> Adicionar medicamento
         </button>
       </div>
 
       <label className="mt-3 block text-xs font-medium text-slate-500">
         Orientações gerais
-        <textarea value={instructions} onChange={(e) => setInstructions(e.target.value)} rows={2} className={`mt-1 w-full ${inputCls} resize-y`} />
+        <textarea
+          value={instructions}
+          onChange={(e) => setInstructions(e.target.value)}
+          rows={2}
+          className={`mt-1 w-full ${inputCls} resize-y`}
+        />
       </label>
 
       {error && (
@@ -288,10 +382,17 @@ function PrescriptionEditor({
       )}
 
       <div className="mt-4 flex items-center justify-end gap-2">
-        <button onClick={onClose} className="rounded-xl px-4 py-2.5 text-sm font-semibold text-slate-500 hover:text-slate-700 dark:hover:text-slate-300">
+        <button
+          onClick={onClose}
+          className="rounded-xl px-4 py-2.5 text-sm font-semibold text-slate-500 hover:text-slate-700 dark:hover:text-slate-300"
+        >
           Cancelar
         </button>
-        <button onClick={submit} disabled={busy} className="inline-flex items-center gap-2 rounded-xl bg-brand-500 px-5 py-2.5 text-sm font-semibold text-ink-950 hover:bg-brand-400 disabled:opacity-40">
+        <button
+          onClick={submit}
+          disabled={busy}
+          className="inline-flex items-center gap-2 rounded-xl bg-brand-500 px-5 py-2.5 text-sm font-semibold text-ink-950 hover:bg-brand-400 disabled:opacity-40"
+        >
           {busy && <Loader2 className="h-4 w-4 animate-spin" />}
           {prescription ? "Salvar receita" : "Emitir receita"}
         </button>
@@ -334,7 +435,12 @@ export function CidPicker({
     }, 200);
   }
 
-  useEffect(() => () => { if (timer.current) clearTimeout(timer.current); }, []);
+  useEffect(
+    () => () => {
+      if (timer.current) clearTimeout(timer.current);
+    },
+    [],
+  );
 
   return (
     <label className="relative block text-xs font-medium text-slate-500">
@@ -363,8 +469,12 @@ export function CidPicker({
                 }}
                 className="flex w-full items-start gap-2 px-3 py-2 text-left text-sm hover:bg-slate-50 dark:hover:bg-ink-800"
               >
-                <span className="shrink-0 rounded bg-brand-500/10 px-1.5 py-0.5 text-xs font-semibold text-brand-600 dark:text-brand-300">{c.code}</span>
-                <span className="text-slate-600 dark:text-slate-300">{c.description}</span>
+                <span className="shrink-0 rounded bg-brand-500/10 px-1.5 py-0.5 text-xs font-semibold text-brand-600 dark:text-brand-300">
+                  {c.code}
+                </span>
+                <span className="text-slate-600 dark:text-slate-300">
+                  {c.description}
+                </span>
               </button>
             </li>
           ))}

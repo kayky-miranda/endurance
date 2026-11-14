@@ -71,7 +71,11 @@ function segmentOf(orders: number, lastDays: number | null): Segment {
 }
 
 const fmtDate = (d: Date) =>
-  d.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit", year: "numeric" });
+  d.toLocaleDateString("pt-BR", {
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+  });
 
 export async function getCustomerProfile(
   org: string,
@@ -144,7 +148,10 @@ export async function getCustomerProfile(
   const favNames = favRows.map((f) => f.name);
   const favRevenue = favNames.length
     ? await prisma.saleItem.findMany({
-        where: { sale: { organizationId: org, customerId }, name: { in: favNames } },
+        where: {
+          sale: { organizationId: org, customerId },
+          name: { in: favNames },
+        },
         select: { name: true, quantity: true, unitPrice: true },
       })
     : [];
@@ -167,7 +174,9 @@ export async function getCustomerProfile(
     orders,
     totalSpent: round2(totalSpent),
     avgTicket: round2(orders ? totalSpent / orders : 0),
-    firstPurchase: bounds._min.createdAt ? fmtDate(bounds._min.createdAt) : null,
+    firstPurchase: bounds._min.createdAt
+      ? fmtDate(bounds._min.createdAt)
+      : null,
     lastPurchase: last ? fmtDate(last) : null,
     lastDays,
     segment: segmentOf(orders, lastDays),

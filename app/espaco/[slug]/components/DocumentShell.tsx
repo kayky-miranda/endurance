@@ -36,7 +36,11 @@ export interface DocumentShellProps {
 }
 
 const fullDate = (d: Date) =>
-  d.toLocaleDateString("pt-BR", { day: "2-digit", month: "long", year: "numeric" });
+  d.toLocaleDateString("pt-BR", {
+    day: "2-digit",
+    month: "long",
+    year: "numeric",
+  });
 
 export function DocumentShell({
   letterhead: lh,
@@ -92,7 +96,11 @@ export function DocumentShell({
           </p>
           {signature.signatureDataUrl && (
             /* eslint-disable-next-line @next/next/no-img-element -- ver acima */
-            <img src={signature.signatureDataUrl} alt="" className="doc-sign-img" />
+            <img
+              src={signature.signatureDataUrl}
+              alt=""
+              className="doc-sign-img"
+            />
           )}
           <div className="doc-sign-line" />
           <p className="doc-sign-name">{signature.name}</p>

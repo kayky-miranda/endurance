@@ -77,7 +77,8 @@ export const PERMISSIONS: PermissionDef[] = [
   {
     id: "pacientes.manage",
     label: "Cadastro de pacientes",
-    description: "Cadastrar e editar a ficha do paciente, convênio e documentos.",
+    description:
+      "Cadastrar e editar a ficha do paciente, convênio e documentos.",
     group: "Operação",
   },
   {
@@ -252,7 +253,9 @@ export function allPermissionIds(): PermissionId[] {
 /** Mantém só ids de permissão que existem no catálogo (sanitização de entrada). */
 export function sanitizePermissions(ids: string[]): PermissionId[] {
   const valid = new Set<string>(allPermissionIds());
-  return Array.from(new Set(ids.filter((id) => valid.has(id)))) as PermissionId[];
+  return Array.from(
+    new Set(ids.filter((id) => valid.has(id))),
+  ) as PermissionId[];
 }
 
 // ---------------------------------------------------------------------------

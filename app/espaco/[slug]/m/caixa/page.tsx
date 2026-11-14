@@ -23,7 +23,11 @@ export default async function CaixaPage({
 
   return (
     <div className="space-y-6">
-      <ModuleHeader slug={slug} label={mod.label} description={mod.description} />
+      <ModuleHeader
+        slug={slug}
+        label={mod.label}
+        description={mod.description}
+      />
       {!overview ? (
         <EmptyCard>Sessão expirada.</EmptyCard>
       ) : (

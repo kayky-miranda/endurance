@@ -67,7 +67,8 @@ const QR_URLS: Record<string, QrUrls> = {
   // GO migrou para HTTPS em 16/06/2025 (Informe Técnico 2025.003).
   GO: {
     producao: "https://nfeweb.sefaz.go.gov.br/nfeweb/sites/nfce/danfeNFCe",
-    homologacao: "https://nfewebhomolog.sefaz.go.gov.br/nfeweb/sites/nfce/danfeNFCe",
+    homologacao:
+      "https://nfewebhomolog.sefaz.go.gov.br/nfeweb/sites/nfce/danfeNFCe",
   },
   MA: {
     producao: "https://nfce.sefaz.ma.gov.br/portal/consultarNFCe.jsp",
@@ -75,8 +76,10 @@ const QR_URLS: Record<string, QrUrls> = {
   },
   // MG migrou de nfce.fazenda.mg.gov.br para portalsped em 21/03/2022.
   MG: {
-    producao: "https://portalsped.fazenda.mg.gov.br/portalnfce/sistema/qrcode.xhtml",
-    homologacao: "https://portalsped.fazenda.mg.gov.br/portalnfce/sistema/qrcode.xhtml",
+    producao:
+      "https://portalsped.fazenda.mg.gov.br/portalnfce/sistema/qrcode.xhtml",
+    homologacao:
+      "https://portalsped.fazenda.mg.gov.br/portalnfce/sistema/qrcode.xhtml",
   },
   MS: {
     producao: "http://www.dfe.ms.gov.br/nfce/qrcode",
@@ -87,7 +90,8 @@ const QR_URLS: Record<string, QrUrls> = {
     homologacao: "http://homologacao.sefaz.mt.gov.br/nfce/consultanfce",
   },
   PA: {
-    producao: "https://appnfc.sefa.pa.gov.br/portal/view/consultas/nfce/nfceForm.seam",
+    producao:
+      "https://appnfc.sefa.pa.gov.br/portal/view/consultas/nfce/nfceForm.seam",
     homologacao:
       "https://appnfc.sefa.pa.gov.br/portal-homologacao/view/consultas/nfce/nfceForm.seam",
   },

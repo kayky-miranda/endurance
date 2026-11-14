@@ -16,7 +16,8 @@ function hasGeminiKey(): boolean {
 export function selectProvider(): AiProvider | null {
   const explicit = process.env.AI_PROVIDER?.toLowerCase();
   if (explicit === "gemini") return hasGeminiKey() ? "gemini" : null;
-  if (explicit === "anthropic") return process.env.ANTHROPIC_API_KEY ? "anthropic" : null;
+  if (explicit === "anthropic")
+    return process.env.ANTHROPIC_API_KEY ? "anthropic" : null;
   if (hasGeminiKey()) return "gemini";
   if (process.env.ANTHROPIC_API_KEY) return "anthropic";
   return null;

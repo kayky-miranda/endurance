@@ -11,7 +11,10 @@ import {
   ArrowLeftRight,
   History,
 } from "lucide-react";
-import { searchForTransferAction, transferStockAction } from "./transfers-actions";
+import {
+  searchForTransferAction,
+  transferStockAction,
+} from "./transfers-actions";
 
 type Loc = { id: string; name: string; code: string; isDefault: boolean };
 type Found = { id: string; name: string; barcode: string; qty: number };
@@ -41,7 +44,9 @@ export default function TransfersClient({
   const [picked, setPicked] = useState<Found | null>(null);
   const [qty, setQty] = useState("1");
   const [note, setNote] = useState("");
-  const [msg, setMsg] = useState<{ tone: "ok" | "err"; text: string } | null>(null);
+  const [msg, setMsg] = useState<{ tone: "ok" | "err"; text: string } | null>(
+    null,
+  );
   const [busy, startTransition] = useTransition();
 
   const enough = locations.length >= 2;
@@ -84,7 +89,11 @@ export default function TransfersClient({
         setQty("1");
         setNote("");
         router.refresh();
-      } else setMsg({ tone: "err", text: res.error ?? "Não foi possível transferir." });
+      } else
+        setMsg({
+          tone: "err",
+          text: res.error ?? "Não foi possível transferir.",
+        });
     });
   }
 
@@ -122,7 +131,9 @@ export default function TransfersClient({
         {/* Origem → destino */}
         <div className="flex flex-wrap items-end gap-3">
           <label className="min-w-40 flex-1">
-            <span className="mb-1 block text-xs font-medium text-slate-500">De</span>
+            <span className="mb-1 block text-xs font-medium text-slate-500">
+              De
+            </span>
             <select
               value={from}
               onChange={(e) => {
@@ -142,7 +153,9 @@ export default function TransfersClient({
           </label>
           <ArrowRight className="mb-3 h-5 w-5 shrink-0 text-brand-500" />
           <label className="min-w-40 flex-1">
-            <span className="mb-1 block text-xs font-medium text-slate-500">Para</span>
+            <span className="mb-1 block text-xs font-medium text-slate-500">
+              Para
+            </span>
             <select
               value={to}
               onChange={(e) => setTo(e.target.value)}
@@ -167,7 +180,8 @@ export default function TransfersClient({
             onChange={(e) => search(e.target.value)}
             placeholder="Buscar produto por nome, código de barras ou SKU…"
             className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2.5 pl-9 pr-3 text-sm outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/30 dark:border-ink-600 dark:bg-ink-950 dark:text-slate-100"
-           aria-label="Buscar produto por nome, código de barras ou SKU" />
+            aria-label="Buscar produto por nome, código de barras ou SKU"
+          />
           {results.length > 0 && !picked && (
             <div className="absolute z-20 mt-1 max-h-64 w-full overflow-y-auto rounded-xl border border-slate-200 bg-white shadow-xl dark:border-ink-700 dark:bg-ink-900">
               {results.map((p) => (
@@ -222,7 +236,8 @@ export default function TransfersClient({
                 value={note}
                 onChange={(e) => setNote(e.target.value)}
                 placeholder="Ex.: reposição da vitrine"
-                className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm dark:border-ink-600 dark:bg-ink-950 dark:text-slate-100" />
+                className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm dark:border-ink-600 dark:bg-ink-950 dark:text-slate-100"
+              />
             </label>
             <button
               onClick={submit}

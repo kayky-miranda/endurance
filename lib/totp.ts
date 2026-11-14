@@ -88,7 +88,10 @@ const STEP_SECONDS = 30;
 const DIGITS = 6;
 
 /** Gera o código TOTP atual (uso em testes / debug). */
-export function totpCode(secretBase32: string, atMs: number = Date.now()): string {
+export function totpCode(
+  secretBase32: string,
+  atMs: number = Date.now(),
+): string {
   const counter = Math.floor(atMs / 1000 / STEP_SECONDS);
   return hotp(base32Decode(secretBase32), counter, DIGITS);
 }

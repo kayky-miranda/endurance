@@ -21,7 +21,9 @@ export default function PrintSheet({
   statusLabel: string;
 }) {
   const counted = count.items.filter((i) => i.countedQty != null);
-  const divergent = counted.filter((i) => (i.countedQty as number) !== i.systemQty);
+  const divergent = counted.filter(
+    (i) => (i.countedQty as number) !== i.systemQty,
+  );
   const divValue = divergent.reduce(
     (s, i) => s + Math.abs((i.countedQty as number) - i.systemQty) * i.unitCost,
     0,
@@ -76,15 +78,35 @@ export default function PrintSheet({
         </div>
 
         <div className="grid grid-cols-2 gap-x-8 gap-y-1 py-4 text-sm sm:grid-cols-3">
-          <p><span className="text-slate-500">Local:</span> {count.location || "—"}</p>
-          <p><span className="text-slate-500">Responsável:</span> {count.responsibleName || "—"}</p>
-          <p><span className="text-slate-500">Criada por:</span> {count.createdByName}</p>
-          <p><span className="text-slate-500">Aprovada por:</span> {count.approvedByName || "—"}</p>
-          <p><span className="text-slate-500">Itens contados:</span> {counted.length}/{count.items.length}</p>
-          <p><span className="text-slate-500">Divergências:</span> {divergent.length} ({brl(divValue)})</p>
+          <p>
+            <span className="text-slate-500">Local:</span>{" "}
+            {count.location || "—"}
+          </p>
+          <p>
+            <span className="text-slate-500">Responsável:</span>{" "}
+            {count.responsibleName || "—"}
+          </p>
+          <p>
+            <span className="text-slate-500">Criada por:</span>{" "}
+            {count.createdByName}
+          </p>
+          <p>
+            <span className="text-slate-500">Aprovada por:</span>{" "}
+            {count.approvedByName || "—"}
+          </p>
+          <p>
+            <span className="text-slate-500">Itens contados:</span>{" "}
+            {counted.length}/{count.items.length}
+          </p>
+          <p>
+            <span className="text-slate-500">Divergências:</span>{" "}
+            {divergent.length} ({brl(divValue)})
+          </p>
         </div>
         {count.note && (
-          <p className="pb-3 text-sm"><span className="text-slate-500">Observação:</span> {count.note}</p>
+          <p className="pb-3 text-sm">
+            <span className="text-slate-500">Observação:</span> {count.note}
+          </p>
         )}
 
         <table className="w-full border-collapse text-sm">
@@ -100,18 +122,31 @@ export default function PrintSheet({
           </thead>
           <tbody>
             {count.items.map((it) => {
-              const div = it.countedQty == null ? null : it.countedQty - it.systemQty;
+              const div =
+                it.countedQty == null ? null : it.countedQty - it.systemQty;
               return (
                 <tr key={it.id} className="border-b border-slate-100">
                   <td className="py-1.5 pr-2">{it.productName}</td>
-                  <td className="py-1.5 pr-2 font-mono text-xs">{it.barcode || it.sku || "—"}</td>
+                  <td className="py-1.5 pr-2 font-mono text-xs">
+                    {it.barcode || it.sku || "—"}
+                  </td>
                   <td className="py-1.5 pr-2 text-center">{it.systemQty}</td>
-                  <td className="py-1.5 pr-2 text-center font-semibold">{it.countedQty ?? "—"}</td>
-                  <td className={`py-1.5 pr-2 text-center font-semibold ${div ? "text-rose-600" : ""}`}>
-                    {div == null ? "—" : div === 0 ? "0" : `${div > 0 ? "+" : ""}${div}`}
+                  <td className="py-1.5 pr-2 text-center font-semibold">
+                    {it.countedQty ?? "—"}
+                  </td>
+                  <td
+                    className={`py-1.5 pr-2 text-center font-semibold ${div ? "text-rose-600" : ""}`}
+                  >
+                    {div == null
+                      ? "—"
+                      : div === 0
+                        ? "0"
+                        : `${div > 0 ? "+" : ""}${div}`}
                   </td>
                   <td className="py-1.5 text-right">
-                    {div == null || div === 0 ? "—" : brl(Math.abs(div) * it.unitCost)}
+                    {div == null || div === 0
+                      ? "—"
+                      : brl(Math.abs(div) * it.unitCost)}
                   </td>
                 </tr>
               );

@@ -202,7 +202,8 @@ function EditCustomerModal({
               onChange={(e) => setName(e.target.value)}
               placeholder="Nome do cliente"
               className={inputCls}
-             aria-label="Nome do cliente" />
+              aria-label="Nome do cliente"
+            />
           </div>
           <div>
             <label className={labelCls}>Telefone</label>
@@ -211,7 +212,8 @@ function EditCustomerModal({
               onChange={(e) => setPhone(e.target.value)}
               placeholder="(00) 00000-0000"
               className={inputCls}
-             aria-label="(00) 00000-0000" />
+              aria-label="(00) 00000-0000"
+            />
           </div>
           <div>
             <label className={labelCls}>E-mail</label>
@@ -221,7 +223,8 @@ function EditCustomerModal({
               onChange={(e) => setEmail(e.target.value)}
               placeholder="cliente@email.com"
               className={inputCls}
-             aria-label="cliente@email.com" />
+              aria-label="cliente@email.com"
+            />
           </div>
           <div>
             <label className={labelCls}>CPF / CNPJ</label>
@@ -230,11 +233,10 @@ function EditCustomerModal({
               onChange={(e) => setDocument(e.target.value)}
               placeholder="Documento (opcional)"
               className={inputCls}
-             aria-label="Documento (opcional)" />
+              aria-label="Documento (opcional)"
+            />
           </div>
-          {error && (
-            <p className="text-xs font-medium text-red-500">{error}</p>
-          )}
+          {error && <p className="text-xs font-medium text-red-500">{error}</p>}
         </div>
 
         <div className="flex justify-end gap-2 border-t border-slate-200 px-5 py-4 dark:border-ink-700">

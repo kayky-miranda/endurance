@@ -25,8 +25,12 @@ export default function ConfiguracoesClient() {
 
   return (
     <section className="rounded-2xl border border-slate-200 bg-white p-5 dark:border-ink-700 dark:bg-ink-900">
-      <h2 className="text-sm font-semibold text-slate-800 dark:text-slate-100">Aparência</h2>
-      <p className="mt-1 text-xs text-slate-500">Escolha como o painel é exibido.</p>
+      <h2 className="text-sm font-semibold text-slate-800 dark:text-slate-100">
+        Aparência
+      </h2>
+      <p className="mt-1 text-xs text-slate-500">
+        Escolha como o painel é exibido.
+      </p>
 
       <div className="mt-4 grid grid-cols-2 gap-3">
         <ThemeCard
@@ -45,7 +49,9 @@ export default function ConfiguracoesClient() {
 
       <div className="mt-5 flex items-center justify-between border-t border-slate-100 pt-4 text-sm dark:border-ink-800">
         <span className="text-slate-500">Idioma</span>
-        <span className="text-slate-800 dark:text-slate-200">Português (Brasil)</span>
+        <span className="text-slate-800 dark:text-slate-200">
+          Português (Brasil)
+        </span>
       </div>
     </section>
   );

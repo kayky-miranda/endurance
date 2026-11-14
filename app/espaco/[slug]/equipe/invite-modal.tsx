@@ -53,7 +53,10 @@ export default function InviteModal({
             <div className="grid h-8 w-8 place-items-center rounded-lg bg-brand-500/15 text-brand-500">
               <Mail className="h-4 w-4" />
             </div>
-            <h3 id="invite-title" className="text-base font-bold text-slate-900 dark:text-white">
+            <h3
+              id="invite-title"
+              className="text-base font-bold text-slate-900 dark:text-white"
+            >
               Convidar membro
             </h3>
           </div>
@@ -66,7 +69,8 @@ export default function InviteModal({
         </div>
 
         <p className="text-xs text-slate-500">
-          Enviamos um link mágico por e-mail. O convidado define a própria senha — você não precisa criar nem compartilhar nenhuma.
+          Enviamos um link mágico por e-mail. O convidado define a própria senha
+          — você não precisa criar nem compartilhar nenhuma.
         </p>
 
         {sent ? (
@@ -76,7 +80,8 @@ export default function InviteModal({
               Convite enviado
             </div>
             <p className="mt-1 text-sm text-emerald-800 dark:text-emerald-200">
-              O link expira em 7 dias. Você pode acompanhar e reenviar na aba “Convites pendentes”.
+              O link expira em 7 dias. Você pode acompanhar e reenviar na aba
+              “Convites pendentes”.
             </p>
             <div className="mt-4 flex justify-end gap-2">
               <button
@@ -106,7 +111,8 @@ export default function InviteModal({
                 required
                 autoFocus
                 placeholder="convidado@empresa.com"
-                className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm focus:border-brand-500 focus:outline-none dark:border-ink-700 dark:bg-ink-800 dark:text-white" />
+                className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm focus:border-brand-500 focus:outline-none dark:border-ink-700 dark:bg-ink-800 dark:text-white"
+              />
             </label>
 
             <label className="block">
@@ -150,7 +156,11 @@ export default function InviteModal({
                 disabled={loading || !email}
                 className="inline-flex items-center gap-2 rounded-xl bg-brand-500 px-4 py-2 text-sm font-semibold text-ink-950 hover:bg-brand-400 disabled:opacity-50"
               >
-                {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
+                {loading ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <Send className="h-4 w-4" />
+                )}
                 {loading ? "Enviando…" : "Enviar convite"}
               </button>
             </div>

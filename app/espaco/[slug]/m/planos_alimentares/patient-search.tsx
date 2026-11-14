@@ -71,7 +71,9 @@ export default function PatientSearch({ slug }: { slug: string }) {
                   }
                   className="flex w-full items-center justify-between px-3 py-2.5 text-left text-sm hover:bg-slate-50 dark:hover:bg-ink-800"
                 >
-                  <span className="text-slate-700 dark:text-slate-200">{h.name}</span>
+                  <span className="text-slate-700 dark:text-slate-200">
+                    {h.name}
+                  </span>
                   <span className="text-xs text-slate-400">{h.phone}</span>
                 </button>
               </li>

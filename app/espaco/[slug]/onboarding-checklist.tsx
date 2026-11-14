@@ -27,9 +27,15 @@ export default async function OnboardingChecklist({
   emailVerified: boolean;
 }) {
   const [hasBrandKit, userCount, productCount, saleCount] = await Promise.all([
-    prisma.brandKit.findUnique({ where: { organizationId: orgId }, select: { id: true } }),
+    prisma.brandKit.findUnique({
+      where: { organizationId: orgId },
+      select: { id: true },
+    }),
     prisma.user.count({
-      where: { organizationId: orgId, status: { notIn: ["blocked", "deleted"] } },
+      where: {
+        organizationId: orgId,
+        status: { notIn: ["blocked", "deleted"] },
+      },
     }),
     prisma.product.count({ where: { organizationId: orgId } }),
     prisma.sale.count({ where: { organizationId: orgId } }),

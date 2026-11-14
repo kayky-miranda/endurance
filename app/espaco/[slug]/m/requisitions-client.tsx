@@ -34,7 +34,8 @@ import {
 
 const inputCls =
   "w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm text-slate-800 outline-none transition focus:border-brand-500 focus:ring-2 focus:ring-brand-500/30 dark:border-ink-600 dark:bg-ink-950 dark:text-slate-100";
-const labelCls = "mb-1 block text-xs font-medium text-slate-500 dark:text-slate-400";
+const labelCls =
+  "mb-1 block text-xs font-medium text-slate-500 dark:text-slate-400";
 
 const brl = (n: number) =>
   n.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
@@ -147,7 +148,9 @@ export default function RequisitionsClient({
   }
 
   function updateItem(i: number, patch: Partial<ItemDraft>) {
-    setItems((arr) => arr.map((it, idx) => (idx === i ? { ...it, ...patch } : it)));
+    setItems((arr) =>
+      arr.map((it, idx) => (idx === i ? { ...it, ...patch } : it)),
+    );
   }
   function onPickProduct(i: number, productId: string) {
     const p = products.find((x) => x.id === productId);
@@ -177,7 +180,8 @@ export default function RequisitionsClient({
         productId: it.productId || null,
         name: it.name,
         quantity: parseInt(it.quantity, 10) || 0,
-        estimatedUnitCost: parseFloat(it.estimatedUnitCost.replace(",", ".")) || 0,
+        estimatedUnitCost:
+          parseFloat(it.estimatedUnitCost.replace(",", ".")) || 0,
         priority: it.priority,
         justification: it.justification,
       })),
@@ -254,7 +258,9 @@ export default function RequisitionsClient({
               <ClipboardList className="h-6 w-6" />
             </div>
             <p className="mt-3 text-sm font-medium text-slate-700 dark:text-slate-200">
-              {status ? "Nenhuma solicitação neste status" : "Nenhuma solicitação ainda"}
+              {status
+                ? "Nenhuma solicitação neste status"
+                : "Nenhuma solicitação ainda"}
             </p>
             <p className="mt-1 text-xs text-slate-500">
               Crie a primeira requisição de materiais.
@@ -332,7 +338,11 @@ export default function RequisitionsClient({
                 Cancelar
               </button>
               <button onClick={save} disabled={busy} className={btnPrimary}>
-                {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />}
+                {busy ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <Plus className="h-4 w-4" />
+                )}
                 {editId ? "Salvar" : "Criar solicitação"}
               </button>
             </>
@@ -345,7 +355,8 @@ export default function RequisitionsClient({
                 className={inputCls}
                 value={costCenterId}
                 onChange={(e) => setCostCenterId(e.target.value)}
-               aria-label="Centro de custo" >
+                aria-label="Centro de custo"
+              >
                 <option value="">— Sem centro de custo —</option>
                 {costCenters
                   .filter((c) => c.active || c.id === costCenterId)
@@ -356,9 +367,7 @@ export default function RequisitionsClient({
                     </option>
                   ))}
               </select>
-              {canManage && (
-                <CostCenterAdd onAdded={() => router.refresh()} />
-              )}
+              {canManage && <CostCenterAdd onAdded={() => router.refresh()} />}
             </div>
             <div>
               <label className={labelCls}>Prioridade</label>
@@ -366,7 +375,8 @@ export default function RequisitionsClient({
                 className={inputCls}
                 value={priority}
                 onChange={(e) => setPriority(e.target.value)}
-               aria-label="Prioridade" >
+                aria-label="Prioridade"
+              >
                 {PRIORITY_OPTS.map((p) => (
                   <option key={p.id} value={p.id}>
                     {p.label}
@@ -380,7 +390,8 @@ export default function RequisitionsClient({
                 className={`${inputCls} min-h-14`}
                 value={note}
                 onChange={(e) => setNote(e.target.value)}
-               aria-label="Observações" />
+                aria-label="Observações"
+              />
             </div>
           </div>
 
@@ -418,14 +429,18 @@ export default function RequisitionsClient({
                       value={it.name}
                       onChange={(e) => updateItem(i, { name: e.target.value })}
                       placeholder="Descrição do item"
-                     aria-label="Descrição do item" />
+                      aria-label="Descrição do item"
+                    />
                     <input
                       className={inputCls}
                       value={it.quantity}
-                      onChange={(e) => updateItem(i, { quantity: e.target.value })}
+                      onChange={(e) =>
+                        updateItem(i, { quantity: e.target.value })
+                      }
                       inputMode="numeric"
                       placeholder="Quantidade"
-                     aria-label="Quantidade" />
+                      aria-label="Quantidade"
+                    />
                     <input
                       className={inputCls}
                       value={it.estimatedUnitCost}
@@ -434,12 +449,15 @@ export default function RequisitionsClient({
                       }
                       inputMode="decimal"
                       placeholder="Custo unit. estimado"
-                     aria-label="Custo unit. estimado" />
+                      aria-label="Custo unit. estimado"
+                    />
                     <select
                       className={inputCls}
                       value={it.priority}
                       aria-label="Prioridade do item"
-                      onChange={(e) => updateItem(i, { priority: e.target.value })}
+                      onChange={(e) =>
+                        updateItem(i, { priority: e.target.value })
+                      }
                     >
                       {PRIORITY_OPTS.map((p) => (
                         <option key={p.id} value={p.id}>
@@ -454,11 +472,14 @@ export default function RequisitionsClient({
                         updateItem(i, { justification: e.target.value })
                       }
                       placeholder="Justificativa"
-                     aria-label="Justificativa" />
+                      aria-label="Justificativa"
+                    />
                   </div>
                   {items.length > 1 && (
                     <button
-                      onClick={() => setItems(items.filter((_, idx) => idx !== i))}
+                      onClick={() =>
+                        setItems(items.filter((_, idx) => idx !== i))
+                      }
                       className="mt-2 inline-flex items-center gap-1 text-xs text-slate-400 hover:text-red-500"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
@@ -498,7 +519,10 @@ export default function RequisitionsClient({
                       <Trash2 className="h-4 w-4" />
                       Excluir
                     </button>
-                    <button onClick={() => openEdit(detail)} className={btnGhost}>
+                    <button
+                      onClick={() => openEdit(detail)}
+                      className={btnGhost}
+                    >
                       <Pencil className="h-4 w-4" />
                       Editar
                     </button>
@@ -537,11 +561,17 @@ export default function RequisitionsClient({
             <div className="space-y-5">
               <div className="grid grid-cols-2 gap-3 text-sm">
                 <Info label="Solicitante" value={detail.requester || "—"} />
-                <Info label="Centro de custo" value={detail.costCenter || "—"} />
+                <Info
+                  label="Centro de custo"
+                  value={detail.costCenter || "—"}
+                />
                 <Info label="Criada em" value={detail.createdAt} />
                 <Info label="Status" value={reqStatusLabel(detail.status)} />
                 <Info label="Prioridade" value={detail.priority} />
-                <Info label="Total estimado" value={brl(detail.estimatedTotal)} />
+                <Info
+                  label="Total estimado"
+                  value={brl(detail.estimatedTotal)}
+                />
               </div>
               {detail.note && (
                 <p className="rounded-xl bg-slate-50 px-3 py-2.5 text-sm text-slate-600 dark:bg-ink-950 dark:text-slate-300">
@@ -651,8 +681,13 @@ function CostCenterAdd({ onAdded }: { onAdded: () => void }) {
         value={name}
         onChange={(e) => setName(e.target.value)}
         placeholder="Nome do centro de custo"
-       aria-label="Nome do centro de custo" />
-      <button onClick={add} disabled={busy} className="rounded-lg bg-brand-500 px-2.5 text-xs font-semibold text-ink-950">
+        aria-label="Nome do centro de custo"
+      />
+      <button
+        onClick={add}
+        disabled={busy}
+        className="rounded-lg bg-brand-500 px-2.5 text-xs font-semibold text-ink-950"
+      >
         OK
       </button>
     </div>
@@ -672,7 +707,10 @@ function Drawer({
 }) {
   return (
     <div className="fixed inset-0 z-50 flex justify-end">
-      <div className="absolute inset-0 bg-ink-950/40 backdrop-blur-sm" onClick={onClose} />
+      <div
+        className="absolute inset-0 bg-ink-950/40 backdrop-blur-sm"
+        onClick={onClose}
+      />
       <div className="relative flex h-full w-full max-w-xl flex-col bg-white shadow-2xl dark:bg-ink-900">
         <div className="flex items-center justify-between border-b border-slate-100 px-5 py-4 dark:border-ink-800">
           <h2 className="text-base font-semibold text-slate-800 dark:text-slate-100">
@@ -721,7 +759,9 @@ function ReqStatusBadge({ status }: { status: string }) {
     convertida: "bg-brand-500/15 text-brand-600 dark:text-brand-400",
   };
   return (
-    <span className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${map[status] ?? map.aberta}`}>
+    <span
+      className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${map[status] ?? map.aberta}`}
+    >
       {reqStatusLabel(status)}
     </span>
   );
@@ -730,6 +770,7 @@ function ReqStatusBadge({ status }: { status: string }) {
 function ApprovalIcon({ status }: { status: string }) {
   if (status === "aprovado")
     return <CheckCircle2 className="h-4 w-4 text-emerald-500" />;
-  if (status === "rejeitado") return <XCircle className="h-4 w-4 text-red-500" />;
+  if (status === "rejeitado")
+    return <XCircle className="h-4 w-4 text-red-500" />;
   return <Clock className="h-4 w-4 text-amber-500" />;
 }

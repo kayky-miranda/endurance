@@ -53,7 +53,9 @@ export async function suggestCrossSell(
       const user = `Carrinho atual: ${cartProducts
         .map((p) => `${p.name} (${p.category || "sem categoria"})`)
         .join(", ")}\n\nCandidatos:\n${candidates
-        .map((c) => `- id=${c.id} | ${c.name} (${c.category || "—"}) R$${c.price}`)
+        .map(
+          (c) => `- id=${c.id} | ${c.name} (${c.category || "—"}) R$${c.price}`,
+        )
         .join("\n")}`;
 
       for (const model of GEMINI_MODELS) {

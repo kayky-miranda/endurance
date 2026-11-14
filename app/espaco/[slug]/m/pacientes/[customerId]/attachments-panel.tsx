@@ -13,7 +13,10 @@ import {
 } from "lucide-react";
 import { ATTACHMENT_CATEGORIES } from "@/lib/endurance/patient";
 import type { PatientAttachmentRow } from "@/lib/endurance/pacientes";
-import { addAttachmentAction, deleteAttachmentAction } from "../pacientes-actions";
+import {
+  addAttachmentAction,
+  deleteAttachmentAction,
+} from "../pacientes-actions";
 
 const CAT_LABEL = Object.fromEntries(
   ATTACHMENT_CATEGORIES.map((c) => [c.value, c.label]),
@@ -33,7 +36,12 @@ export default function AttachmentsPanel({
   const [adding, setAdding] = useState(false);
   const [pendingId, setPendingId] = useState<string | null>(null);
   const [error, setError] = useState("");
-  const [form, setForm] = useState({ name: "", category: "documento", url: "", notes: "" });
+  const [form, setForm] = useState({
+    name: "",
+    category: "documento",
+    url: "",
+    notes: "",
+  });
 
   function add() {
     setError("");
@@ -103,7 +111,9 @@ export default function AttachmentsPanel({
               className={inputCls}
             >
               {ATTACHMENT_CATEGORIES.map((c) => (
-                <option key={c.value} value={c.value}>{c.label}</option>
+                <option key={c.value} value={c.value}>
+                  {c.label}
+                </option>
               ))}
             </select>
           </div>
@@ -139,7 +149,9 @@ export default function AttachmentsPanel({
       )}
 
       {attachments.length === 0 ? (
-        <p className="py-4 text-center text-sm text-slate-400">Nenhum anexo ainda.</p>
+        <p className="py-4 text-center text-sm text-slate-400">
+          Nenhum anexo ainda.
+        </p>
       ) : (
         <ul className="divide-y divide-slate-100 dark:divide-ink-800">
           {attachments.map((a) => (

@@ -73,11 +73,7 @@ function parseCsv(text: string): string[][] {
 }
 
 const normalize = (s: string) =>
-  s
-    .toLowerCase()
-    .normalize("NFD")
-    .replace(/[̀-ͯ]/g, "")
-    .trim();
+  s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").trim();
 
 export default function CsvImportModal({
   title,
@@ -114,7 +110,9 @@ export default function CsvImportModal({
     const text = await f.text();
     const parsed = parseCsv(text);
     if (parsed.length < 2) {
-      setError("Arquivo vazio ou sem linhas de dados (a 1ª linha deve ser o cabeçalho).");
+      setError(
+        "Arquivo vazio ou sem linhas de dados (a 1ª linha deve ser o cabeçalho).",
+      );
       return;
     }
     if (parsed.length > 5001) {
@@ -210,7 +208,9 @@ export default function CsvImportModal({
               type="file"
               accept=".csv,text/csv"
               className="hidden"
-              onChange={(e) => e.target.files?.[0] && pickFile(e.target.files[0])}
+              onChange={(e) =>
+                e.target.files?.[0] && pickFile(e.target.files[0])
+              }
             />
             <p className="mt-3 rounded-lg bg-slate-50 px-3 py-2 font-mono text-[11px] text-slate-500 dark:bg-ink-950">
               Exemplo: {templateExample}
@@ -264,10 +264,18 @@ export default function CsvImportModal({
                 </thead>
                 <tbody>
                   {dataRows.slice(0, 5).map((r, i) => (
-                    <tr key={i} className="border-b border-slate-50 last:border-0 dark:border-ink-800">
+                    <tr
+                      key={i}
+                      className="border-b border-slate-50 last:border-0 dark:border-ink-800"
+                    >
                       {fields.map((f) => (
-                        <td key={f.key} className="px-3 py-1.5 text-slate-600 dark:text-slate-300">
-                          {mapping[f.key] === undefined ? "—" : r[mapping[f.key]] ?? ""}
+                        <td
+                          key={f.key}
+                          className="px-3 py-1.5 text-slate-600 dark:text-slate-300"
+                        >
+                          {mapping[f.key] === undefined
+                            ? "—"
+                            : (r[mapping[f.key]] ?? "")}
                         </td>
                       ))}
                     </tr>

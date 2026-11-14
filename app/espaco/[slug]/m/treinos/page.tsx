@@ -1,7 +1,12 @@
 import Link from "next/link";
 import { Dumbbell, ChevronRight, CheckCircle2 } from "lucide-react";
 import { listWorkoutPatients } from "@/lib/endurance/treinos";
-import { loadModule, DeniedModule, ModuleHeader, EmptyCard } from "../module-kit";
+import {
+  loadModule,
+  DeniedModule,
+  ModuleHeader,
+  EmptyCard,
+} from "../module-kit";
 import StudentSearch from "./student-search";
 
 /** Fichas de treino — alunos com treino + busca para abrir/criar. Academia. */
@@ -18,7 +23,11 @@ export default async function TreinosPage({
 
   return (
     <div className="space-y-6">
-      <ModuleHeader slug={slug} label={mod.label} description={mod.description} />
+      <ModuleHeader
+        slug={slug}
+        label={mod.label}
+        description={mod.description}
+      />
 
       <StudentSearch slug={slug} />
 

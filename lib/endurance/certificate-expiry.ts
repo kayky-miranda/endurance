@@ -12,11 +12,7 @@
  */
 
 export type CertificateStatus =
-  | "ausente"
-  | "vencido"
-  | "critico"
-  | "atencao"
-  | "ok";
+  "ausente" | "vencido" | "critico" | "atencao" | "ok";
 
 /** Dias que disparam cada nível de aviso. */
 export const CERT_CRITICAL_DAYS = 7;

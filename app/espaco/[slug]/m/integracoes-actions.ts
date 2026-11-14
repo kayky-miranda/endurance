@@ -21,7 +21,9 @@ import {
 
 type R = { ok: boolean; error?: string };
 
-export async function savePixConfigAction(input: SavePixConfigInput): Promise<R> {
+export async function savePixConfigAction(
+  input: SavePixConfigInput,
+): Promise<R> {
   const gate = await requirePermission("integrations.config");
   if (!gate.ok) return gate;
   const res = await savePixConfig(gate.session.org, input);

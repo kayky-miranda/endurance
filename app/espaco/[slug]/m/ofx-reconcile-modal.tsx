@@ -24,7 +24,11 @@ const brl = (n: number) =>
  * sugerido (valor + data próxima) linha a linha → o usuário confirma quais
  * baixar → efetivação. Nada é conciliado sem confirmação.
  */
-export default function OfxReconcileModal({ onClose }: { onClose: () => void }) {
+export default function OfxReconcileModal({
+  onClose,
+}: {
+  onClose: () => void;
+}) {
   const router = useRouter();
   const dialogRef = useModalA11y<HTMLDivElement>(onClose);
   const fileRef = useRef<HTMLInputElement | null>(null);
@@ -60,7 +64,10 @@ export default function OfxReconcileModal({ onClose }: { onClose: () => void }) 
     if (busy || selectedCount === 0) return;
     setBusy(true);
     setError("");
-    const pairs = Object.entries(picked).map(([fitid, entryId]) => ({ fitid, entryId }));
+    const pairs = Object.entries(picked).map(([fitid, entryId]) => ({
+      fitid,
+      entryId,
+    }));
     const res = await applyOfxAction(pairs);
     setBusy(false);
     if (res.ok) {
@@ -87,7 +94,8 @@ export default function OfxReconcileModal({ onClose }: { onClose: () => void }) 
             id="ofx-title"
             className="flex items-center gap-2 text-base font-bold text-slate-900 dark:text-white"
           >
-            <Landmark className="h-5 w-5 text-brand-500" /> Conciliação bancária (OFX)
+            <Landmark className="h-5 w-5 text-brand-500" /> Conciliação bancária
+            (OFX)
           </h3>
           <button
             onClick={onClose}
@@ -120,8 +128,9 @@ export default function OfxReconcileModal({ onClose }: { onClose: () => void }) 
                   Escolher extrato .OFX
                 </p>
                 <p className="mt-1 text-xs text-slate-500">
-                  Exporte o extrato do seu banco no formato OFX (Money) e importe
-                  aqui. O sistema sugere o casamento com as contas em aberto.
+                  Exporte o extrato do seu banco no formato OFX (Money) e
+                  importe aqui. O sistema sugere o casamento com as contas em
+                  aberto.
                 </p>
               </button>
               <input
@@ -130,16 +139,19 @@ export default function OfxReconcileModal({ onClose }: { onClose: () => void }) 
                 accept=".ofx,text/plain,application/x-ofx"
                 className="hidden"
                 aria-label="Arquivo OFX"
-                onChange={(e) => e.target.files?.[0] && pickFile(e.target.files[0])}
+                onChange={(e) =>
+                  e.target.files?.[0] && pickFile(e.target.files[0])
+                }
               />
             </div>
           ) : (
             <div className="space-y-3">
               <p className="text-xs text-slate-500">
                 {preview.total} transação(ões) no extrato
-                {preview.accountId ? ` · conta ${preview.accountId}` : ""} ·{" "}
-                <strong>{preview.matched}</strong> com sugestão de baixa. Confira e
-                confirme as que devem dar baixa no financeiro.
+                {preview.accountId
+                  ? ` · conta ${preview.accountId}`
+                  : ""} · <strong>{preview.matched}</strong> com sugestão de
+                baixa. Confira e confirme as que devem dar baixa no financeiro.
               </p>
               <div className="overflow-x-auto rounded-xl border border-slate-200 dark:border-ink-700">
                 <table className="w-full min-w-[520px] text-sm">
@@ -147,7 +159,9 @@ export default function OfxReconcileModal({ onClose }: { onClose: () => void }) 
                     <tr className="border-b border-slate-100 text-left text-xs uppercase tracking-wider text-slate-400 dark:border-ink-800">
                       <th className="px-3 py-2 font-medium">Extrato</th>
                       <th className="px-3 py-2 font-medium">Casar com</th>
-                      <th className="px-3 py-2 text-center font-medium">Baixar</th>
+                      <th className="px-3 py-2 text-center font-medium">
+                        Baixar
+                      </th>
                     </tr>
                   </thead>
                   <tbody>
@@ -168,13 +182,19 @@ export default function OfxReconcileModal({ onClose }: { onClose: () => void }) 
                               {l.date}
                             </span>
                           </p>
-                          <p className="truncate text-xs text-slate-400">{l.memo || "—"}</p>
+                          <p className="truncate text-xs text-slate-400">
+                            {l.memo || "—"}
+                          </p>
                         </td>
                         <td className="px-3 py-2.5">
                           {l.alreadyReconciled ? (
-                            <span className="text-xs text-slate-400">já conciliado</span>
+                            <span className="text-xs text-slate-400">
+                              já conciliado
+                            </span>
                           ) : l.candidates.length === 0 ? (
-                            <span className="text-xs text-slate-400">sem correspondência</span>
+                            <span className="text-xs text-slate-400">
+                              sem correspondência
+                            </span>
                           ) : (
                             <select
                               value={picked[l.fitid] ?? ""}
@@ -182,7 +202,8 @@ export default function OfxReconcileModal({ onClose }: { onClose: () => void }) 
                               onChange={(e) =>
                                 setPicked((prev) => {
                                   const next = { ...prev };
-                                  if (e.target.value) next[l.fitid] = e.target.value;
+                                  if (e.target.value)
+                                    next[l.fitid] = e.target.value;
                                   else delete next[l.fitid];
                                   return next;
                                 })
@@ -210,7 +231,8 @@ export default function OfxReconcileModal({ onClose }: { onClose: () => void }) 
                                   const next = { ...prev };
                                   if (e.target.checked)
                                     next[l.fitid] =
-                                      picked[l.fitid] ?? l.candidates[0].entryId;
+                                      picked[l.fitid] ??
+                                      l.candidates[0].entryId;
                                   else delete next[l.fitid];
                                   return next;
                                 })

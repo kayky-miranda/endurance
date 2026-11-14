@@ -1,7 +1,15 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { X, Camera, CameraOff, Loader2, CheckCircle2, AlertCircle, SwitchCamera } from "lucide-react";
+import {
+  X,
+  Camera,
+  CameraOff,
+  Loader2,
+  CheckCircle2,
+  AlertCircle,
+  SwitchCamera,
+} from "lucide-react";
 
 /**
  * Leitura de código de barras pela câmera do celular (modo hands-free).
@@ -41,9 +49,9 @@ export function CameraScanner({
   playBeep: (ok: boolean) => void;
 }) {
   const videoRef = useRef<HTMLVideoElement | null>(null);
-  const [status, setStatus] = useState<"loading" | "scanning" | "denied" | "error">(
-    "loading",
-  );
+  const [status, setStatus] = useState<
+    "loading" | "scanning" | "denied" | "error"
+  >("loading");
   const [feedback, setFeedback] = useState<Feedback>(null);
   const [flash, setFlash] = useState<"ok" | "err" | null>(null);
   const [torchOn, setTorchOn] = useState(false);
@@ -69,7 +77,8 @@ export function CameraScanner({
     const now = Date.now();
     // Cooldown por código: ignora o MESMO código lido há menos de 1,5s
     // (o enquadramento gera muitas leituras por segundo).
-    if (code === lastRef.current.code && now - lastRef.current.at < 1500) return;
+    if (code === lastRef.current.code && now - lastRef.current.at < 1500)
+      return;
     if (processingRef.current) return;
     processingRef.current = true;
     lastRef.current = { code, at: now };
@@ -182,14 +191,17 @@ export function CameraScanner({
         if (cancelled) return;
         const name = (err as { name?: string })?.name;
         setStatus(
-          name === "NotAllowedError" || name === "SecurityError" ? "denied" : "error",
+          name === "NotAllowedError" || name === "SecurityError"
+            ? "denied"
+            : "error",
         );
       }
     }
 
     function detectTorchSupport(stream: MediaStream) {
       const track = stream.getVideoTracks()[0];
-      const caps = track?.getCapabilities?.() as { torch?: boolean } | undefined;
+      const caps = track?.getCapabilities?.() as
+        { torch?: boolean } | undefined;
       setHasTorch(Boolean(caps?.torch));
     }
 
@@ -291,10 +303,13 @@ export function CameraScanner({
           <div className="absolute inset-0 grid place-items-center bg-black/80 px-8 text-center text-white">
             <div>
               <CameraOff className="mx-auto h-10 w-10 text-rose-400" />
-              <p className="mt-3 text-base font-semibold">Acesso à câmera negado</p>
+              <p className="mt-3 text-base font-semibold">
+                Acesso à câmera negado
+              </p>
               <p className="mx-auto mt-1 max-w-xs text-sm text-white/70">
-                Libere a permissão da câmera nas configurações do navegador e tente
-                novamente. Você também pode usar um leitor físico de código de barras.
+                Libere a permissão da câmera nas configurações do navegador e
+                tente novamente. Você também pode usar um leitor físico de
+                código de barras.
               </p>
               <button
                 onClick={onClose}
@@ -311,10 +326,12 @@ export function CameraScanner({
           <div className="absolute inset-0 grid place-items-center bg-black/80 px-8 text-center text-white">
             <div>
               <AlertCircle className="mx-auto h-10 w-10 text-amber-400" />
-              <p className="mt-3 text-base font-semibold">Não foi possível abrir a câmera</p>
+              <p className="mt-3 text-base font-semibold">
+                Não foi possível abrir a câmera
+              </p>
               <p className="mx-auto mt-1 max-w-xs text-sm text-white/70">
-                Verifique se o dispositivo tem câmera disponível e se o acesso está em
-                uma conexão segura (HTTPS).
+                Verifique se o dispositivo tem câmera disponível e se o acesso
+                está em uma conexão segura (HTTPS).
               </p>
               <button
                 onClick={onClose}
@@ -346,7 +363,8 @@ export function CameraScanner({
           </div>
         ) : (
           <p className="text-center text-xs text-white/60">
-            Aponte a câmera para o código de barras — a leitura é automática e contínua.
+            Aponte a câmera para o código de barras — a leitura é automática e
+            contínua.
           </p>
         )}
       </div>

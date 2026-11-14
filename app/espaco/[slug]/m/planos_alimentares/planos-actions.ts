@@ -14,8 +14,7 @@ import {
 /** Ações dos Planos alimentares. Gate `planos.manage` em toda mutação. */
 
 export type PlanActionResult =
-  | { ok: true; id?: string }
-  | { ok: false; error: string };
+  { ok: true; id?: string } | { ok: false; error: string };
 
 interface PlanItemPayload {
   meal: string;
@@ -27,7 +26,9 @@ interface PlanItemPayload {
 function revalidate(slug: string, customerId: string, planId?: string) {
   revalidatePath(`/espaco/${slug}/m/planos_alimentares/${customerId}`);
   if (planId)
-    revalidatePath(`/espaco/${slug}/m/planos_alimentares/${customerId}/${planId}`);
+    revalidatePath(
+      `/espaco/${slug}/m/planos_alimentares/${customerId}/${planId}`,
+    );
   revalidatePath(`/espaco/${slug}/m/planos_alimentares`);
 }
 
@@ -101,7 +102,12 @@ export async function deletePlanAction(payload: {
   const s = gate.session;
   const res = await deletePlan(s.org, payload.id);
   if (!res.ok) return { ok: false, error: res.error ?? "Falha." };
-  await logActivity(s, "meal_plan.delete", "Removeu um plano alimentar", payload.customerId);
+  await logActivity(
+    s,
+    "meal_plan.delete",
+    "Removeu um plano alimentar",
+    payload.customerId,
+  );
   revalidate(s.slug, payload.customerId);
   return { ok: true };
 }
@@ -112,7 +118,9 @@ export interface PatientHit {
   phone: string;
 }
 
-export async function searchPatientsAction(term: string): Promise<PatientHit[]> {
+export async function searchPatientsAction(
+  term: string,
+): Promise<PatientHit[]> {
   const gate = await requirePermission("planos.manage");
   if (!gate.ok) return [];
   const q = term.trim();

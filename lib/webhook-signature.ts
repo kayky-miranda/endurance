@@ -67,8 +67,10 @@ export function verifyMercadoPagoSignature(
 
   const signatureHeader = req.headers.get("x-signature");
   const requestId = req.headers.get("x-request-id");
-  if (!signatureHeader) return { ok: false, verified: false, reason: "no-signature" };
-  if (!requestId) return { ok: false, verified: false, reason: "no-request-id" };
+  if (!signatureHeader)
+    return { ok: false, verified: false, reason: "no-signature" };
+  if (!requestId)
+    return { ok: false, verified: false, reason: "no-request-id" };
 
   const parts = Object.fromEntries(
     signatureHeader.split(",").map((kv) => {
@@ -78,11 +80,13 @@ export function verifyMercadoPagoSignature(
   );
   const ts = parts.ts;
   const v1 = parts.v1;
-  if (!ts || !v1) return { ok: false, verified: false, reason: "malformed-signature" };
+  if (!ts || !v1)
+    return { ok: false, verified: false, reason: "malformed-signature" };
 
   // Janela anti-replay: 10 minutos.
   const tsNum = Number(ts);
-  if (!Number.isFinite(tsNum)) return { ok: false, verified: false, reason: "bad-ts" };
+  if (!Number.isFinite(tsNum))
+    return { ok: false, verified: false, reason: "bad-ts" };
   if (Math.abs(Date.now() - tsNum) > 10 * 60_000)
     return { ok: false, verified: false, reason: "expired" };
 
@@ -108,7 +112,8 @@ export function verifyMetaSignature(
   const secret = process.env.META_APP_SECRET;
   if (!secret) return semSegredo("META_APP_SECRET", "WhatsApp");
 
-  if (!signatureHeader) return { ok: false, verified: false, reason: "no-signature" };
+  if (!signatureHeader)
+    return { ok: false, verified: false, reason: "no-signature" };
   const m = signatureHeader.match(/^sha256=([0-9a-f]+)$/i);
   if (!m) return { ok: false, verified: false, reason: "malformed-signature" };
 

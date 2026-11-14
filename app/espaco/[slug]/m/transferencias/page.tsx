@@ -2,7 +2,12 @@ import { prisma } from "@/lib/db";
 import { activeLocations } from "@/lib/endurance/locations";
 import { stockReasonLabel } from "@/lib/endurance/stock-ledger";
 import TransfersClient from "../transfers-client";
-import { loadModule, DeniedModule, PlanLocked, ModuleHeader } from "../module-kit";
+import {
+  loadModule,
+  DeniedModule,
+  PlanLocked,
+  ModuleHeader,
+} from "../module-kit";
 
 // Transferências de estoque entre locais (matriz, filiais, depósitos).
 export default async function TransferenciasPage({
@@ -11,7 +16,8 @@ export default async function TransferenciasPage({
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = await params;
-  const { mod, session, denied, planLocked, planFeature, requiredPlan } = await loadModule(slug, "transferencias");
+  const { mod, session, denied, planLocked, planFeature, requiredPlan } =
+    await loadModule(slug, "transferencias");
   if (denied) return <DeniedModule slug={slug} mod={mod} />;
   if (planLocked && planFeature)
     return (
@@ -27,7 +33,11 @@ export default async function TransferenciasPage({
   // Histórico: a "perna" de saída de cada transferência (refType transfer).
   const recent = session
     ? await prisma.stockMovement.findMany({
-        where: { organizationId: session.org, refType: "transfer", quantity: { lt: 0 } },
+        where: {
+          organizationId: session.org,
+          refType: "transfer",
+          quantity: { lt: 0 },
+        },
         orderBy: { createdAt: "desc" },
         take: 30,
         select: {
@@ -43,7 +53,11 @@ export default async function TransferenciasPage({
 
   return (
     <div className="space-y-6">
-      <ModuleHeader slug={slug} label={mod.label} description={mod.description} />
+      <ModuleHeader
+        slug={slug}
+        label={mod.label}
+        description={mod.description}
+      />
       <TransfersClient
         locations={locations}
         reasonLabel={stockReasonLabel("transferencia")}

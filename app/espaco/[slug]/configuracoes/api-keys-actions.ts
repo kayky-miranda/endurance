@@ -22,7 +22,11 @@ export async function createApiKeyAction(
     id: s.sub,
     name: s.name,
   });
-  await logActivity(s, "apikey.create", `Criou a chave de API "${name}" (${prefix}…)`);
+  await logActivity(
+    s,
+    "apikey.create",
+    `Criou a chave de API "${name}" (${prefix}…)`,
+  );
   revalidatePath(`/espaco/${s.slug}/configuracoes`);
   // O token completo só existe nesta resposta — nunca é gravado em claro.
   return { ok: true, token };
@@ -36,7 +40,8 @@ export async function revokeApiKeyAction(
   const s = gate.session;
 
   const done = await revokeApiKey(s.org, id);
-  if (!done) return { ok: false, error: "Chave não encontrada ou já revogada." };
+  if (!done)
+    return { ok: false, error: "Chave não encontrada ou já revogada." };
   await logActivity(s, "apikey.revoke", "Revogou uma chave de API", id);
   revalidatePath(`/espaco/${s.slug}/configuracoes`);
   return { ok: true };

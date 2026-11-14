@@ -44,12 +44,23 @@ export async function getProductivityReport(
 
   const agg = new Map<
     string,
-    { atendidos: number; faltas: number; cancelados: number; agendados: number; revenue: number }
+    {
+      atendidos: number;
+      faltas: number;
+      cancelados: number;
+      agendados: number;
+      revenue: number;
+    }
   >();
   for (const a of appts) {
     const key = a.professional || "Sem profissional";
-    const cur =
-      agg.get(key) ?? { atendidos: 0, faltas: 0, cancelados: 0, agendados: 0, revenue: 0 };
+    const cur = agg.get(key) ?? {
+      atendidos: 0,
+      faltas: 0,
+      cancelados: 0,
+      agendados: 0,
+      revenue: 0,
+    };
     if (a.status === "atendido") {
       cur.atendidos++;
       cur.revenue += money(a.price);

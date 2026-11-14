@@ -39,15 +39,22 @@ export default async function StatusPage() {
     <div className="min-h-screen bg-ink-950 text-slate-200">
       <header className="border-b border-ink-800 bg-ink-900/40">
         <div className="mx-auto flex max-w-3xl items-center justify-between px-5 py-4">
-          <Link href="/" className="flex items-center gap-2 text-sm font-semibold tracking-tight">
+          <Link
+            href="/"
+            className="flex items-center gap-2 text-sm font-semibold tracking-tight"
+          >
             <span className="grid h-8 w-8 place-items-center rounded-lg bg-brand-500/15 text-brand-300 ring-1 ring-brand-500/30">
               <BrandMark className="h-7 w-7" />
             </span>
             ENDURANCE
           </Link>
           <nav className="flex items-center gap-5 text-xs text-slate-400">
-            <Link href="/" className="hover:text-slate-100">Início</Link>
-            <Link href="/entrar" className="hover:text-slate-100">Entrar</Link>
+            <Link href="/" className="hover:text-slate-100">
+              Início
+            </Link>
+            <Link href="/entrar" className="hover:text-slate-100">
+              Entrar
+            </Link>
           </nav>
         </div>
       </header>
@@ -99,10 +106,15 @@ export default async function StatusPage() {
             {report.checks.map((c) => {
               const s = LEVEL_STYLES[c.level];
               return (
-                <li key={c.key} className="flex items-center justify-between gap-4 px-5 py-4">
+                <li
+                  key={c.key}
+                  className="flex items-center justify-between gap-4 px-5 py-4"
+                >
                   <div className="flex items-center gap-3">
                     <span className={`h-2.5 w-2.5 rounded-full ${s.dot}`} />
-                    <span className="text-sm font-medium text-slate-100">{c.label}</span>
+                    <span className="text-sm font-medium text-slate-100">
+                      {c.label}
+                    </span>
                   </div>
                   <span className={`flex items-center gap-2 text-sm ${s.text}`}>
                     <s.Icon className="h-4 w-4" />
@@ -123,7 +135,10 @@ export default async function StatusPage() {
 
         <p className="mt-8 text-center text-xs text-slate-600">
           Dados em{" "}
-          <Link href="/api/health" className="text-cyan-300 underline-offset-2 hover:underline">
+          <Link
+            href="/api/health"
+            className="text-cyan-300 underline-offset-2 hover:underline"
+          >
             /api/health
           </Link>{" "}
           (JSON, para monitoramento externo).
@@ -137,9 +152,15 @@ export default async function StatusPage() {
         <div className="mx-auto flex max-w-3xl flex-col items-center justify-between gap-3 px-5 py-6 text-xs text-slate-600 sm:flex-row">
           <p>© {new Date().getFullYear()} ENDURANCE</p>
           <div className="flex gap-5">
-            <Link href="/privacidade" className="hover:text-slate-300">Privacidade</Link>
-            <Link href="/termos" className="hover:text-slate-300">Termos</Link>
-            <Link href="/precos" className="hover:text-slate-300">Preços</Link>
+            <Link href="/privacidade" className="hover:text-slate-300">
+              Privacidade
+            </Link>
+            <Link href="/termos" className="hover:text-slate-300">
+              Termos
+            </Link>
+            <Link href="/precos" className="hover:text-slate-300">
+              Preços
+            </Link>
           </div>
         </div>
       </footer>

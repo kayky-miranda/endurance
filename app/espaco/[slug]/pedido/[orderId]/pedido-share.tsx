@@ -2,7 +2,13 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { ArrowLeft, Printer, MessageCircle, Mail, CheckCircle2 } from "lucide-react";
+import {
+  ArrowLeft,
+  Printer,
+  MessageCircle,
+  Mail,
+  CheckCircle2,
+} from "lucide-react";
 import { markOrderSentAction } from "@/app/espaco/[slug]/m/purchasing-actions";
 
 const brl = (n: number) =>

@@ -11,7 +11,11 @@ export const metadata: Metadata = {
     "ERP completo com inteligência artificial: financeiro, vendas, estoque, compras, fiscal e mais em uma única plataforma.",
   metadataBase: new URL("https://endurance.com.br"),
   applicationName: "ENDURANCE",
-  appleWebApp: { capable: true, title: "ENDURANCE", statusBarStyle: "black-translucent" },
+  appleWebApp: {
+    capable: true,
+    title: "ENDURANCE",
+    statusBarStyle: "black-translucent",
+  },
 };
 
 export const viewport: Viewport = {

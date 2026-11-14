@@ -12,8 +12,7 @@ import { hitAi } from "@/lib/endurance/ai-throttle";
 /** Ações da Anamnese. Gate `anamnese.manage` em toda mutação. */
 
 export type AnamneseActionResult =
-  | { ok: true; id?: string }
-  | { ok: false; error: string };
+  { ok: true; id?: string } | { ok: false; error: string };
 
 function revalidate(slug: string, customerId: string) {
   revalidatePath(`/espaco/${slug}/m/anamnese/${customerId}`);
@@ -28,11 +27,7 @@ export async function saveAnamneseAction(payload: {
   const gate = await requirePermission("anamnese.manage");
   if (!gate.ok) return gate;
   const s = gate.session;
-  const res = await saveAnamnese(
-    s.org,
-    { id: s.sub, name: s.name },
-    payload,
-  );
+  const res = await saveAnamnese(s.org, { id: s.sub, name: s.name }, payload);
   if (!res.ok) return res;
   await logActivity(
     s,
@@ -52,7 +47,12 @@ export async function deleteAnamneseAction(payload: {
   const s = gate.session;
   const res = await deleteAnamnese(s.org, payload.customerId);
   if (!res.ok) return { ok: false, error: res.error ?? "Falha." };
-  await logActivity(s, "anamnese.delete", "Removeu uma anamnese", payload.customerId);
+  await logActivity(
+    s,
+    "anamnese.delete",
+    "Removeu uma anamnese",
+    payload.customerId,
+  );
   revalidate(s.slug, payload.customerId);
   return { ok: true };
 }
@@ -74,7 +74,10 @@ export async function summarizeAnamneseAction(payload: {
   if (!gate.ok) return gate;
   const s = gate.session;
   if (!(await hitAi(s.org, `anamnese:summary:${s.sub}`, 12, 60_000)).ok)
-    return { ok: false, error: "Muitos resumos seguidos. Aguarde um instante." };
+    return {
+      ok: false,
+      error: "Muitos resumos seguidos. Aguarde um instante.",
+    };
 
   const credit = await consumeAiCredit(s.org, "anamnese_summary");
   if (!credit.ok) return { ok: false, error: credit.error! };
@@ -87,9 +90,17 @@ export async function summarizeAnamneseAction(payload: {
 
   const res = await summarizeAnamnese(
     customer.name,
-    payload.items.map((i) => ({ question: i.question, answer: i.answer ?? "" })),
+    payload.items.map((i) => ({
+      question: i.question,
+      answer: i.answer ?? "",
+    })),
   );
-  await logActivity(s, "anamnese.summary", "Gerou resumo da anamnese", payload.customerId);
+  await logActivity(
+    s,
+    "anamnese.summary",
+    "Gerou resumo da anamnese",
+    payload.customerId,
+  );
   return { ok: true, text: res.text, source: res.source };
 }
 
@@ -99,7 +110,9 @@ export interface PatientHit {
   phone: string;
 }
 
-export async function searchPatientsAction(term: string): Promise<PatientHit[]> {
+export async function searchPatientsAction(
+  term: string,
+): Promise<PatientHit[]> {
   const gate = await requirePermission("anamnese.manage");
   if (!gate.ok) return [];
   const q = term.trim();

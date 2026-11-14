@@ -23,7 +23,11 @@ export default async function ModulePage({
 
   return (
     <div className="space-y-6">
-      <ModuleHeader slug={slug} label={mod.label} description={mod.description} />
+      <ModuleHeader
+        slug={slug}
+        label={mod.label}
+        description={mod.description}
+      />
       <div className="grid place-items-center rounded-2xl border border-dashed border-slate-300 bg-white px-6 py-16 text-center dark:border-ink-700 dark:bg-ink-900">
         <div className="grid h-14 w-14 place-items-center rounded-2xl bg-brand-500/10 text-brand-500">
           <Wrench className="h-7 w-7" />

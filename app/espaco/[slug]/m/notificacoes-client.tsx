@@ -84,7 +84,9 @@ export default function NotificacoesClient({
           type="financeiro"
           count={counts.financeiro}
           active={filter === "financeiro"}
-          onClick={() => setFilter(filter === "financeiro" ? "all" : "financeiro")}
+          onClick={() =>
+            setFilter(filter === "financeiro" ? "all" : "financeiro")
+          }
         />
         <SummaryCard
           type="clientes"
@@ -137,7 +139,9 @@ export default function NotificacoesClient({
                 key={n.id}
                 className={`flex flex-wrap items-start gap-3 rounded-2xl border px-4 py-3 ${tone}`}
               >
-                <div className={`grid h-9 w-9 shrink-0 place-items-center rounded-lg ${iconTone}`}>
+                <div
+                  className={`grid h-9 w-9 shrink-0 place-items-center rounded-lg ${iconTone}`}
+                >
                   {n.severity === "danger" ? (
                     <AlertTriangle className="h-4 w-4" />
                   ) : (
@@ -148,7 +152,9 @@ export default function NotificacoesClient({
                   <p className="text-sm font-semibold text-slate-800 dark:text-slate-100">
                     {n.title}
                   </p>
-                  <p className="text-xs text-slate-500 dark:text-slate-400">{n.message}</p>
+                  <p className="text-xs text-slate-500 dark:text-slate-400">
+                    {n.message}
+                  </p>
                 </div>
                 {n.phone && n.suggestion && (
                   <div className="flex shrink-0 items-center gap-1.5">
@@ -198,7 +204,9 @@ function SummaryCard({
         <Meta.icon className="h-5 w-5" />
       </div>
       <div>
-        <p className="text-xl font-bold text-slate-800 dark:text-slate-100">{count}</p>
+        <p className="text-xl font-bold text-slate-800 dark:text-slate-100">
+          {count}
+        </p>
         <p className="text-xs text-slate-500">{Meta.label}</p>
       </div>
     </button>
@@ -208,9 +216,11 @@ function SummaryCard({
 /** Botão de envio via WhatsApp Business API (registra e, no modo real, envia). */
 function WhatsAppSend({ phone, text }: { phone: string; text: string }) {
   const [pending, start] = useTransition();
-  const [result, setResult] = useState<
-    null | { ok: boolean; simulated?: boolean; error?: string }
-  >(null);
+  const [result, setResult] = useState<null | {
+    ok: boolean;
+    simulated?: boolean;
+    error?: string;
+  }>(null);
 
   function send() {
     setResult(null);
@@ -238,7 +248,9 @@ function WhatsAppSend({ phone, text }: { phone: string; text: string }) {
       disabled={pending}
       title={result?.error ?? "Enviar pelo WhatsApp"}
       className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold text-white transition disabled:opacity-50 ${
-        result?.error ? "bg-red-500 hover:bg-red-600" : "bg-emerald-500 hover:bg-emerald-600"
+        result?.error
+          ? "bg-red-500 hover:bg-red-600"
+          : "bg-emerald-500 hover:bg-emerald-600"
       }`}
     >
       {pending ? (
@@ -330,7 +342,9 @@ function IntegrationsPanel({
           <Settings className="h-4 w-4 text-brand-500" />
           Integrações (PIX e WhatsApp)
         </span>
-        <span className="text-xs text-slate-400">{open ? "ocultar" : "configurar"}</span>
+        <span className="text-xs text-slate-400">
+          {open ? "ocultar" : "configurar"}
+        </span>
       </button>
 
       {open && (
@@ -356,20 +370,23 @@ function IntegrationsPanel({
               onChange={(e) => setPixKey(e.target.value)}
               placeholder="Chave PIX do recebedor"
               className={inputCls}
-             aria-label="Chave PIX do recebedor" />
+              aria-label="Chave PIX do recebedor"
+            />
             <div className="grid grid-cols-2 gap-2">
               <input
                 value={pixNome}
                 onChange={(e) => setPixNome(e.target.value)}
                 placeholder="Beneficiário"
                 className={inputCls}
-               aria-label="Beneficiário" />
+                aria-label="Beneficiário"
+              />
               <input
                 value={pixCidade}
                 onChange={(e) => setPixCidade(e.target.value)}
                 placeholder="Cidade"
                 className={inputCls}
-               aria-label="Cidade" />
+                aria-label="Cidade"
+              />
             </div>
             {/* Maquininha (Mercado Pago Point) */}
             <div className="flex gap-2">
@@ -378,7 +395,8 @@ function IntegrationsPanel({
                 onChange={(e) => setPixDevice(e.target.value)}
                 placeholder="ID da maquininha (opcional)"
                 className={inputCls}
-               aria-label="ID da maquininha (opcional)" />
+                aria-label="ID da maquininha (opcional)"
+              />
               <button
                 type="button"
                 onClick={buscarMaquininhas}
@@ -386,7 +404,11 @@ function IntegrationsPanel({
                 title="Listar maquininhas pareadas (requer Mercado Pago real)"
                 className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-slate-200 px-3 text-sm text-slate-600 transition hover:border-brand-500 hover:text-brand-500 disabled:opacity-50 dark:border-ink-600 dark:text-slate-300"
               >
-                {devBusy ? <Loader2 className="h-4 w-4 animate-spin" /> : "Buscar"}
+                {devBusy ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  "Buscar"
+                )}
               </button>
             </div>
             {devices.length > 0 && (
@@ -407,7 +429,11 @@ function IntegrationsPanel({
                 ))}
               </div>
             )}
-            {devMsg && <p className="text-xs text-amber-600 dark:text-amber-400">{devMsg}</p>}
+            {devMsg && (
+              <p className="text-xs text-amber-600 dark:text-amber-400">
+                {devMsg}
+              </p>
+            )}
             <button
               onClick={savePix}
               disabled={pixSaving}
@@ -439,13 +465,15 @@ function IntegrationsPanel({
               onChange={(e) => setWaPhoneId(e.target.value)}
               placeholder="Phone Number ID"
               className={inputCls}
-             aria-label="Phone Number ID" />
+              aria-label="Phone Number ID"
+            />
             <input
               value={waRemetente}
               onChange={(e) => setWaRemetente(e.target.value)}
               placeholder="Remetente (exibição)"
               className={inputCls}
-             aria-label="Remetente (exibição)" />
+              aria-label="Remetente (exibição)"
+            />
             <label className="flex items-center gap-2 text-sm text-slate-600 dark:text-slate-300">
               <input
                 type="checkbox"

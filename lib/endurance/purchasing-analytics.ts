@@ -23,12 +23,27 @@ export interface PurchasingAnalytics {
   byCategory: { name: string; value: number }[];
   topSuppliers: { name: string; value: number; orders: number }[];
   leadBySupplier: { name: string; days: number }[];
-  overdue: { code: string; supplier: string; expected: string; total: number }[];
+  overdue: {
+    code: string;
+    supplier: string;
+    expected: string;
+    total: number;
+  }[];
 }
 
 const MONTH_NAMES = [
-  "jan", "fev", "mar", "abr", "mai", "jun",
-  "jul", "ago", "set", "out", "nov", "dez",
+  "jan",
+  "fev",
+  "mar",
+  "abr",
+  "mai",
+  "jun",
+  "jul",
+  "ago",
+  "set",
+  "out",
+  "nov",
+  "dez",
 ];
 
 export async function getPurchasingAnalytics(
@@ -37,7 +52,11 @@ export async function getPurchasingAnalytics(
 ): Promise<PurchasingAnalytics> {
   const now = new Date();
   const startMonth = new Date(now.getFullYear(), now.getMonth(), 1);
-  const windowStart = new Date(now.getFullYear(), now.getMonth() - (months - 1), 1);
+  const windowStart = new Date(
+    now.getFullYear(),
+    now.getMonth() - (months - 1),
+    1,
+  );
 
   const [orders, products, activeSuppliers, closedQuotes] = await Promise.all([
     prisma.purchaseOrder.findMany({
@@ -50,12 +69,18 @@ export async function getPurchasingAnalytics(
     }),
     prisma.supplier.count({ where: { organizationId: org, status: "ativo" } }),
     prisma.quotation.findMany({
-      where: { organizationId: org, status: "fechada", winnerSupplierId: { not: null } },
+      where: {
+        organizationId: org,
+        status: "fechada",
+        winnerSupplierId: { not: null },
+      },
       include: { suppliers: { select: { supplierId: true, total: true } } },
     }),
   ]);
 
-  const catById = new Map(products.map((p) => [p.id, p.category || "Sem categoria"]));
+  const catById = new Map(
+    products.map((p) => [p.id, p.category || "Sem categoria"]),
+  );
 
   // --- KPIs de período ---
   const comprasMes = round2(
@@ -86,7 +111,9 @@ export async function getPurchasingAnalytics(
   economia = round2(economia);
 
   // Lead time médio real (pedidos recebidos): receivedAt − createdAt.
-  const received = orders.filter((o) => o.status === "recebido" && o.receivedAt);
+  const received = orders.filter(
+    (o) => o.status === "recebido" && o.receivedAt,
+  );
   const leadTimeMedio = received.length
     ? Math.round(
         received.reduce(
@@ -117,8 +144,13 @@ export async function getPurchasingAnalytics(
   for (const o of orders) {
     if (o.createdAt < windowStart) continue;
     for (const it of o.items) {
-      const cat = it.productId ? catById.get(it.productId) ?? "Sem categoria" : "Sem categoria";
-      catMap.set(cat, (catMap.get(cat) ?? 0) + it.quantity * money(it.unitCost));
+      const cat = it.productId
+        ? (catById.get(it.productId) ?? "Sem categoria")
+        : "Sem categoria";
+      catMap.set(
+        cat,
+        (catMap.get(cat) ?? 0) + it.quantity * money(it.unitCost),
+      );
     }
   }
   const byCategory = [...catMap.entries()]
@@ -155,7 +187,7 @@ export async function getPurchasingAnalytics(
     .slice(0, 8);
 
   const overdue = overdueOrders
-    .sort((a, b) => (a.expectedDate!.getTime() - b.expectedDate!.getTime()))
+    .sort((a, b) => a.expectedDate!.getTime() - b.expectedDate!.getTime())
     .slice(0, 10)
     .map((o) => ({
       code: `PC-${o.id.slice(-6).toUpperCase()}`,

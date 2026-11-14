@@ -12,11 +12,15 @@ export const maxDuration = 120;
 
 export async function POST(req: Request) {
   const session = await getSession();
-  if (!session) return NextResponse.json({ error: "Não autorizado." }, { status: 401 });
+  if (!session)
+    return NextResponse.json({ error: "Não autorizado." }, { status: 401 });
 
   // Autorização granular (a UI já esconde o botão, mas a API é o gate real).
   if (!sessionHasPermission(session, "marketing.manage"))
-    return NextResponse.json({ error: "Sem permissão para gerar campanhas." }, { status: 403 });
+    return NextResponse.json(
+      { error: "Sem permissão para gerar campanhas." },
+      { status: 403 },
+    );
 
   // Marketing gera conteúdo que será exibido publicamente (Instagram) — exige
   // e-mail verificado para reduzir uso por contas descartáveis.
@@ -27,7 +31,9 @@ export async function POST(req: Request) {
     );
 
   // Rate limit por organização — geração custa crédito + chamada de IA.
-  if (!(await hitAi(session.org, `ai:carousel:${session.org}`, 10, 60_000)).ok) {
+  if (
+    !(await hitAi(session.org, `ai:carousel:${session.org}`, 10, 60_000)).ok
+  ) {
     return NextResponse.json(
       { error: "Muitas gerações seguidas. Aguarde um instante." },
       { status: 429 },
@@ -36,7 +42,8 @@ export async function POST(req: Request) {
 
   const body = await req.json().catch(() => ({}));
   const prompt: string = (body.prompt ?? "").trim();
-  if (!prompt) return NextResponse.json({ error: "Prompt vazio." }, { status: 400 });
+  if (!prompt)
+    return NextResponse.json({ error: "Prompt vazio." }, { status: 400 });
 
   // Debita 1 crédito antes de chamar a IA
   const debit = await debitCredits(session.org, 1, "carousel_generate");
@@ -87,9 +94,15 @@ export async function POST(req: Request) {
     await refundCredits(session.org, 1, "carousel_refund", campaign.id);
     await prisma.campaign.update({
       where: { id: campaign.id },
-      data: { status: "error", errorMsg: String((err as Error).message ?? err) },
+      data: {
+        status: "error",
+        errorMsg: String((err as Error).message ?? err),
+      },
     });
-    return NextResponse.json({ error: "Falha ao gerar conteúdo com IA." }, { status: 500 });
+    return NextResponse.json(
+      { error: "Falha ao gerar conteúdo com IA." },
+      { status: 500 },
+    );
   }
 
   // Salva os slides no banco

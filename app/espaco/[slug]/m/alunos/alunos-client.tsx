@@ -23,10 +23,7 @@ import {
 import type { StudentRow } from "@/lib/endurance/alunos";
 import type { StudentDetail } from "@/lib/endurance/alunos";
 import Pager from "../pager";
-import {
-  saveStudentAction,
-  getStudentAction,
-} from "./alunos-actions";
+import { saveStudentAction, getStudentAction } from "./alunos-actions";
 
 const STATUS_STYLE: Record<StudentStatus, string> = {
   ativo: "bg-emerald-500/15 text-emerald-600 dark:text-emerald-300",
@@ -133,7 +130,10 @@ export default function AlunosClient({
             </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-ink-800">
               {students.map((st) => (
-                <tr key={st.id} className="hover:bg-slate-50 dark:hover:bg-ink-800/50">
+                <tr
+                  key={st.id}
+                  className="hover:bg-slate-50 dark:hover:bg-ink-800/50"
+                >
                   <td className="px-4 py-2.5">
                     <p className="font-medium text-slate-800 dark:text-slate-100">
                       {st.name}
@@ -275,7 +275,10 @@ function StudentModal({
         className="max-h-[92vh] w-full overflow-y-auto rounded-t-3xl bg-white p-5 dark:bg-ink-900 sm:max-w-lg sm:rounded-3xl"
       >
         <div className="mb-4 flex items-center justify-between">
-          <h2 id="aluno-modal-title" className="text-base font-bold text-slate-900 dark:text-white">
+          <h2
+            id="aluno-modal-title"
+            className="text-base font-bold text-slate-900 dark:text-white"
+          >
             {student ? "Editar aluno" : "Novo aluno"}
           </h2>
           <button
@@ -290,32 +293,59 @@ function StudentModal({
         <div className="space-y-3.5">
           <label className="block text-xs font-medium text-slate-500">
             Nome*
-            <input value={f.name} onChange={(e) => set("name", e.target.value)} className={inputCls} />
+            <input
+              value={f.name}
+              onChange={(e) => set("name", e.target.value)}
+              className={inputCls}
+            />
           </label>
           <div className="grid grid-cols-2 gap-3">
             <label className="block text-xs font-medium text-slate-500">
               Telefone
-              <input value={f.phone} onChange={(e) => set("phone", e.target.value)} className={inputCls} />
+              <input
+                value={f.phone}
+                onChange={(e) => set("phone", e.target.value)}
+                className={inputCls}
+              />
             </label>
             <label className="block text-xs font-medium text-slate-500">
               E-mail
-              <input value={f.email} onChange={(e) => set("email", e.target.value)} className={inputCls} />
+              <input
+                value={f.email}
+                onChange={(e) => set("email", e.target.value)}
+                className={inputCls}
+              />
             </label>
           </div>
           <div className="grid grid-cols-2 gap-3">
             <label className="block text-xs font-medium text-slate-500">
               Plano / modalidade
-              <input value={f.plan} onChange={(e) => set("plan", e.target.value)} placeholder="Musculação, Cross…" className={inputCls} />
+              <input
+                value={f.plan}
+                onChange={(e) => set("plan", e.target.value)}
+                placeholder="Musculação, Cross…"
+                className={inputCls}
+              />
             </label>
             <label className="block text-xs font-medium text-slate-500">
               Mensalidade (R$)
-              <input inputMode="decimal" value={f.monthlyFee} onChange={(e) => set("monthlyFee", e.target.value)} placeholder="0,00" className={inputCls} />
+              <input
+                inputMode="decimal"
+                value={f.monthlyFee}
+                onChange={(e) => set("monthlyFee", e.target.value)}
+                placeholder="0,00"
+                className={inputCls}
+              />
             </label>
           </div>
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
             <label className="block text-xs font-medium text-slate-500">
               Situação
-              <select value={f.status} onChange={(e) => set("status", e.target.value)} className={inputCls}>
+              <select
+                value={f.status}
+                onChange={(e) => set("status", e.target.value)}
+                className={inputCls}
+              >
                 {STUDENT_STATUSES.map((s) => (
                   <option key={s} value={s}>
                     {STUDENT_STATUS_LABEL[s]}
@@ -325,20 +355,40 @@ function StudentModal({
             </label>
             <label className="block text-xs font-medium text-slate-500">
               Matrícula
-              <input type="date" value={f.enrolledAt} onChange={(e) => set("enrolledAt", e.target.value)} className={inputCls} />
+              <input
+                type="date"
+                value={f.enrolledAt}
+                onChange={(e) => set("enrolledAt", e.target.value)}
+                className={inputCls}
+              />
             </label>
             <label className="block text-xs font-medium text-slate-500">
               Nascimento
-              <input type="date" value={f.birthDate} onChange={(e) => set("birthDate", e.target.value)} className={inputCls} />
+              <input
+                type="date"
+                value={f.birthDate}
+                onChange={(e) => set("birthDate", e.target.value)}
+                className={inputCls}
+              />
             </label>
           </div>
           <label className="block text-xs font-medium text-slate-500">
             Objetivo
-            <input value={f.goal} onChange={(e) => set("goal", e.target.value)} placeholder="Hipertrofia, emagrecimento…" className={inputCls} />
+            <input
+              value={f.goal}
+              onChange={(e) => set("goal", e.target.value)}
+              placeholder="Hipertrofia, emagrecimento…"
+              className={inputCls}
+            />
           </label>
           <label className="block text-xs font-medium text-slate-500">
             Observações
-            <textarea value={f.notes} onChange={(e) => set("notes", e.target.value)} rows={2} className={`${inputCls} resize-none`} />
+            <textarea
+              value={f.notes}
+              onChange={(e) => set("notes", e.target.value)}
+              rows={2}
+              className={`${inputCls} resize-none`}
+            />
           </label>
 
           {error && (
@@ -349,7 +399,10 @@ function StudentModal({
         </div>
 
         <div className="mt-5 flex items-center justify-end gap-2">
-          <button onClick={onClose} className="rounded-xl px-4 py-2.5 text-sm font-semibold text-slate-500 hover:text-slate-700 dark:hover:text-slate-300">
+          <button
+            onClick={onClose}
+            className="rounded-xl px-4 py-2.5 text-sm font-semibold text-slate-500 hover:text-slate-700 dark:hover:text-slate-300"
+          >
             Cancelar
           </button>
           <button

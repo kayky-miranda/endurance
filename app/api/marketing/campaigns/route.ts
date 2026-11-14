@@ -6,7 +6,8 @@ export const runtime = "nodejs";
 
 export async function GET() {
   const session = await getSession();
-  if (!session) return NextResponse.json({ error: "Não autorizado." }, { status: 401 });
+  if (!session)
+    return NextResponse.json({ error: "Não autorizado." }, { status: 401 });
 
   const campaigns = await prisma.campaign.findMany({
     where: { organizationId: session.org },

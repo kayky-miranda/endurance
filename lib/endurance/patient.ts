@@ -54,7 +54,10 @@ export function formatCpf(raw: string): string {
 }
 
 /** Idade em anos a partir da data de nascimento (null se ausente/futura). */
-export function ageFromBirth(birth: Date | null | undefined, now = new Date()): number | null {
+export function ageFromBirth(
+  birth: Date | null | undefined,
+  now = new Date(),
+): number | null {
   if (!birth) return null;
   const b = birth instanceof Date ? birth : new Date(birth);
   if (isNaN(b.getTime()) || b > now) return null;

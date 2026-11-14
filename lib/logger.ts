@@ -15,8 +15,14 @@ type Level = "debug" | "info" | "warn" | "error";
 // Carrega o Sentry só quando o DSN está presente, e via import dinâmico —
 // evita arrastar o SDK no bundle de quem não usa.
 type SentryLike = {
-  captureException: (err: unknown, ctx?: { level?: string; extra?: unknown }) => void;
-  captureMessage: (msg: string, ctx?: { level?: string; extra?: unknown }) => void;
+  captureException: (
+    err: unknown,
+    ctx?: { level?: string; extra?: unknown },
+  ) => void;
+  captureMessage: (
+    msg: string,
+    ctx?: { level?: string; extra?: unknown },
+  ) => void;
 };
 let sentryPromise: Promise<SentryLike | null> | null = null;
 async function getSentry(): Promise<SentryLike | null> {
@@ -34,7 +40,12 @@ interface LogMeta {
   [key: string]: unknown;
 }
 
-const LEVEL_RANK: Record<Level, number> = { debug: 0, info: 1, warn: 2, error: 3 };
+const LEVEL_RANK: Record<Level, number> = {
+  debug: 0,
+  info: 1,
+  warn: 2,
+  error: 3,
+};
 const minLevel: Level = (process.env.LOG_LEVEL as Level) ?? "info";
 const isProd = process.env.NODE_ENV === "production";
 
@@ -79,7 +90,12 @@ function emit(level: Level, msg: string, meta?: LogMeta): void {
     msg,
     ...(meta ? sanitize(meta) : {}),
   };
-  const target = level === "error" ? console.error : level === "warn" ? console.warn : console.log;
+  const target =
+    level === "error"
+      ? console.error
+      : level === "warn"
+        ? console.warn
+        : console.log;
   if (isProd) {
     target(JSON.stringify(payload));
   } else {

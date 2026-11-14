@@ -67,10 +67,7 @@ export default async function StudentAssessmentsPage({
         </div>
       </div>
 
-      <AvaliacaoClient
-        customerId={customerId}
-        assessments={data.assessments}
-      />
+      <AvaliacaoClient customerId={customerId} assessments={data.assessments} />
     </div>
   );
 }

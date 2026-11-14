@@ -25,7 +25,9 @@ export function PeriodFilter({ days }: { days: number }) {
     const params = new URLSearchParams(searchParams.toString());
     if (value === 30) params.delete("dias");
     else params.set("dias", String(value));
-    router.replace(`${pathname}${params.size ? `?${params}` : ""}`, { scroll: false });
+    router.replace(`${pathname}${params.size ? `?${params}` : ""}`, {
+      scroll: false,
+    });
   }
 
   return (

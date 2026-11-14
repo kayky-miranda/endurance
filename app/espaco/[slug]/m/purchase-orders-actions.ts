@@ -73,7 +73,12 @@ export async function confirmOrderAction(id: string): Promise<R> {
   const res = await confirmOrder(s.org, id);
   if (res.ok) {
     rev(s.slug);
-    await logActivity(s, "purchaseorder.confirm", "Confirmou pedido de compra", id);
+    await logActivity(
+      s,
+      "purchaseorder.confirm",
+      "Confirmou pedido de compra",
+      id,
+    );
   }
   return res;
 }
@@ -85,7 +90,12 @@ export async function cancelOrderAction(id: string): Promise<R> {
   const res = await cancelOrder(s.org, id);
   if (res.ok) {
     rev(s.slug);
-    await logActivity(s, "purchaseorder.cancel", "Cancelou pedido de compra", id);
+    await logActivity(
+      s,
+      "purchaseorder.cancel",
+      "Cancelou pedido de compra",
+      id,
+    );
   }
   return res;
 }

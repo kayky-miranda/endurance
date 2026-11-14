@@ -36,7 +36,11 @@ export default async function RelatorioFinanceiroPage({
 
   return (
     <div>
-      <ReportActions slug={slug} backTo="financeiro" backLabel="Voltar ao financeiro" />
+      <ReportActions
+        slug={slug}
+        backTo="financeiro"
+        backLabel="Voltar ao financeiro"
+      />
 
       <div className="report mx-auto max-w-[760px] rounded-xl border border-slate-200 bg-white p-10 text-slate-800 shadow-sm print:border-0 print:shadow-none">
         <div className="flex items-start justify-between border-b border-slate-200 pb-4">
@@ -80,7 +84,9 @@ export default async function RelatorioFinanceiroPage({
         </Section>
 
         <p className="mt-8 border-t border-slate-200 pt-3 text-center text-[11px] text-slate-400">
-          {[marca, "relatório financeiro gerencial sem valor fiscal."].filter(Boolean).join(" — ")}
+          {[marca, "relatório financeiro gerencial sem valor fiscal."]
+            .filter(Boolean)
+            .join(" — ")}
         </p>
       </div>
     </div>

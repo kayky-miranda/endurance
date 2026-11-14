@@ -89,7 +89,9 @@ export default function AuditFilters({
 
       <select
         value={search.get("dias") ?? "90"}
-        onChange={(e) => set("dias", e.target.value === "90" ? "" : e.target.value)}
+        onChange={(e) =>
+          set("dias", e.target.value === "90" ? "" : e.target.value)
+        }
         aria-label="Período"
         className={selCls}
       >

@@ -52,8 +52,7 @@ export interface PatientContext {
 }
 
 const d = (x: Date) => x.toLocaleDateString("pt-BR");
-const cut = (s: string, n: number) =>
-  s.length > n ? `${s.slice(0, n)}…` : s;
+const cut = (s: string, n: number) => (s.length > n ? `${s.slice(0, n)}…` : s);
 
 /**
  * Monta o dossiê do paciente. TODAS as consultas saem juntas (Promise.all) —
@@ -64,79 +63,93 @@ export async function buildPatientContext(
   customerId: string,
   opts: { specialty?: string } = {},
 ): Promise<PatientContext | null> {
-  const [customer, profile, anamnese, notes, metrics, appointments, prescriptions, exams] =
-    await Promise.all([
-      prisma.customer.findFirst({
-        where: { id: customerId, organizationId: org },
-        select: { id: true, name: true },
-      }),
-      prisma.patientProfile.findFirst({
-        where: { organizationId: org, customerId },
-        select: {
-          birthDate: true,
-          sex: true,
-          profession: true,
-          insuranceName: true,
-          notes: true,
+  const [
+    customer,
+    profile,
+    anamnese,
+    notes,
+    metrics,
+    appointments,
+    prescriptions,
+    exams,
+  ] = await Promise.all([
+    prisma.customer.findFirst({
+      where: { id: customerId, organizationId: org },
+      select: { id: true, name: true },
+    }),
+    prisma.patientProfile.findFirst({
+      where: { organizationId: org, customerId },
+      select: {
+        birthDate: true,
+        sex: true,
+        profession: true,
+        insuranceName: true,
+        notes: true,
+      },
+    }),
+    prisma.anamnese.findFirst({
+      where: { organizationId: org, customerId },
+      select: {
+        status: true,
+        updatedAt: true,
+        items: {
+          orderBy: { position: "asc" },
+          select: { question: true, answer: true },
         },
-      }),
-      prisma.anamnese.findFirst({
-        where: { organizationId: org, customerId },
-        select: {
-          status: true,
-          updatedAt: true,
-          items: {
-            orderBy: { position: "asc" },
-            select: { question: true, answer: true },
-          },
+      },
+    }),
+    prisma.clinicalNote.findMany({
+      where: { organizationId: org, customerId },
+      orderBy: { createdAt: "desc" },
+      take: MAX_NOTES,
+      select: {
+        createdAt: true,
+        title: true,
+        content: true,
+        cid: true,
+        cidDescription: true,
+      },
+    }),
+    prisma.patientMetric.findMany({
+      where: { organizationId: org, customerId },
+      orderBy: { measuredAt: "desc" },
+      take: 40,
+      select: {
+        metric: true,
+        label: true,
+        value: true,
+        unit: true,
+        measuredAt: true,
+      },
+    }),
+    prisma.appointment.findMany({
+      where: { organizationId: org, customerId },
+      orderBy: { startsAt: "desc" },
+      take: MAX_APPOINTMENTS,
+      select: {
+        startsAt: true,
+        status: true,
+        service: true,
+        professional: true,
+      },
+    }),
+    prisma.prescription.findMany({
+      where: { organizationId: org, customerId },
+      orderBy: { issuedAt: "desc" },
+      take: MAX_PRESCRIPTIONS,
+      select: {
+        issuedAt: true,
+        cid: true,
+        cidDescription: true,
+        instructions: true,
+        items: {
+          orderBy: { position: "asc" },
+          select: { medication: true, dosage: true },
         },
-      }),
-      prisma.clinicalNote.findMany({
-        where: { organizationId: org, customerId },
-        orderBy: { createdAt: "desc" },
-        take: MAX_NOTES,
-        select: {
-          createdAt: true,
-          title: true,
-          content: true,
-          cid: true,
-          cidDescription: true,
-        },
-      }),
-      prisma.patientMetric.findMany({
-        where: { organizationId: org, customerId },
-        orderBy: { measuredAt: "desc" },
-        take: 40,
-        select: { metric: true, label: true, value: true, unit: true, measuredAt: true },
-      }),
-      prisma.appointment.findMany({
-        where: { organizationId: org, customerId },
-        orderBy: { startsAt: "desc" },
-        take: MAX_APPOINTMENTS,
-        select: {
-          startsAt: true,
-          status: true,
-          service: true,
-          professional: true,
-        },
-      }),
-      prisma.prescription.findMany({
-        where: { organizationId: org, customerId },
-        orderBy: { issuedAt: "desc" },
-        take: MAX_PRESCRIPTIONS,
-        select: {
-          issuedAt: true,
-          cid: true,
-          cidDescription: true,
-          instructions: true,
-          items: {
-            orderBy: { position: "asc" },
-            select: { medication: true, dosage: true },
-          },
-        },
-      }),
-      getPatientExams(org, customerId, MAX_EXAMS),
-    ]);
+      },
+    }),
+    getPatientExams(org, customerId, MAX_EXAMS),
+  ]);
 
   if (!customer) return null;
 
@@ -153,7 +166,8 @@ export async function buildPatientContext(
     .filter(Boolean)
     .join(" · ");
   blocks.push(`# PACIENTE\n${customer.name}${ident ? ` — ${ident}` : ""}`);
-  if (profile?.notes?.trim()) blocks.push(`# OBSERVAÇÕES DA FICHA\n${cut(profile.notes.trim(), 300)}`);
+  if (profile?.notes?.trim())
+    blocks.push(`# OBSERVAÇÕES DA FICHA\n${cut(profile.notes.trim(), 300)}`);
 
   const answered = (anamnese?.items ?? []).filter(
     (i) => i.question.trim() && i.answer.trim(),
@@ -162,7 +176,9 @@ export async function buildPatientContext(
     signals++;
     blocks.push(
       `# ANAMNESE (${anamnese?.status === "concluida" ? "concluída" : "rascunho"}, ${d(anamnese!.updatedAt)})\n` +
-        answered.map((i) => `- ${i.question.trim()}: ${i.answer.trim()}`).join("\n"),
+        answered
+          .map((i) => `- ${i.question.trim()}: ${i.answer.trim()}`)
+          .join("\n"),
     );
   }
 
@@ -253,7 +269,8 @@ export async function buildPatientContext(
     );
   }
 
-  if (opts.specialty) blocks.push(`# ESPECIALIDADE DO PROFISSIONAL\n${opts.specialty}`);
+  if (opts.specialty)
+    blocks.push(`# ESPECIALIDADE DO PROFISSIONAL\n${opts.specialty}`);
 
   return { name: customer.name, dossier: blocks.join("\n\n"), signals };
 }
@@ -374,7 +391,10 @@ function coerce(raw: unknown): ClinicalAnalysis | null {
             const text = String(i.text ?? "").trim();
             const valid = i.source === "registro" || i.source === "inferencia";
             return text && valid
-              ? { text: text.slice(0, 400), source: i.source as AnalysisItem["source"] }
+              ? {
+                  text: text.slice(0, 400),
+                  source: i.source as AnalysisItem["source"],
+                }
               : null;
           })
           .filter((x): x is AnalysisItem => x !== null)
@@ -384,7 +404,11 @@ function coerce(raw: unknown): ClinicalAnalysis | null {
   const strings = (v: unknown): string[] =>
     Array.isArray(v)
       ? v
-          .map((x) => String(x ?? "").trim().slice(0, 300))
+          .map((x) =>
+            String(x ?? "")
+              .trim()
+              .slice(0, 300),
+          )
           .filter(Boolean)
           .slice(0, 6)
       : [];
@@ -394,7 +418,9 @@ function coerce(raw: unknown): ClinicalAnalysis | null {
 
   return {
     resumo: resumo.slice(0, 1200),
-    queixaPrincipal: String(o.queixaPrincipal ?? "").trim().slice(0, 400),
+    queixaPrincipal: String(o.queixaPrincipal ?? "")
+      .trim()
+      .slice(0, 400),
     historico: items(o.historico),
     fatoresRisco: items(o.fatoresRisco),
     alertas: items(o.alertas),
@@ -408,9 +434,13 @@ function coerce(raw: unknown): ClinicalAnalysis | null {
     examesSugeridos: strings(o.examesSugeridos),
     recomendacoes: strings(o.recomendacoes),
     aInvestigar: strings(o.aInvestigar),
-    conclusao: String(o.conclusao ?? "").trim().slice(0, 800),
+    conclusao: String(o.conclusao ?? "")
+      .trim()
+      .slice(0, 800),
     prioridade: isValidPriority(o.prioridade) ? o.prioridade : "baixa",
-    prioridadeMotivo: String(o.prioridadeMotivo ?? "").trim().slice(0, 300),
+    prioridadeMotivo: String(o.prioridadeMotivo ?? "")
+      .trim()
+      .slice(0, 300),
     dadosInsuficientes: Boolean(o.dadosInsuficientes),
   };
 }
@@ -502,7 +532,8 @@ export async function analyzePatient(
   try {
     const ai = new GoogleGenAI({ apiKey });
     for (const model of GEMINI_MODELS) {
-      if (opts.signal?.aborted) return { analysis: null, source: "unavailable" };
+      if (opts.signal?.aborted)
+        return { analysis: null, source: "unavailable" };
       try {
         const resp = await ai.models.generateContent({
           model,

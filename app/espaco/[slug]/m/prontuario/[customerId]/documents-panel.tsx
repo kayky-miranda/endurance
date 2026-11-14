@@ -27,7 +27,8 @@ export default function DocumentsPanel({
   const docs = DOCUMENTS.filter((d) => available.includes(d.id));
   if (docs.length === 0) return null;
 
-  const href = (tipo: string) => `/espaco/${slug}/documento/${tipo}/${customerId}`;
+  const href = (tipo: string) =>
+    `/espaco/${slug}/documento/${tipo}/${customerId}`;
 
   return (
     <section className="rounded-2xl border border-slate-200 bg-white p-5 dark:border-ink-700 dark:bg-ink-900">
@@ -59,7 +60,9 @@ export default function DocumentsPanel({
               <span className="block text-sm font-medium text-slate-800 dark:text-slate-100">
                 {d.label}
               </span>
-              <span className="block text-[11px] text-slate-400">{d.description}</span>
+              <span className="block text-[11px] text-slate-400">
+                {d.description}
+              </span>
             </span>
           </a>
         ))}

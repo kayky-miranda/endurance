@@ -12,8 +12,7 @@ import {
 /** Ações da lista de espera da agenda. Gate `agenda.manage`. */
 
 export type WaitlistActionResult =
-  | { ok: true; id?: string }
-  | { ok: false; error: string };
+  { ok: true; id?: string } | { ok: false; error: string };
 
 function revalidate(slug: string) {
   revalidatePath(`/espaco/${slug}/m/agenda_consultas`);
@@ -41,24 +40,38 @@ export async function addWaitlistAction(payload: {
   return { ok: true, id: res.id };
 }
 
-export async function removeWaitlistAction(id: string): Promise<WaitlistActionResult> {
+export async function removeWaitlistAction(
+  id: string,
+): Promise<WaitlistActionResult> {
   const gate = await requirePermission("agenda.manage");
   if (!gate.ok) return gate;
   const s = gate.session;
   const res = await removeFromWaitlist(s.org, id);
   if (!res.ok) return { ok: false, error: res.error ?? "Falha." };
-  await logActivity(s, "waitlist.remove", "Removeu uma entrada da lista de espera", id);
+  await logActivity(
+    s,
+    "waitlist.remove",
+    "Removeu uma entrada da lista de espera",
+    id,
+  );
   revalidate(s.slug);
   return { ok: true };
 }
 
-export async function markWaitlistScheduledAction(id: string): Promise<WaitlistActionResult> {
+export async function markWaitlistScheduledAction(
+  id: string,
+): Promise<WaitlistActionResult> {
   const gate = await requirePermission("agenda.manage");
   if (!gate.ok) return gate;
   const s = gate.session;
   const res = await markWaitlistScheduled(s.org, id);
   if (!res.ok) return { ok: false, error: res.error ?? "Falha." };
-  await logActivity(s, "waitlist.scheduled", "Agendou a partir da lista de espera", id);
+  await logActivity(
+    s,
+    "waitlist.scheduled",
+    "Agendou a partir da lista de espera",
+    id,
+  );
   revalidate(s.slug);
   return { ok: true };
 }

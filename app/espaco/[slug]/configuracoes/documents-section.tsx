@@ -79,7 +79,8 @@ export default function DocumentsSection({
   return (
     <section className="rounded-2xl border border-slate-200 bg-white p-5 dark:border-ink-700 dark:bg-ink-900">
       <h2 className="flex items-center gap-2 text-sm font-semibold text-slate-800 dark:text-slate-100">
-        <FileSignature className="h-4 w-4 text-brand-500" /> Documentos impressos
+        <FileSignature className="h-4 w-4 text-brand-500" /> Documentos
+        impressos
       </h2>
       <p className="mt-1 text-xs text-slate-500">
         Cabeçalho, rodapé e assinatura usados em receitas, atestados, laudos,
@@ -160,7 +161,9 @@ export default function DocumentsSection({
                   aria-label="Cor de destaque do timbre"
                   className="h-9 w-12 cursor-pointer rounded-lg border border-slate-200 bg-transparent disabled:opacity-60 dark:border-ink-600"
                 />
-                <span className="text-xs text-slate-400">{cfg.accentColor}</span>
+                <span className="text-xs text-slate-400">
+                  {cfg.accentColor}
+                </span>
               </span>
             </label>
           </div>
@@ -239,7 +242,9 @@ export default function DocumentsSection({
 }
 
 function LetterheadPreview({ cfg }: { cfg: DocumentSettingsView }) {
-  const contact = [cfg.phone, cfg.email, cfg.website].filter(Boolean).join(" · ");
+  const contact = [cfg.phone, cfg.email, cfg.website]
+    .filter(Boolean)
+    .join(" · ");
   return (
     <div className="rounded-xl border border-slate-200 bg-white p-4 dark:border-ink-700">
       <div
@@ -248,7 +253,11 @@ function LetterheadPreview({ cfg }: { cfg: DocumentSettingsView }) {
       >
         {cfg.showLogo && cfg.logoDataUrl && (
           /* eslint-disable-next-line @next/next/no-img-element -- data URL */
-          <img src={cfg.logoDataUrl} alt="" className="max-h-10 max-w-[80px] object-contain" />
+          <img
+            src={cfg.logoDataUrl}
+            alt=""
+            className="max-h-10 max-w-[80px] object-contain"
+          />
         )}
         <div className="min-w-0">
           <p
@@ -258,10 +267,16 @@ function LetterheadPreview({ cfg }: { cfg: DocumentSettingsView }) {
             {cfg.displayName || cfg.orgName || "Nome da clínica"}
           </p>
           {cfg.headerNote && (
-            <p className="truncate text-[10px] italic text-slate-500">{cfg.headerNote}</p>
+            <p className="truncate text-[10px] italic text-slate-500">
+              {cfg.headerNote}
+            </p>
           )}
-          {cfg.address && <p className="truncate text-[10px] text-slate-500">{cfg.address}</p>}
-          {contact && <p className="truncate text-[10px] text-slate-500">{contact}</p>}
+          {cfg.address && (
+            <p className="truncate text-[10px] text-slate-500">{cfg.address}</p>
+          )}
+          {contact && (
+            <p className="truncate text-[10px] text-slate-500">{contact}</p>
+          )}
         </div>
       </div>
       <p className="mt-3 text-center text-[11px] font-bold uppercase tracking-wider text-slate-700 dark:text-slate-200">
@@ -323,7 +338,11 @@ function SignatureBox({ signature }: { signature: SignatureBlock }) {
       <div className="rounded-xl border border-slate-200 bg-white p-4 text-center dark:border-ink-700 dark:bg-ink-900">
         {current ? (
           /* eslint-disable-next-line @next/next/no-img-element -- data URL */
-          <img src={current} alt="Assinatura cadastrada" className="mx-auto max-h-16" />
+          <img
+            src={current}
+            alt="Assinatura cadastrada"
+            className="mx-auto max-h-16"
+          />
         ) : (
           <p className="py-4 text-xs text-slate-400">
             Nenhuma assinatura enviada. Sem ela o documento sai com a linha para
@@ -363,7 +382,11 @@ function SignatureBox({ signature }: { signature: SignatureBlock }) {
           disabled={busy}
           className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-semibold text-slate-600 hover:border-brand-400 hover:text-brand-500 disabled:opacity-40 dark:border-ink-600 dark:text-slate-300"
         >
-          {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Upload className="h-3.5 w-3.5" />}
+          {busy ? (
+            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+          ) : (
+            <Upload className="h-3.5 w-3.5" />
+          )}
           {current ? "Trocar" : "Enviar assinatura"}
         </button>
         {current && (

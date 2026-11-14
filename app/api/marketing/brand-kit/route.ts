@@ -22,13 +22,15 @@ const FONT_OPTIONS = [
 
 export async function GET() {
   const session = await getSession();
-  if (!session) return NextResponse.json({ error: "Não autorizado." }, { status: 401 });
+  if (!session)
+    return NextResponse.json({ error: "Não autorizado." }, { status: 401 });
 
   const org = await prisma.organization.findUnique({
     where: { id: session.org },
     select: { name: true, niche: true, brandKit: true },
   });
-  if (!org) return NextResponse.json({ error: "Não encontrado." }, { status: 404 });
+  if (!org)
+    return NextResponse.json({ error: "Não encontrado." }, { status: 404 });
 
   // Mescla brandKit salvo com defaults do nicho
   const kit = resolveBrandKit(
@@ -50,12 +52,17 @@ export async function GET() {
     org.name,
   );
 
-  return NextResponse.json({ brandKit: kit, fonts: FONT_OPTIONS, customized: !!org.brandKit });
+  return NextResponse.json({
+    brandKit: kit,
+    fonts: FONT_OPTIONS,
+    customized: !!org.brandKit,
+  });
 }
 
 export async function PUT(req: Request) {
   const session = await getSession();
-  if (!session) return NextResponse.json({ error: "Não autorizado." }, { status: 401 });
+  if (!session)
+    return NextResponse.json({ error: "Não autorizado." }, { status: 401 });
 
   const body = await req.json().catch(() => ({}));
 
@@ -79,7 +86,9 @@ export async function PUT(req: Request) {
 
   // Handle do Instagram já tem formato restrito na origem: letras, números,
   // ponto e sublinhado. Aceitar mais do que isso só abria espaço para HTML.
-  const handle = (typeof body.instagramHandle === "string" ? body.instagramHandle : "")
+  const handle = (
+    typeof body.instagramHandle === "string" ? body.instagramHandle : ""
+  )
     .replace(/^@/, "")
     .replace(/[^A-Za-z0-9._]/g, "")
     .slice(0, 30);
@@ -108,7 +117,8 @@ export async function PUT(req: Request) {
 
 export async function DELETE() {
   const session = await getSession();
-  if (!session) return NextResponse.json({ error: "Não autorizado." }, { status: 401 });
+  if (!session)
+    return NextResponse.json({ error: "Não autorizado." }, { status: 401 });
 
   await prisma.brandKit.deleteMany({ where: { organizationId: session.org } });
   return NextResponse.json({ ok: true });

@@ -63,7 +63,10 @@ export async function getStockAlerts(
     else if (minStock > 0 && p.stock <= minStock)
       level = daysLeft !== null && daysLeft <= 3 ? "critico" : "atencao";
     else if (daysLeft !== null && daysLeft <= 3) level = "critico";
-    else if ((daysLeft !== null && daysLeft <= 7) || (minStock === 0 && p.stock <= 5))
+    else if (
+      (daysLeft !== null && daysLeft <= 7) ||
+      (minStock === 0 && p.stock <= 5)
+    )
       level = "atencao";
     if (!level) continue;
 

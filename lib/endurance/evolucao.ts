@@ -1,11 +1,7 @@
 import "server-only";
 import { prisma } from "@/lib/db";
 import { money } from "./money";
-import {
-  presetOf,
-  seriesStats,
-  type SeriesStats,
-} from "./metrics";
+import { presetOf, seriesStats, type SeriesStats } from "./metrics";
 
 /**
  * Evolução do paciente: séries de medições numéricas (peso, medidas, escalas).
@@ -154,8 +150,7 @@ export async function listEvolutionPatients(
 }
 
 export type MeasurementResult =
-  | { ok: true; id: string }
-  | { ok: false; error: string };
+  { ok: true; id: string } | { ok: false; error: string };
 
 interface MeasurementInput {
   customerId: string;

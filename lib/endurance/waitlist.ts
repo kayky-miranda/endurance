@@ -49,7 +49,8 @@ export async function listWaitlist(org: string): Promise<WaitlistRow[]> {
   return rows.map(toRow);
 }
 
-export type WaitlistResult = { ok: true; id: string } | { ok: false; error: string };
+export type WaitlistResult =
+  { ok: true; id: string } | { ok: false; error: string };
 
 export interface WaitlistInput {
   customerId?: string | null;

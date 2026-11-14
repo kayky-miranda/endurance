@@ -23,7 +23,8 @@ export async function GET(
   const header = spec.columns.map((c) => c.label);
   const example = spec.columns.map((c) => c.example);
   const csv =
-    "﻿" + [header.map(cell).join(";"), example.map(cell).join(";")].join("\r\n");
+    "﻿" +
+    [header.map(cell).join(";"), example.map(cell).join(";")].join("\r\n");
 
   return new NextResponse(csv, {
     headers: {

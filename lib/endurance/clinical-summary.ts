@@ -24,7 +24,10 @@ export async function summarizeClinicalNotes(
   notes: NoteForSummary[],
 ): Promise<{ text: string; source: "ai" | "heuristic" }> {
   if (notes.length === 0)
-    return { text: "Sem anotações clínicas para resumir.", source: "heuristic" };
+    return {
+      text: "Sem anotações clínicas para resumir.",
+      source: "heuristic",
+    };
 
   // Anotações mais recentes primeiro, limitadas para caber no contexto.
   const recent = notes.slice(0, 12);

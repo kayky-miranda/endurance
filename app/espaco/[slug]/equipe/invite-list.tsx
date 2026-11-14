@@ -2,13 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import {
-  Loader2,
-  Mail,
-  RefreshCw,
-  XCircle,
-  Clock,
-} from "lucide-react";
+import { Loader2, Mail, RefreshCw, XCircle, Clock } from "lucide-react";
 import { resendInviteAction, cancelInviteAction } from "./invite-actions";
 
 interface InviteView {
@@ -95,7 +89,9 @@ export default function InviteList({
               <div className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-slate-500">
                 <span>{profileLabel(inv.profile)}</span>
                 <span>·</span>
-                <span className={`inline-flex items-center gap-1 ${expiringSoon ? "text-amber-600 dark:text-amber-400" : ""}`}>
+                <span
+                  className={`inline-flex items-center gap-1 ${expiringSoon ? "text-amber-600 dark:text-amber-400" : ""}`}
+                >
                   <Clock className="h-3 w-3" />
                   {daysLeft === 0
                     ? "Expira hoje"

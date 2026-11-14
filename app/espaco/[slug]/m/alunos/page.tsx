@@ -26,7 +26,11 @@ export default async function AlunosPage({
 
   return (
     <div className="space-y-6">
-      <ModuleHeader slug={slug} label={mod.label} description={mod.description} />
+      <ModuleHeader
+        slug={slug}
+        label={mod.label}
+        description={mod.description}
+      />
 
       {data && (
         <>
@@ -34,7 +38,9 @@ export default async function AlunosPage({
             <KpiCard
               icon={Users}
               label="Total de alunos"
-              value={String(data.counts.ativo + data.counts.inativo + data.counts.trancado)}
+              value={String(
+                data.counts.ativo + data.counts.inativo + data.counts.trancado,
+              )}
               from="from-cyan-500"
             />
             <KpiCard

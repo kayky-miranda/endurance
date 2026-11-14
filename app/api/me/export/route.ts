@@ -23,7 +23,8 @@ export const dynamic = "force-dynamic";
  */
 export async function GET() {
   const session = await getSession();
-  if (!session) return NextResponse.json({ error: "Não autorizado." }, { status: 401 });
+  if (!session)
+    return NextResponse.json({ error: "Não autorizado." }, { status: 401 });
 
   if (!(await hit(`lgpd:export:${session.sub}`, 5, 24 * 60 * 60_000)).ok)
     return NextResponse.json(

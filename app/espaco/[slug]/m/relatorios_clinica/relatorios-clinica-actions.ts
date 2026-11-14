@@ -27,7 +27,10 @@ export async function clinicInsightsAction(
   if (!gate.ok) return gate;
   const s = gate.session;
   if (!(await hitAi(s.org, `clinic:insights:${s.sub}`, 12, 60_000)).ok)
-    return { ok: false, error: "Muitas análises seguidas. Aguarde um instante." };
+    return {
+      ok: false,
+      error: "Muitas análises seguidas. Aguarde um instante.",
+    };
 
   const days = parsePeriod({ dias }, 30);
   const to = new Date();
@@ -45,7 +48,11 @@ export async function clinicInsightsAction(
   };
   const out = await withAiCredit(s.org, "clinic_insights", async () => {
     const r = await generateClinicInsights(input);
-    return { value: r, delivered: r.source === "ai", fallback: r.source !== "ai" };
+    return {
+      value: r,
+      delivered: r.source === "ai",
+      fallback: r.source !== "ai",
+    };
   });
   // Sem crédito o recurso NÃO some: entrega a leitura determinística.
   const res = out.ok ? out.value : await generateClinicInsights(input);

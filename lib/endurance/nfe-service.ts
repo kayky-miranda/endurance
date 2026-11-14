@@ -1,12 +1,7 @@
 import "server-only";
 import { prisma } from "@/lib/db";
 import { money } from "./money";
-import {
-  PAGE_SIZE,
-  clampPage,
-  pageMeta,
-  type PageMeta,
-} from "./pagination";
+import { PAGE_SIZE, clampPage, pageMeta, type PageMeta } from "./pagination";
 import {
   buildAccessKey,
   buildQrCode,
@@ -28,7 +23,10 @@ export type EmitNfeResult =
  * Emite a NF-e (modelo 55) de uma venda. Diferente da NFC-e (65), a NF-e exige
  * destinatário identificado (CPF/CNPJ). A autorização SEFAZ é simulada.
  */
-export async function emitNfe(org: string, saleId: string): Promise<EmitNfeResult> {
+export async function emitNfe(
+  org: string,
+  saleId: string,
+): Promise<EmitNfeResult> {
   const sale = await prisma.sale.findUnique({
     where: { id: saleId },
     include: { items: true, payments: true, customer: true, fiscalDoc: true },
@@ -38,7 +36,8 @@ export async function emitNfe(org: string, saleId: string): Promise<EmitNfeResul
   if (!sale.customer?.document)
     return {
       ok: false,
-      error: "A NF-e exige um cliente com CPF/CNPJ. Identifique o cliente na venda.",
+      error:
+        "A NF-e exige um cliente com CPF/CNPJ. Identifique o cliente na venda.",
     };
   if (sale.fiscalDoc) {
     if (sale.fiscalDoc.modelo === "65" && sale.fiscalDoc.status !== "cancelada")

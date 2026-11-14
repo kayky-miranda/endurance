@@ -12,8 +12,7 @@ import { addMeasurement, deleteMeasurement } from "@/lib/endurance/evolucao";
  */
 
 export type EvolucaoResult =
-  | { ok: true; id?: string }
-  | { ok: false; error: string };
+  { ok: true; id?: string } | { ok: false; error: string };
 
 function combine(date: string, time: string): Date {
   const dm = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date ?? "");
@@ -21,7 +20,15 @@ function combine(date: string, time: string): Date {
   const tm = /^(\d{1,2}):(\d{2})$/.exec(time ?? "");
   const h = tm ? Number(tm[1]) : 12;
   const min = tm ? Number(tm[2]) : 0;
-  return new Date(Number(dm[1]), Number(dm[2]) - 1, Number(dm[3]), h, min, 0, 0);
+  return new Date(
+    Number(dm[1]),
+    Number(dm[2]) - 1,
+    Number(dm[3]),
+    h,
+    min,
+    0,
+    0,
+  );
 }
 
 export async function addMeasurementAction(payload: {
@@ -70,7 +77,12 @@ export async function deleteMeasurementAction(payload: {
   const s = gate.session;
   const res = await deleteMeasurement(s.org, payload.id);
   if (!res.ok) return { ok: false, error: res.error ?? "Falha ao excluir." };
-  await logActivity(s, "metric.delete", "Removeu uma medição", payload.customerId);
+  await logActivity(
+    s,
+    "metric.delete",
+    "Removeu uma medição",
+    payload.customerId,
+  );
   revalidatePath(`/espaco/${s.slug}/m/evolucao/${payload.customerId}`);
   return { ok: true };
 }
@@ -81,7 +93,9 @@ export interface PatientHit {
   phone: string;
 }
 
-export async function searchPatientsAction(term: string): Promise<PatientHit[]> {
+export async function searchPatientsAction(
+  term: string,
+): Promise<PatientHit[]> {
   const gate = await requirePermission("evolucao.manage");
   if (!gate.ok) return [];
   const q = term.trim();

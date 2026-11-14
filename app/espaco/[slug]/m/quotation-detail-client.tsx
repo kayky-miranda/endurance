@@ -11,7 +11,10 @@ import {
   Check,
 } from "lucide-react";
 import type { QuotationDetail } from "@/lib/endurance/quotations";
-import { saveSupplierBidAction, chooseWinnerAction } from "./quotations-actions";
+import {
+  saveSupplierBidAction,
+  chooseWinnerAction,
+} from "./quotations-actions";
 
 const brl = (n: number) =>
   n.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
@@ -56,7 +59,11 @@ export default function QuotationDetailClient({
       [qsId]: { ...d[qsId], prices: { ...d[qsId].prices, [itemId]: value } },
     }));
   }
-  function setField(qsId: string, key: "paymentTerm" | "leadTimeDays", value: string) {
+  function setField(
+    qsId: string,
+    key: "paymentTerm" | "leadTimeDays",
+    value: string,
+  ) {
     setDrafts((d) => ({ ...d, [qsId]: { ...d[qsId], [key]: value } }));
   }
 
@@ -85,7 +92,8 @@ export default function QuotationDetailClient({
   }
 
   async function pickWinner(supplierId: string) {
-    if (!confirm("Escolher este fornecedor como vencedor e fechar a cotação?")) return;
+    if (!confirm("Escolher este fornecedor como vencedor e fechar a cotação?"))
+      return;
     setBusy(supplierId);
     const res = await chooseWinnerAction(detail.id, supplierId);
     setBusy("");
@@ -136,7 +144,10 @@ export default function QuotationDetailClient({
         </thead>
         <tbody>
           {detail.items.map((it) => (
-            <tr key={it.id} className="border-b border-slate-100 dark:border-ink-800">
+            <tr
+              key={it.id}
+              className="border-b border-slate-100 dark:border-ink-800"
+            >
               <td className="px-4 py-2.5">
                 <p className="text-slate-700 dark:text-slate-200">{it.name}</p>
                 <p className="text-xs text-slate-400">Qtd: {it.quantity}</p>
@@ -150,7 +161,8 @@ export default function QuotationDetailClient({
                     inputMode="decimal"
                     placeholder="0,00"
                     className="w-24 rounded-lg border border-slate-200 bg-slate-50 px-2 py-1.5 text-sm outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/30 disabled:opacity-60 dark:border-ink-600 dark:bg-ink-950 dark:text-slate-100"
-                   aria-label="0,00" />
+                    aria-label="0,00"
+                  />
                 </td>
               ))}
             </tr>
@@ -165,12 +177,15 @@ export default function QuotationDetailClient({
               <td key={s.id} className="px-4 py-2.5">
                 <input
                   value={drafts[s.id].leadTimeDays}
-                  onChange={(e) => setField(s.id, "leadTimeDays", e.target.value)}
+                  onChange={(e) =>
+                    setField(s.id, "leadTimeDays", e.target.value)
+                  }
                   disabled={closed}
                   inputMode="numeric"
                   placeholder="—"
                   className="w-20 rounded-lg border border-slate-200 bg-slate-50 px-2 py-1.5 text-sm outline-none focus:border-brand-500 disabled:opacity-60 dark:border-ink-600 dark:bg-ink-950 dark:text-slate-100"
-                 aria-label="—" />
+                  aria-label="—"
+                />
               </td>
             ))}
           </tr>
@@ -184,11 +199,14 @@ export default function QuotationDetailClient({
               <td key={s.id} className="px-4 py-2.5">
                 <input
                   value={drafts[s.id].paymentTerm}
-                  onChange={(e) => setField(s.id, "paymentTerm", e.target.value)}
+                  onChange={(e) =>
+                    setField(s.id, "paymentTerm", e.target.value)
+                  }
                   disabled={closed}
                   placeholder="ex.: 30 dias"
                   className="w-32 rounded-lg border border-slate-200 bg-slate-50 px-2 py-1.5 text-sm outline-none focus:border-brand-500 disabled:opacity-60 dark:border-ink-600 dark:bg-ink-950 dark:text-slate-100"
-                 aria-label="ex.: 30 dias" />
+                  aria-label="ex.: 30 dias"
+                />
               </td>
             ))}
           </tr>

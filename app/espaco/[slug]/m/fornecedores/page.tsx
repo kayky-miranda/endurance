@@ -34,7 +34,11 @@ export default async function FornecedoresPage({
 
   return (
     <div className="space-y-6">
-      <ModuleHeader slug={slug} label={mod.label} description={mod.description} />
+      <ModuleHeader
+        slug={slug}
+        label={mod.label}
+        description={mod.description}
+      />
       {!data ? (
         <EmptyCard>Sessão expirada.</EmptyCard>
       ) : (
@@ -64,7 +68,9 @@ export default async function FornecedoresPage({
             <KpiCard
               icon={Clock}
               label="Entrega média"
-              value={data.kpis.avgLeadTime ? `${data.kpis.avgLeadTime} dias` : "—"}
+              value={
+                data.kpis.avgLeadTime ? `${data.kpis.avgLeadTime} dias` : "—"
+              }
               from="from-cyan-500"
               to="to-cyan-600"
             />

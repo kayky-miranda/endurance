@@ -29,7 +29,8 @@ export interface ThemePreset {
 export const DEFAULT_PRESET: ThemePreset = {
   id: "default",
   label: "Polar (padrão)",
-  description: "Ciano glacial sobre azul-noite. O visual original do ENDURANCE.",
+  description:
+    "Ciano glacial sobre azul-noite. O visual original do ENDURANCE.",
   primaryFaint: "#ecfeff",
   primarySoft: "#a5f3fc",
   primaryLighter: "#67e8f9",
@@ -66,7 +67,8 @@ export const THEME_PRESETS: ThemePreset[] = [
   {
     id: "verde_empresarial",
     label: "Verde Empresarial",
-    description: "Verde esmeralda — combina com cooperativa, agro e contabilidade.",
+    description:
+      "Verde esmeralda — combina com cooperativa, agro e contabilidade.",
     primaryFaint: "#ecfdf5",
     primarySoft: "#a7f3d0",
     primaryLighter: "#6ee7b7",

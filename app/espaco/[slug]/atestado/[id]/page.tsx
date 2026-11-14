@@ -9,7 +9,11 @@ import {
   getLetterhead,
   getRecordedSignature,
 } from "@/lib/endurance/document-letterhead";
-import { DocumentShell, DocSection, DocField } from "../../components/DocumentShell";
+import {
+  DocumentShell,
+  DocSection,
+  DocField,
+} from "../../components/DocumentShell";
 import PrintActions from "../../receita/[id]/print-actions";
 
 /**

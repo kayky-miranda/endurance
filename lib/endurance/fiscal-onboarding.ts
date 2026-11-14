@@ -1,7 +1,10 @@
 import "server-only";
 import { prisma } from "@/lib/db";
 import { logger } from "@/lib/logger";
-import { registerCompany, type CompanyInput } from "./fiscal-providers/focus-empresas";
+import {
+  registerCompany,
+  type CompanyInput,
+} from "./fiscal-providers/focus-empresas";
 import { ensureFiscalConfig } from "./fiscal-service";
 
 /**
@@ -93,7 +96,8 @@ export async function onboardFiscalCompany(
   if (input.certificado.byteLength > MAX_PFX_BYTES)
     return {
       ok: false,
-      error: "Arquivo grande demais para um certificado A1 — confira se enviou o .pfx correto.",
+      error:
+        "Arquivo grande demais para um certificado A1 — confira se enviou o .pfx correto.",
     };
 
   const cfg = await ensureFiscalConfig(org);
@@ -123,7 +127,11 @@ export async function onboardFiscalCompany(
   };
 
   const res = await registerCompany(partnerToken, payload, opts);
-  if (!res.ok) return { ok: false, error: res.error ?? "Falha ao cadastrar a empresa no provedor." };
+  if (!res.ok)
+    return {
+      ok: false,
+      error: res.error ?? "Falha ao cadastrar a empresa no provedor.",
+    };
 
   // Em dry_run o provedor valida tudo mas não persiste — e não devolve tokens
   // utilizáveis. Gravar o que veio faria o sistema acreditar que está apto a

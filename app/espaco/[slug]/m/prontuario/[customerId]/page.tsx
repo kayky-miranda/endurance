@@ -34,7 +34,14 @@ export default async function PatientRecordPage({
     : null;
   if (!record) notFound();
 
-  const [prescriptions, certificates, noteTemplates, professionals, briefing, exams] = session
+  const [
+    prescriptions,
+    certificates,
+    noteTemplates,
+    professionals,
+    briefing,
+    exams,
+  ] = session
     ? await Promise.all([
         listPrescriptions(session.org, customerId),
         listCertificates(session.org, customerId),
@@ -96,9 +103,18 @@ export default async function PatientRecordPage({
 
       {exams && <ExamsPanel slug={slug} customerId={record.id} data={exams} />}
 
-      <DocumentsPanel slug={slug} customerId={record.id} available={availableDocs} />
+      <DocumentsPanel
+        slug={slug}
+        customerId={record.id}
+        available={availableDocs}
+      />
 
-      <RecordClient slug={slug} customerId={record.id} notes={record.notes} templates={noteTemplates} />
+      <RecordClient
+        slug={slug}
+        customerId={record.id}
+        notes={record.notes}
+        templates={noteTemplates}
+      />
 
       <PrescriptionsPanel
         slug={slug}

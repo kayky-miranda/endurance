@@ -14,8 +14,7 @@ import {
 /** Ações dos atestados. Gate `prontuario.manage` (dado clínico). */
 
 export type CertificateActionResult =
-  | { ok: true; id?: string }
-  | { ok: false; error: string };
+  { ok: true; id?: string } | { ok: false; error: string };
 
 interface Payload {
   id?: string;
@@ -65,7 +64,12 @@ export async function deleteCertificateAction(payload: {
   const s = gate.session;
   const res = await deleteCertificate(s.org, payload.id);
   if (!res.ok) return { ok: false, error: res.error ?? "Falha." };
-  await logActivity(s, "certificate.delete", "Removeu um atestado", payload.customerId);
+  await logActivity(
+    s,
+    "certificate.delete",
+    "Removeu um atestado",
+    payload.customerId,
+  );
   revalidate(s.slug, payload.customerId);
   return { ok: true };
 }

@@ -121,7 +121,8 @@ export async function listPixDevices(
 ): Promise<{ ok: true; devices: PixDevice[] } | { ok: false; error: string }> {
   const cfg = await ensurePixConfig(org);
   const resolution = resolvePixProvider(cfg);
-  if (resolution.kind === "error") return { ok: false, error: resolution.error };
+  if (resolution.kind === "error")
+    return { ok: false, error: resolution.error };
   if (resolution.kind !== "provider")
     return {
       ok: false,
@@ -131,8 +132,7 @@ export async function listPixDevices(
 }
 
 export type PixChargeResult =
-  | { ok: true; charge: PixChargeView }
-  | { ok: false; error: string };
+  { ok: true; charge: PixChargeView } | { ok: false; error: string };
 
 export interface CreatePixChargeInput {
   token: string; // token da venda do PDV (idempotência)
@@ -158,7 +158,8 @@ export async function createPixCharge(
 
   const cfg = await ensurePixConfig(org);
   const resolution = resolvePixProvider(cfg);
-  if (resolution.kind === "error") return { ok: false, error: resolution.error };
+  if (resolution.kind === "error")
+    return { ok: false, error: resolution.error };
 
   const txid = makeTxid(crypto.randomUUID().replace(/-/g, ""));
   const wantTerminal = Boolean(input.terminal);
@@ -178,7 +179,10 @@ export async function createPixCharge(
         expiraSegundos: cfg.expiraSegundos,
       });
       if (r.status === "erro")
-        return { ok: false, error: r.mensagem ?? "Falha ao enviar à maquininha." };
+        return {
+          ok: false,
+          error: r.mensagem ?? "Falha ao enviar à maquininha.",
+        };
       const charge = await prisma.pixCharge.create({
         data: {
           organizationId: org,
@@ -289,7 +293,8 @@ export async function confirmSimulatedPix(
   if (charge.provider !== "")
     return {
       ok: false,
-      error: "Esta cobrança é real — a confirmação vem do provedor, não manual.",
+      error:
+        "Esta cobrança é real — a confirmação vem do provedor, não manual.",
     };
   if (charge.status === "pago") return { ok: true, charge: toView(charge) };
   if (charge.status !== "pendente")
@@ -370,7 +375,10 @@ export async function refreshCharge(charge: PixCharge): Promise<PixCharge> {
   return charge;
 }
 
-async function loadCharge(org: string, chargeId: string): Promise<PixCharge | null> {
+async function loadCharge(
+  org: string,
+  chargeId: string,
+): Promise<PixCharge | null> {
   const c = await prisma.pixCharge.findUnique({ where: { id: chargeId } });
   if (!c || c.organizationId !== org) return null;
   return c;

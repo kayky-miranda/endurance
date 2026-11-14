@@ -10,7 +10,12 @@
  * classificado — melhor não dizer nada do que dizer errado.
  */
 
-export const EXAM_FLAGS = ["normal", "baixo", "alto", "sem_referencia"] as const;
+export const EXAM_FLAGS = [
+  "normal",
+  "baixo",
+  "alto",
+  "sem_referencia",
+] as const;
 export type ExamFlag = (typeof EXAM_FLAGS)[number];
 
 export const EXAM_FLAG_LABEL: Record<ExamFlag, string> = {

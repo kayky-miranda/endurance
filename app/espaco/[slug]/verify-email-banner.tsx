@@ -14,7 +14,9 @@ import { resendVerificationAction } from "@/app/actions";
 export default function VerifyEmailBanner({ email }: { email: string }) {
   const [hidden, setHidden] = useState(() => {
     if (typeof window === "undefined") return false;
-    const until = Number(localStorage.getItem("endurance:verify-dismissed-until") || 0);
+    const until = Number(
+      localStorage.getItem("endurance:verify-dismissed-until") || 0,
+    );
     return until > Date.now();
   });
   const [sending, setSending] = useState(false);
@@ -50,7 +52,9 @@ export default function VerifyEmailBanner({ email }: { email: string }) {
       <span className="flex-1 min-w-0">
         <strong>Confirme seu e-mail</strong>{" "}
         <span className="opacity-80">
-          Enviamos um link para <span className="font-mono">{email}</span>. Algumas funções (emissão fiscal, troca de plano) ficam liberadas após a confirmação.
+          Enviamos um link para <span className="font-mono">{email}</span>.
+          Algumas funções (emissão fiscal, troca de plano) ficam liberadas após
+          a confirmação.
         </span>
       </span>
       {sent ? (
@@ -69,7 +73,9 @@ export default function VerifyEmailBanner({ email }: { email: string }) {
         </button>
       )}
       {error && (
-        <span className="text-xs text-rose-700 dark:text-rose-300">{error}</span>
+        <span className="text-xs text-rose-700 dark:text-rose-300">
+          {error}
+        </span>
       )}
       <button
         onClick={dismiss}

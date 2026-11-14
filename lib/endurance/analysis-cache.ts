@@ -35,16 +35,46 @@ export async function computeFingerprint(
   customerId: string,
 ): Promise<string> {
   const where = { organizationId: org, customerId };
-  const [notes, metrics, appointments, prescriptions, attachments, anamnese, profile] =
-    await Promise.all([
-      prisma.clinicalNote.aggregate({ where, _count: { _all: true }, _max: { updatedAt: true } }),
-      prisma.patientMetric.aggregate({ where, _count: { _all: true }, _max: { measuredAt: true } }),
-      prisma.appointment.aggregate({ where, _count: { _all: true }, _max: { updatedAt: true } }),
-      prisma.prescription.aggregate({ where, _count: { _all: true }, _max: { issuedAt: true } }),
-      prisma.patientAttachment.aggregate({ where, _count: { _all: true }, _max: { createdAt: true } }),
-      prisma.anamnese.findFirst({ where, select: { updatedAt: true, status: true } }),
-      prisma.patientProfile.findFirst({ where, select: { updatedAt: true } }),
-    ]);
+  const [
+    notes,
+    metrics,
+    appointments,
+    prescriptions,
+    attachments,
+    anamnese,
+    profile,
+  ] = await Promise.all([
+    prisma.clinicalNote.aggregate({
+      where,
+      _count: { _all: true },
+      _max: { updatedAt: true },
+    }),
+    prisma.patientMetric.aggregate({
+      where,
+      _count: { _all: true },
+      _max: { measuredAt: true },
+    }),
+    prisma.appointment.aggregate({
+      where,
+      _count: { _all: true },
+      _max: { updatedAt: true },
+    }),
+    prisma.prescription.aggregate({
+      where,
+      _count: { _all: true },
+      _max: { issuedAt: true },
+    }),
+    prisma.patientAttachment.aggregate({
+      where,
+      _count: { _all: true },
+      _max: { createdAt: true },
+    }),
+    prisma.anamnese.findFirst({
+      where,
+      select: { updatedAt: true, status: true },
+    }),
+    prisma.patientProfile.findFirst({ where, select: { updatedAt: true } }),
+  ]);
 
   const t = (d: Date | null | undefined) => (d ? d.getTime() : 0);
   return [
@@ -71,7 +101,10 @@ export async function readAnalysisCache(
   });
   if (!row) return null;
   try {
-    return { analysis: JSON.parse(row.payload) as ClinicalAnalysis, createdAt: row.createdAt };
+    return {
+      analysis: JSON.parse(row.payload) as ClinicalAnalysis,
+      createdAt: row.createdAt,
+    };
   } catch {
     // Payload corrompido não pode derrubar a análise: trata como "sem cache".
     return null;

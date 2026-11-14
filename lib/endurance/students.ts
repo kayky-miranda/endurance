@@ -5,7 +5,11 @@
 
 export type StudentStatus = "ativo" | "inativo" | "trancado";
 
-export const STUDENT_STATUSES: StudentStatus[] = ["ativo", "inativo", "trancado"];
+export const STUDENT_STATUSES: StudentStatus[] = [
+  "ativo",
+  "inativo",
+  "trancado",
+];
 
 export const STUDENT_STATUS_LABEL: Record<StudentStatus, string> = {
   ativo: "Ativo",

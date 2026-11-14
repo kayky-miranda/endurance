@@ -145,7 +145,11 @@ export default function NfeClient({
                       {brl(r.total)}
                     </td>
                     <td className="px-5 py-3">
-                      <StatusBadge status={r.status} motivo={r.motivo} numero={r.numero} />
+                      <StatusBadge
+                        status={r.status}
+                        motivo={r.motivo}
+                        numero={r.numero}
+                      />
                     </td>
                     <td className="px-5 py-3">
                       <div className="flex items-center justify-end gap-1.5">

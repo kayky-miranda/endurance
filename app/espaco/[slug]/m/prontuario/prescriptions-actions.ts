@@ -15,8 +15,7 @@ import { searchCid, type CidCode } from "@/lib/endurance/cid";
 /** Ações do receituário. Gate `prontuario.manage` (dado clínico). */
 
 export type PrescriptionActionResult =
-  | { ok: true; id?: string }
-  | { ok: false; error: string };
+  { ok: true; id?: string } | { ok: false; error: string };
 
 interface Payload {
   id?: string;
@@ -27,7 +26,12 @@ interface Payload {
   cid?: string;
   cidDescription?: string;
   instructions?: string;
-  items: { medication: string; dosage?: string; quantity?: string; notes?: string }[];
+  items: {
+    medication: string;
+    dosage?: string;
+    quantity?: string;
+    notes?: string;
+  }[];
 }
 
 function revalidate(slug: string, customerId: string) {
@@ -63,7 +67,12 @@ export async function deletePrescriptionAction(payload: {
   const s = gate.session;
   const res = await deletePrescription(s.org, payload.id);
   if (!res.ok) return { ok: false, error: res.error ?? "Falha." };
-  await logActivity(s, "prescription.delete", "Removeu uma receita", payload.customerId);
+  await logActivity(
+    s,
+    "prescription.delete",
+    "Removeu uma receita",
+    payload.customerId,
+  );
   revalidate(s.slug, payload.customerId);
   return { ok: true };
 }
