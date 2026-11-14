@@ -43,8 +43,25 @@ export function entrarNoEscopo(orgId: string): void {
 }
 
 /** Roda `fn` com o escopo dado, sem afetar o que vem depois. */
-export function comEscopo<T>(orgId: string, fn: () => T): T {
-  return als.run({ orgId, emTransacao: false }, fn);
+/**
+ * Roda `fn` com o escopo da empresa ativo — e ESPERA o resultado dentro dele.
+ *
+ * O `await` aqui dentro não é enfeite. As promessas do Prisma são preguiçosas:
+ * `() => prisma.user.update(...)` devolve uma PrismaPromise que ainda não foi
+ * despachada. Sem o await, o `als.run` terminava, o contexto fechava, e a
+ * consulta só era disparada depois — já sem escopo. O RLS então escondia a
+ * linha e o Prisma devolvia P2025, "registro não encontrado".
+ *
+ * Foi assim que o LOGIN quebrou com DB_RLS=on: ele grava o último acesso com
+ * `comEscopo(org, () => prisma.user.update(...))`, sem async, e tomava 500.
+ * Operações de leitura mascaravam o defeito porque devolvem lista vazia em
+ * vez de erro.
+ */
+export function comEscopo<T>(
+  orgId: string,
+  fn: () => T | Promise<T>,
+): Promise<T> {
+  return als.run({ orgId, emTransacao: false }, async () => await fn());
 }
 
 /**

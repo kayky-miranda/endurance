@@ -115,15 +115,26 @@ function makeClient() {
           if (!escopo || escopo.emTransacao || !model) return query(args);
 
           // Nome do modelo → nome do delegate ("SaleItem" → "saleItem").
-          const delegate = delegates[model[0].toLowerCase() + model.slice(1)];
-          const refeita = delegate?.[operation];
-          if (!refeita) return query(args);
+          const nome = model[0].toLowerCase() + model.slice(1);
+          if (!delegates[nome]?.[operation]) return query(args);
 
-          const [, resultado] = await base.$transaction([
-            base.$queryRawUnsafe(SQL_SET_ESCOPO, escopo.orgId),
-            refeita.call(delegate, args),
-          ]);
-          return resultado;
+          // Transação INTERATIVA, não a forma em array.
+          //
+          // A forma em array exige que cada operação seja uma PrismaPromise
+          // preguiçosa e vire uma instrução só. Vale para create, count e
+          // findMany, mas é premissa frágil: `update` e `delete` por id
+          // resolvem o registro antes de escrever. Na forma interativa tudo
+          // corre na mesma conexão, inclusive os passos internos do Prisma, e
+          // o `set_config` local alcança todos eles — sem depender do formato
+          // de cada operação.
+          //
+          // (Não foi isto que derrubou o login com DB_RLS=on: aquilo era o
+          // `comEscopo` fechando o contexto antes do despacho. Ver db-rls.ts.)
+          return base.$transaction(async (tx) => {
+            await tx.$executeRawUnsafe(SQL_SET_ESCOPO, escopo.orgId);
+            const d = (tx as unknown as Record<string, Delegate>)[nome];
+            return d[operation](args);
+          });
         },
       },
     },
@@ -156,16 +167,14 @@ function makeClient() {
           operation === "$executeRawUnsafe";
         if (!escopo || escopo.emTransacao || !ehCru) return query(args);
 
-        const refeita = (base as unknown as Record<string, (a: unknown) => Prisma.PrismaPromise<unknown>>)[
-          operation
-        ];
-        if (!refeita) return query(args);
-
-        const [, resultado] = await base.$transaction([
-          base.$queryRawUnsafe(SQL_SET_ESCOPO, escopo.orgId),
-          refeita.call(base, args),
-        ]);
-        return resultado;
+        return base.$transaction(async (tx) => {
+          await tx.$executeRawUnsafe(SQL_SET_ESCOPO, escopo.orgId);
+          const chamar = (tx as unknown as Record<string, (a: unknown) => unknown>)[
+            operation
+          ];
+          if (!chamar) return query(args);
+          return chamar.call(tx, args);
+        });
       },
     },
   });
@@ -222,10 +231,20 @@ export function orgTx<T>(
   fn: (tx: Tx) => Promise<T>,
 ): Promise<T> {
   if (!rlsLigado) return prisma.$transaction((tx) => fn(tx as Tx));
-  return prisma.$transaction(async (tx) => {
-    await tx.$executeRawUnsafe(SQL_SET_ESCOPO, orgId);
-    return dentroDaTransacao(orgId, () => fn(tx as Tx));
-  });
+  return prisma.$transaction((tx) =>
+    // `dentroDaTransacao` envolve TAMBÉM o set_config, e não só o callback.
+    //
+    // Fora dele, esse primeiro comando era ele próprio interceptado pelo
+    // gancho de SQL cru — que, vendo escopo ativo e nenhuma transação
+    // marcada, tentava abrir outra transação de dentro desta. Sintoma:
+    // `$executeRawUnsafe` estourando no meio de qualquer fluxo que chamasse
+    // orgTx já dentro de um comEscopo (criar contagem de estoque, por
+    // exemplo).
+    dentroDaTransacao(orgId, async () => {
+      await tx.$executeRawUnsafe(SQL_SET_ESCOPO, orgId);
+      return fn(tx as Tx);
+    }),
+  );
 }
 
 /**

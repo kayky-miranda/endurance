@@ -80,6 +80,56 @@ await orgTx(A.id, (tx) => tx.customer.create({ data: { organizationId: A.id, nam
 conf((await prismaAdmin.customer.count({ where: { name: marca } })) === 1, "orgTx commita quando não há erro", "");
 await prismaAdmin.customer.deleteMany({ where: { name: marca } });
 
+// UPDATE e DELETE por id, fora de transação. Faltavam aqui, e foi
+// exatamente por onde o login quebrou: `prisma.user.update` dentro de
+// comEscopo estourava P2025 e devolvia 500.
+{
+  const alvo = await prismaAdmin.customer.create({
+    data: { organizationId: A.id, name: "ZZAPP alvo update" },
+  });
+
+  let erroUpdate = "";
+  const atualizou = await comEscopo(A.id, () =>
+    prisma.customer.update({
+      where: { id: alvo.id },
+      data: { name: "ZZAPP alvo renomeado" },
+    }),
+  ).catch((e: Error) => {
+    erroUpdate = e.message.split("\n").slice(-2).join(" ").trim().slice(0, 90);
+    return null;
+  });
+  conf(
+    atualizou !== null,
+    "update por id dentro de comEscopo",
+    erroUpdate || "ok",
+  );
+
+  // Mesmo update, agora dentro de orgTx com o `tx`. Separa duas causas
+  // possíveis: política do banco recusando, ou o caminho da extensão.
+  let erroTx = "";
+  const viaOrgTx = await orgTx(A.id, (tx) =>
+    tx.customer.update({
+      where: { id: alvo.id },
+      data: { name: "ZZAPP alvo via tx" },
+    }),
+  ).catch((e: Error) => {
+    erroTx = e.message.split("\n").slice(-2).join(" ").trim().slice(0, 90);
+    return null;
+  });
+  conf(viaOrgTx !== null, "update por id com o tx de orgTx", erroTx || "ok");
+
+  let erroDelete = "";
+  const apagou = await comEscopo(A.id, () =>
+    prisma.customer.delete({ where: { id: alvo.id } }),
+  ).catch((e: Error) => {
+    erroDelete = e.message.split("\n").slice(-2).join(" ").trim().slice(0, 90);
+    return null;
+  });
+  conf(apagou !== null, "delete por id dentro de comEscopo", erroDelete || "ok");
+
+  await prismaAdmin.customer.deleteMany({ where: { id: alvo.id } });
+}
+
 // SQL cru não é operação de modelo, então a extensão que carimba o escopo
 // não o alcança: quem carimba é a transação. Um relatório em `$queryRaw`
 // rodando fora de `orgTx` encontra o RLS fechado e devolve ZERO — tela vazia,
