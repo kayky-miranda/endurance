@@ -1,0 +1,182 @@
+{
+  "produtos": [
+    {
+      "id": "cmrjq5x8u0005jp04mgraddzy",
+      "deletedAt": null
+    },
+    {
+      "id": "cmrjq5x8u0003jp04ezzz5p6j",
+      "deletedAt": null
+    },
+    {
+      "id": "cmrjq5x8u0007jp04d566kzgy",
+      "deletedAt": null
+    },
+    {
+      "id": "cmrjq5x8u0001jp04towik1jv",
+      "deletedAt": null
+    }
+  ],
+  "vendas": [
+    {
+      "id": "cmq8796ig0027m7b87n18o8fw",
+      "createdAt": "2026-06-01T13:34:00.000Z"
+    },
+    {
+      "id": "cmq87969d001gm7b88syg7lbz",
+      "createdAt": "2026-06-03T12:11:00.000Z"
+    },
+    {
+      "id": "cmq87964a0011m7b8jxxa5oev",
+      "createdAt": "2026-06-03T16:08:00.000Z"
+    },
+    {
+      "id": "cmq8795yg000hm7b80dmdgo9o",
+      "createdAt": "2026-06-03T17:35:00.000Z"
+    },
+    {
+      "id": "cmq8796cj001pm7b83odcat7d",
+      "createdAt": "2026-06-03T20:48:00.000Z"
+    },
+    {
+      "id": "cmq87967q001bm7b8gza5edd6",
+      "createdAt": "2026-06-04T16:03:00.000Z"
+    },
+    {
+      "id": "cmq8796fe001xm7b80yfzj6q1",
+      "createdAt": "2026-06-05T20:57:00.000Z"
+    },
+    {
+      "id": "cmq8796h30023m7b8f2km4kov",
+      "createdAt": "2026-06-05T21:20:00.000Z"
+    },
+    {
+      "id": "cmq8795wx000cm7b8cpqehjoo",
+      "createdAt": "2026-06-06T16:29:00.000Z"
+    },
+    {
+      "id": "cmq87962y000wm7b8a1xog8tk",
+      "createdAt": "2026-06-06T21:23:00.000Z"
+    },
+    {
+      "id": "cmq8795zz000mm7b8r5fd7w5o",
+      "createdAt": "2026-06-07T17:37:00.000Z"
+    },
+    {
+      "id": "cmq8796aw001km7b858aknoeg",
+      "createdAt": "2026-06-07T22:08:00.000Z"
+    },
+    {
+      "id": "cmq8796630015m7b8spt2lzd0",
+      "createdAt": "2026-06-08T22:27:00.000Z"
+    },
+    {
+      "id": "cmq87961k000rm7b8zz5pkc4t",
+      "createdAt": "2026-06-09T22:36:00.000Z"
+    },
+    {
+      "id": "cmq8796dx001tm7b8dtb9k9fs",
+      "createdAt": "2026-06-10T17:21:00.000Z"
+    },
+    {
+      "id": "cmq8795ud0007m7b86ajr96hm",
+      "createdAt": "2026-06-10T20:56:00.000Z"
+    },
+    {
+      "id": "cmq8sd6di0005m76kbjxmaetw",
+      "createdAt": "2026-06-11T00:55:24.281Z"
+    },
+    {
+      "id": "cmq8t646r0001m790bfqrwige",
+      "createdAt": "2026-06-11T01:17:54.483Z"
+    },
+    {
+      "id": "cmq8vbwzn0001m7rcf777pznz",
+      "createdAt": "2026-06-11T02:18:24.322Z"
+    },
+    {
+      "id": "cmq8vc3wi0008m7rcx041g8yq",
+      "createdAt": "2026-06-11T02:18:33.282Z"
+    },
+    {
+      "id": "cmq8vcywr000dm7rcn220db05",
+      "createdAt": "2026-06-11T02:19:13.467Z"
+    },
+    {
+      "id": "cmq8vdml4000im7rcy7k2btgo",
+      "createdAt": "2026-06-11T02:19:44.152Z"
+    },
+    {
+      "id": "cmqa8rijm0001m7ns9aochrhd",
+      "createdAt": "2026-06-12T01:22:13.280Z"
+    },
+    {
+      "id": "cmqbtueua0001m70ctdgjbjvn",
+      "createdAt": "2026-06-13T04:00:06.562Z"
+    },
+    {
+      "id": "cmqd4p8bg0005m75wp5ybkc6z",
+      "createdAt": "2026-06-14T01:51:46.780Z"
+    },
+    {
+      "id": "cmqd6a9170001m7j4o7jhpx1l",
+      "createdAt": "2026-06-14T02:36:07.099Z"
+    },
+    {
+      "id": "cmqd6av0j0008m7j4b7w1or9x",
+      "createdAt": "2026-06-14T02:36:35.588Z"
+    },
+    {
+      "id": "cmqdgt0zv0001m700ofckzifl",
+      "createdAt": "2026-06-14T07:30:39.307Z"
+    },
+    {
+      "id": "cmqdh3mrp0001m7p4pe7oke3t",
+      "createdAt": "2026-06-14T07:38:54.085Z"
+    },
+    {
+      "id": "cmqed4eu50001m7iwxridm0tm",
+      "createdAt": "2026-06-14T22:35:18.172Z"
+    },
+    {
+      "id": "cmqef7n0h0009m7r4wh94x6qr",
+      "createdAt": "2026-06-14T23:33:47.969Z"
+    },
+    {
+      "id": "cmqfvj4tz000gm7og5ql31d7c",
+      "createdAt": "2026-06-15T23:58:24.311Z"
+    },
+    {
+      "id": "cmqfvsj2u001bm7ogyxbunlui",
+      "createdAt": "2026-06-16T00:05:42.678Z"
+    },
+    {
+      "id": "cmqfwc6g8002hm7ogm746rgz0",
+      "createdAt": "2026-06-16T00:20:59.432Z"
+    },
+    {
+      "id": "cmqfwn7y30001m73gp1mv7xfe",
+      "createdAt": "2026-06-16T00:29:34.587Z"
+    },
+    {
+      "id": "cmqfwuikg000em73go2ymldpv",
+      "createdAt": "2026-06-16T00:35:14.944Z"
+    },
+    {
+      "id": "cmr9czmik0001jy04virnrrta",
+      "createdAt": "2026-07-06T15:12:26.300Z"
+    },
+    {
+      "id": "cmrlblzv50001ju04d5de4yci",
+      "createdAt": "2026-07-15T00:07:04.914Z"
+    },
+    {
+      "id": "cmrlbmwj2000aju04nyzod1x8",
+      "createdAt": "2026-07-15T00:07:47.246Z"
+    },
+    {
+      "id": "cmsf1t96g0001l8048nnlj515",
+      "createdAt": "2026-08-04T19:25:52.696Z"
+    }
+  ]
+}
