@@ -379,14 +379,21 @@ diziam 7).
    especialmente o caminho de recusa. Como a conta nasce `incomplete`, a
    contratação é o único caminho para o sistema ficar utilizável.
 
-2. 🔴 **A migração não foi aplicada, e a ORDEM importa.**
-   `resolvePlanContext` faz `select` de `paymentMethodAt` e `firstChargeAt`, e é
-   chamada por praticamente toda ação protegida. **Se o código subir antes da
-   migração, o Prisma estoura "column does not exist" para todos os clientes** —
-   queda geral, não problema de cadastro. Portanto: **migração primeiro, deploy
-   imediatamente depois.** Na ordem inversa o risco é pequeno e recuperável
-   (cadastros feitos na janela nascem `incomplete` e o código antigo os deixa
-   passar sem cartão).
+2. 🔴 **As migrações existem, mas não foram aplicadas.**
+   São três, versionadas e pendentes (`prisma migrate status` as lista):
+   `20261113120000_cartao_antes_do_teste` (as quatro colunas, segura de
+   aplicar antes do deploy), `20261113120100_assinatura_nasce_incompleta`
+   (muda o DEFAULT do status — **aplique junto do deploy**, porque a partir
+   dela todo cadastro novo nasce num estado que só o código novo entende) e
+   `20261113120200_numero_de_documento_unico`.
+
+   `resolvePlanContext` faz `select` de `paymentMethodAt` e `firstChargeAt`, e
+   é chamada por praticamente toda ação protegida: **se o código subir antes
+   das migrações, o Prisma estoura "column does not exist" para todos os
+   clientes** — queda geral, não problema de cadastro.
+
+   Antes existia um `prisma/migrations/manual/` que o Prisma lia como uma
+   migração quebrada e pendente; foi removido.
 
 3. ✅ **Resolvido** — o cadastro agora tem cinco etapas e termina na
    contratação: dados → empresa (IA) → **plano** → **pagamento** → espaço.
@@ -401,8 +408,15 @@ diziam 7).
    `BillingView`, mas `billing-client.tsx` não os mostra. Depois de cadastrar, o
    cliente não vê qual cartão está guardado nem quando será cobrado.
 
-5. 🟡 **Nada commitado** na branch `cartao-antes-do-teste`. E o commit levaria os
-   ~98 arquivos de reformatação junto.
+5. ✅ **Resolvido** — a branch está commitada em três partes, nesta ordem:
+   formatação do prettier sozinha (314 arquivos, sem mudança de
+   comportamento), a funcionalidade (32 arquivos) e o ferramental de scripts.
+   O diff que precisa de revisão é o do meio.
+
+   Fica de fora, de propósito, `app/landing.tsx`: tem ~209 linhas de trabalho
+   em aberto no Navbar, DashboardMock, About, Features, AIVisual e
+   Integrations, que não são deste trabalho nem são formatação. Decidir sobre
+   elas é do dono do repositório.
 
 6. 🟡 **RLS não ligado.** Falta passagem manual em staging sobre **PDV,
    importação de nota e contagem de estoque** com `DB_RLS=on`, e
@@ -413,7 +427,9 @@ diziam 7).
    - **ABR-03** — `MERCADO_PAGO_WEBHOOK_SECRET` e `META_APP_SECRET` ausentes em
      produção (**urgente**, independe desta etapa).
    - **ABR-04** — Produção e Logística anunciados na landing, mas não existem.
-   - **ABR-05** — `Receipt.number` gerado por `count()` sem índice único.
+   - ~~**ABR-05** — `Receipt.number` gerado por `count()` sem índice único.~~
+     Resolvido: índice único por empresa em `Receipt` **e** em `Invoice`, que
+     tinha o mesmo defeito, com repetição no código quando o índice recusa.
    - **ABR-06** — oráculo de enumeração em usuário bloqueado (deixado de
      propósito).
 
