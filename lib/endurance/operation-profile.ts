@@ -22,7 +22,36 @@ function norm(s: string): string {
   return (s ?? "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
 }
 
-const has = (t: string, termos: string[]) => termos.some((k) => t.includes(k));
+/**
+ * Casa o termo como PALAVRA, não como pedaço de palavra.
+ *
+ * `includes` puro lia "quanto sobra no fim do mês" como "obra" e classificava
+ * um mercadinho como prestação de serviços. O mesmo valeria para "mercado"
+ * dentro de "supermercadista" — aí até acerta — mas o acidente é o que manda,
+ * e acidente não é critério.
+ *
+ * A fronteira é "não-letra e não-dígito" em vez de `\b` porque os termos têm
+ * espaço ("centro de distribuicao") e o texto já veio sem acento de `norm`.
+ */
+function termoPresente(t: string, termo: string): boolean {
+  let desde = 0;
+  for (;;) {
+    const i = t.indexOf(termo, desde);
+    if (i < 0) return false;
+    const antes = i === 0 ? "" : t[i - 1];
+    const depois = t[i + termo.length] ?? "";
+    const letra = (c: string) => c !== "" && /[a-z0-9]/.test(c);
+    if (!letra(antes) && !letra(depois)) return true;
+    desde = i + 1;
+  }
+}
+
+const has = (t: string, termos: string[]) =>
+  termos.some((k) => termoPresente(t, k));
+
+/** Quantos termos da lista aparecem no texto. */
+const quantos = (t: string, termos: string[]) =>
+  termos.reduce((n, k) => n + (termoPresente(t, k) ? 1 : 0), 0);
 
 export type OperationModel = "B2B" | "B2C" | "B2B e B2C" | "";
 
@@ -311,7 +340,16 @@ function findCount(t: string, termos: string[]): number | null {
 export function readOperation(description: string): OperationProfile {
   const t = norm(description);
 
-  const kind = KINDS.find((k) => has(t, k.termos))?.kind ?? "";
+  // Vence quem tem MAIS sinais, não quem aparece primeiro na lista.
+  //
+  // Com "o primeiro que casar", um único termo fraco derrotava vários fortes:
+  // "mercadinho", "mercearia" e "comercio varejista" na mesma frase perdiam
+  // para um "obra" acidental, só porque Prestação de serviços está listada
+  // antes de Comércio. Empate mantém a ordem do catálogo, que é deliberada.
+  const kind =
+    KINDS.map((k) => ({ kind: k.kind, pontos: quantos(t, k.termos) }))
+      .filter((k) => k.pontos > 0)
+      .sort((a, b) => b.pontos - a.pontos)[0]?.kind ?? "";
 
   const b2b = has(t, B2B);
   const b2c = has(t, B2C);

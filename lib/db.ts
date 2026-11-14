@@ -129,13 +129,54 @@ function makeClient() {
     },
   });
 
+  /**
+   * O mesmo carimbo, para SQL cru.
+   *
+   * `$queryRaw` e companhia não são operações de modelo, então o hook acima
+   * não as alcança — e o RLS, falhando fechado, devolvia ZERO linha. Isso
+   * atinge os relatórios que agregam em SQL (mais vendidos, vendas por dia,
+   * melhores vendedores, fiado do cliente): a tela mostraria tudo zerado,
+   * sem erro nenhum. Defeito silencioso é o pior tipo.
+   *
+   * Medido no verificador de aplicação antes do conserto: `$queryRaw` dentro
+   * de `orgTx` via `prisma` devolvia 0 onde o modelo devolvia 6.
+   *
+   * O `$transaction` em array é o mesmo truque do hook de modelos: as duas
+   * instruções viajam na MESMA conexão, que é o que o `set_config` local
+   * exige — no pooler, uma sessão não guarda estado entre consultas.
+   */
+  const escopoRlsCru = Prisma.defineExtension({
+    query: {
+      async $allOperations({ operation, args, query }) {
+        const escopo = escopoAtual();
+        const ehCru =
+          operation === "$queryRaw" ||
+          operation === "$queryRawUnsafe" ||
+          operation === "$executeRaw" ||
+          operation === "$executeRawUnsafe";
+        if (!escopo || escopo.emTransacao || !ehCru) return query(args);
+
+        const refeita = (base as unknown as Record<string, (a: unknown) => Prisma.PrismaPromise<unknown>>)[
+          operation
+        ];
+        if (!refeita) return query(args);
+
+        const [, resultado] = await base.$transaction([
+          base.$queryRawUnsafe(SQL_SET_ESCOPO, escopo.orgId),
+          refeita.call(base, args),
+        ]);
+        return resultado;
+      },
+    },
+  });
+
   // O RLS fica por DENTRO do soft-delete de propósito: o hook do soft-delete
   // roda primeiro, ajusta o `where`, e só então o RLS re-despacha em `base`.
   // Re-despachar no client já estendido devolvia uma Promise comum em vez de
   // uma PrismaPromise, que o $transaction não consegue alistar — a consulta
   // escapava da transação e o escopo não valia para ela. Medido: `count`
   // devolvia 0 onde `findMany` devolvia 6, no mesmo escopo.
-  return base.$extends(escopoRls).$extends(softDelete);
+  return base.$extends(escopoRls).$extends(escopoRlsCru).$extends(softDelete);
 }
 
 type ExtendedClient = ReturnType<typeof makeClient>;

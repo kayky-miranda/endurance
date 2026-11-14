@@ -181,3 +181,41 @@ describe("hasProfile", () => {
     expect(hasProfile(readOperation("Somos uma indústria."))).toBe(true);
   });
 });
+
+describe("kind — termo como palavra, e o mais forte vence", () => {
+  // Caso real, colhido numa simulação do cadastro: a descrição termina em
+  // "quanto sobra no fim do mês", e "sobra" contém "obra" — termo de
+  // prestação de serviços. Com substring e primeiro-que-casar, o mercadinho
+  // era classificado como prestador de serviço.
+  const MERCADINHO =
+    "Somos um comercio varejista de alimentos: um mercadinho de bairro em " +
+    "Campinas, SP, com 6 funcionarios. Vendemos no balcao e no caixa com " +
+    "leitor de codigo de barras. Controlamos estoque de hortifruti, mercearia " +
+    "e bebidas, compramos de uns 12 fornecedores e emitimos nota fiscal do " +
+    "consumidor em toda venda. Hoje controlo tudo em caderno e planilha; " +
+    "minha maior dificuldade e saber o que esta acabando e quanto sobra no " +
+    "fim do mes.";
+
+  it("não confunde 'sobra' com 'obra'", () => {
+    expect(readOperation(MERCADINHO).kind).toBe("Comércio");
+  });
+
+  it("'obra' como palavra inteira ainda conta", () => {
+    expect(readOperation("Tocamos obra de alvenaria.").kind).toBe(
+      "Prestação de serviços",
+    );
+  });
+
+  it("vários sinais de um ramo vencem um sinal solto de outro", () => {
+    // "escritorio" é de serviços; loja/comercio/varejo são de comércio.
+    const t = "Temos loja e comercio de varejo, com escritorio nos fundos.";
+    expect(readOperation(t).kind).toBe("Comércio");
+  });
+
+  it("empate mantém a ordem do catálogo", () => {
+    // um termo de cada: Indústria vem antes de Comércio na lista.
+    expect(readOperation("Somos industria e temos loja.").kind).toBe(
+      "Indústria",
+    );
+  });
+});

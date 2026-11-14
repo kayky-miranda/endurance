@@ -38,11 +38,10 @@ export async function getPricingAnalysis(
   const products = await prisma.product.findMany({
     where: { organizationId: orgId },
   });
+  // `productId: { in: [...] }` removido: era redundante (sale.organizationId
+  // já escopa a empresa) e levava todos os ids do catálogo no parâmetro.
   const sales = await prisma.saleItem.findMany({
-    where: {
-      productId: { in: products.map((p) => p.id) },
-      sale: { organizationId: orgId, createdAt: { gte: since } },
-    },
+    where: { sale: { organizationId: orgId, createdAt: { gte: since } } },
     select: { productId: true, quantity: true },
   });
   const sold = new Map<string, number>();

@@ -73,19 +73,38 @@ export const resolveTheme = cache(async function resolveTheme(
  * Serializa o tema resolvido como CSS inline pra ser injetado num <style>
  * dentro do shell. Sobrescreve as vars definidas em globals.css.
  */
+/**
+ * Deixa passar só o que é cor de verdade.
+ *
+ * O resultado desta função vai para um `<style dangerouslySetInnerHTML>` no
+ * layout de TODAS as páginas do espaço. Hoje nada perigoso chega aqui porque
+ * a gravação valida com /^#[0-9A-Fa-f]{6}$/ — mas a defesa inteira é aquela
+ * regex, num arquivo distante. Um seed, uma importação ou um acerto manual no
+ * banco bastariam para virar XSS armazenado.
+ *
+ * Duas linhas de defesa custam menos que uma investigação.
+ */
+const COR_SEGURA = /^#[0-9A-Fa-f]{3,8}$|^[a-z]{3,20}$|^(rgb|hsl)a?\([0-9.,%\s/]+\)$/;
+
+function corSegura(valor: string, padrao: string): string {
+  const v = (valor ?? "").trim();
+  return COR_SEGURA.test(v) ? v : padrao;
+}
+
 export function themeToCss(theme: ResolvedTheme): string {
+  const c = (v: string) => corSegura(v, "inherit");
   return `:root{
---color-brand-50:${theme.primaryFaint};
---color-brand-200:${theme.primarySoft};
---color-brand-300:${theme.primaryLighter};
---color-brand-400:${theme.primaryLight};
---color-brand-500:${theme.primary};
---color-brand-600:${theme.primaryDark};
---color-ink-950:${theme.chrome950};
---color-ink-900:${theme.chrome900};
---color-ink-800:${theme.chrome800};
---color-ink-700:${theme.chrome700};
---color-ink-600:${theme.chrome600};
---color-button-text:${theme.buttonText};
+--color-brand-50:${c(theme.primaryFaint)};
+--color-brand-200:${c(theme.primarySoft)};
+--color-brand-300:${c(theme.primaryLighter)};
+--color-brand-400:${c(theme.primaryLight)};
+--color-brand-500:${c(theme.primary)};
+--color-brand-600:${c(theme.primaryDark)};
+--color-ink-950:${c(theme.chrome950)};
+--color-ink-900:${c(theme.chrome900)};
+--color-ink-800:${c(theme.chrome800)};
+--color-ink-700:${c(theme.chrome700)};
+--color-ink-600:${c(theme.chrome600)};
+--color-button-text:${c(theme.buttonText)};
 }`;
 }

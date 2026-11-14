@@ -35,11 +35,19 @@ export async function getStockAlerts(
   });
   if (products.length === 0) return [];
 
+  // Sem o `productId: { in: [...] }`: ele era redundante e caro.
+  //
+  // Redundante porque `sale.organizationId` já restringe à empresa, e produto
+  // pertence a uma empresa só — nenhum item de venda daqui pode apontar para
+  // produto de fora. Caro porque a lista levava TODOS os ids de produto: com
+  // alguns milhares de itens no catálogo, era um IN de milhares de elementos
+  // em cada carregamento da tela.
+  //
+  // O resultado final não muda: o cálculo adiante percorre `products`, então
+  // entradas sobrando no mapa (de produto excluído, por exemplo) nunca são
+  // lidas.
   const items = await prisma.saleItem.findMany({
-    where: {
-      productId: { in: products.map((p) => p.id) },
-      sale: { organizationId: orgId, createdAt: { gte: since } },
-    },
+    where: { sale: { organizationId: orgId, createdAt: { gte: since } } },
     select: { productId: true, quantity: true },
   });
 

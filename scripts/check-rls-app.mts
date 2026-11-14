@@ -80,6 +80,42 @@ await orgTx(A.id, (tx) => tx.customer.create({ data: { organizationId: A.id, nam
 conf((await prismaAdmin.customer.count({ where: { name: marca } })) === 1, "orgTx commita quando não há erro", "");
 await prismaAdmin.customer.deleteMany({ where: { name: marca } });
 
+// SQL cru não é operação de modelo, então a extensão que carimba o escopo
+// não o alcança: quem carimba é a transação. Um relatório em `$queryRaw`
+// rodando fora de `orgTx` encontra o RLS fechado e devolve ZERO — tela vazia,
+// sem erro nenhum. É o pior tipo de defeito, e por isso tem checagem própria.
+{
+  const { T } = await import("../lib/endurance/sql");
+  const contarCru = async () => {
+    const r = await prisma.$queryRaw<
+      { n: number }[]
+    >`SELECT count(*)::int AS n FROM ${T("Customer")} c`;
+    return Number(r[0]?.n ?? -1);
+  };
+
+  // Dentro de orgTx é obrigatório usar o `tx`: o escopo foi carimbado NAQUELA
+  // conexão. Chamar o `prisma` de fora aqui dentro roda noutra conexão, sem
+  // carimbo, e volta zero — por isso o teste usa `tx`, como o código deve.
+  const viaTx = await orgTx(A.id, async (tx) => {
+    const r = await tx.$queryRaw<
+      { n: number }[]
+    >`SELECT count(*)::int AS n FROM ${T("Customer")} c`;
+    return Number(r[0]?.n ?? -1);
+  });
+  conf(
+    viaTx === A.n,
+    "$queryRaw com o tx de orgTx enxerga a empresa",
+    `${viaTx} (esperado ${A.n})`,
+  );
+
+  const soComEscopo = await comEscopo(A.id, contarCru);
+  conf(
+    soComEscopo === A.n,
+    "$queryRaw só com comEscopo enxerga a empresa",
+    `${soComEscopo} (esperado ${A.n}) — zero aqui = relatório vazio em produção`,
+  );
+}
+
 console.log(falhas.length ? `\n  ${falhas.length} falha(s)` : "\n  App isolado: tudo bateu.");
 await prisma.$disconnect();
 await prismaAdmin.$disconnect();
