@@ -4,14 +4,19 @@ import { describe, it, expect, beforeEach, vi } from "vitest";
  * Administração modular: as regras que protegem a navegação — core nunca
  * desliga, só se liga o que existe para algum nicho, e trocar o ramo é aditivo.
  */
-const { prisma } = vi.hoisted(() => ({
-  prisma: {
+const { prisma, orgTx } = vi.hoisted(() => {
+  const prisma = {
     organization: { findUnique: vi.fn(), update: vi.fn() },
     orgModule: { findMany: vi.fn(), upsert: vi.fn() },
     $transaction: vi.fn(),
-  },
-}));
-vi.mock("@/lib/db", () => ({ prisma }));
+  };
+  // `orgTx` entrega o próprio prisma mockado no lugar do `tx`.
+  const orgTx = vi.fn(
+    async (_org: string, fn: (tx: typeof prisma) => unknown) => fn(prisma),
+  );
+  return { prisma, orgTx };
+});
+vi.mock("@/lib/db", () => ({ prisma, orgTx }));
 
 import {
   getModulesConfig,
@@ -63,15 +68,17 @@ describe("setOrgNiche", () => {
   it("recusa ramo inválido", async () => {
     const res = await setOrgNiche(ORG, "astronauta");
     expect(res.ok).toBe(false);
-    expect(prisma.$transaction).not.toHaveBeenCalled();
+    expect(orgTx).not.toHaveBeenCalled();
   });
 
   it("troca o ramo e liga os módulos dele + core (aditivo)", async () => {
     const res = await setOrgNiche(ORG, "psicologia");
     expect(res.ok).toBe(true);
-    // 1 update da org + N upserts de módulo, todos enabled:true
-    const ops = prisma.$transaction.mock.calls[0][0];
-    expect(ops.length).toBeGreaterThan(1);
+    // 1 update da org + N upserts de módulo, todos enabled:true, na mesma
+    // transação escopada por empresa.
+    expect(orgTx).toHaveBeenCalledWith(ORG, expect.any(Function));
+    expect(prisma.organization.update).toHaveBeenCalledTimes(1);
+    expect(prisma.orgModule.upsert.mock.calls.length).toBeGreaterThan(1);
     const upserts = prisma.orgModule.upsert.mock.calls.map((c) => c[0]);
     expect(upserts.every((u) => u.update.enabled === true)).toBe(true);
     // inclui um módulo de psicologia (prontuario, agora multi-nicho)

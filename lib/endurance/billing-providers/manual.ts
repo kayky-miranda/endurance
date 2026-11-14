@@ -25,7 +25,6 @@ export const manualProvider: BillingProvider = {
       customerId: `manual_${input.orgId}`,
     };
   },
-
   async cancelSubscription(): Promise<{ ok: boolean; error?: string }> {
     return { ok: true };
   },

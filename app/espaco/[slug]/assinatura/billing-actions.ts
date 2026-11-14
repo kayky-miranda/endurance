@@ -15,6 +15,9 @@ import {
 import { prisma } from "@/lib/db";
 import { resolveBillingProvider } from "@/lib/endurance/billing-provider";
 import { logActivity } from "@/lib/endurance/activity-log";
+import {
+  cancelarDuranteTeste,
+} from "@/lib/endurance/trial-cartao";
 
 type R = {
   ok: boolean;
@@ -114,6 +117,31 @@ export async function cancelSubscriptionAction(): Promise<R> {
   const gate = await requirePermission("subscription.manage");
   if (!gate.ok) return gate;
   const s = gate.session;
+
+  const sub = await prisma.subscription.findUnique({
+    where: { organizationId: s.org },
+    select: { status: true },
+  });
+
+  // DURANTE O TESTE o cancelamento é imediato e precisa dar certo no gateway.
+  //
+  // O caminho normal (setCancelAtPeriodEnd) cancela lá em melhor-esforço: se o
+  // gateway recusar, ele só registra um aviso e marca cancelado aqui. Para
+  // quem já paga, tudo bem — o acesso vai até o fim do ciclo pago. No teste
+  // isso seria o defeito exato que a regra proíbe: a tela diria "cancelado" e
+  // a cobrança sairia no dia 7 mesmo assim.
+  if (sub?.status === "trialing") {
+    const r = await cancelarDuranteTeste(s.org);
+    if (!r.ok) return r;
+
+    revalidatePath(`/espaco/${s.slug}/assinatura`);
+    await logActivity(
+      s,
+      "subscription.cancel",
+      "Cancelou durante o teste gratuito — nenhuma cobrança será feita",
+    );
+    return { ok: true };
+  }
 
   const res = await setCancelAtPeriodEnd(s.org, true);
   if (!res.ok) return res;

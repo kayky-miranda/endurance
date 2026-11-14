@@ -25,63 +25,63 @@ model Organization {
   segment    String   @default("")
   createdAt  DateTime @default(now())
 
-  modules          OrgModule[]
-  users            User[]
-  products         Product[]
-  sales            Sale[]
-  customers        Customer[]
-  fiscalConfig     FiscalConfig?
-  companyContacts  CompanyContact[]
-  fiscalDocs       FiscalDocument[]
-  cashSessions     CashSession[]
-  finEntries       FinancialEntry[]
-  suppliers        Supplier[]
-  purchases        PurchaseOrder[]
-  requisitions     PurchaseRequisition[]
-  quotations       Quotation[]
-  receipts         Receipt[]
-  stockMovements   StockMovement[]
-  stockCounts      StockCount[]
-  productSuppliers ProductSupplier[]
-  costCenters      CostCenter[]
-  categories       Category[]
-  importedInvoices ImportedInvoice[]
-  activityLogs     ActivityLog[]
-  aiUsage          AiUsage[]
-  subscription     Subscription?
-  invoices         Invoice[]
-  pixCharges       PixCharge[]
-  pixConfig        PixConfig?
-  whatsappConfig   WhatsAppConfig?
-  whatsappMessages WhatsAppMessage[]
-  brandKit         BrandKit?
-  campaigns        Campaign[]
-  creditLedger     CreditLedger[]
-  marketingSub     MarketingSubscription?
-  invites          Invite[]
-  themeSettings    ThemeSettings?
-  apiKeys          ApiKey[]
-  locations        Location[]
-  productStocks    ProductStock[]
-  receiptSettings  ReceiptSettings?
-  appointments     Appointment[]
-  clinicalNotes    ClinicalNote[]
-  patientMetrics   PatientMetric[]
-  mealPlans        MealPlan[]
-  anamneses        Anamnese[]
-  studentProfiles  StudentProfile[]
-  workoutPlans     WorkoutPlan[]
-  assessments      PhysicalAssessment[]
-  patientProfiles  PatientProfile[]
-  patientFiles     PatientAttachment[]
-  scheduleBlocks   ScheduleBlock[]
-  waitlist         WaitlistEntry[]
-  prescriptions    Prescription[]
-  certificates     Certificate[]
-  analysisCache    ClinicalAnalysisCache[]
-  labExams         LabExam[]
-  documentSettings DocumentSettings?
-  docTemplates     DocumentTemplate[]
+  modules              OrgModule[]
+  users                User[]
+  products             Product[]
+  sales                Sale[]
+  customers            Customer[]
+  fiscalConfig         FiscalConfig?
+  companyContacts      CompanyContact[]
+  fiscalDocs           FiscalDocument[]
+  cashSessions         CashSession[]
+  finEntries           FinancialEntry[]
+  suppliers            Supplier[]
+  purchases            PurchaseOrder[]
+  requisitions         PurchaseRequisition[]
+  quotations           Quotation[]
+  receipts             Receipt[]
+  stockMovements       StockMovement[]
+  stockCounts          StockCount[]
+  productSuppliers     ProductSupplier[]
+  costCenters          CostCenter[]
+  categories           Category[]
+  importedInvoices     ImportedInvoice[]
+  activityLogs         ActivityLog[]
+  aiUsage              AiUsage[]
+  subscription         Subscription?
+  invoices             Invoice[]
+  pixCharges           PixCharge[]
+  pixConfig            PixConfig?
+  whatsappConfig       WhatsAppConfig?
+  whatsappMessages     WhatsAppMessage[]
+  brandKit             BrandKit?
+  campaigns            Campaign[]
+  creditLedger         CreditLedger[]
+  marketingSub         MarketingSubscription?
+  invites              Invite[]
+  themeSettings        ThemeSettings?
+  apiKeys              ApiKey[]
+  locations            Location[]
+  productStocks        ProductStock[]
+  receiptSettings      ReceiptSettings?
+  appointments         Appointment[]
+  clinicalNotes        ClinicalNote[]
+  patientMetrics       PatientMetric[]
+  mealPlans            MealPlan[]
+  anamneses            Anamnese[]
+  studentProfiles      StudentProfile[]
+  workoutPlans         WorkoutPlan[]
+  assessments          PhysicalAssessment[]
+  patientProfiles      PatientProfile[]
+  patientFiles         PatientAttachment[]
+  scheduleBlocks       ScheduleBlock[]
+  waitlist             WaitlistEntry[]
+  prescriptions        Prescription[]
+  certificates         Certificate[]
+  analysisCache        ClinicalAnalysisCache[]
+  labExams             LabExam[]
+  documentSettings     DocumentSettings?
+  docTemplates         DocumentTemplate[]
   professionalProfiles ProfessionalProfile[]
 }
 
@@ -106,15 +106,15 @@ model ProfessionalProfile {
 // Modelo pronto de documento/texto clínico reutilizável (anotação, receita,
 // atestado ou geral). Acelera o preenchimento do prontuário. Exclusão LÓGICA.
 model DocumentTemplate {
-  id             String   @id @default(cuid())
+  id             String    @id @default(cuid())
   organizationId String
-  type           String   @default("nota") // nota | receita | atestado | geral
-  title          String   @default("")
-  content        String   @default("")
+  type           String    @default("nota") // nota | receita | atestado | geral
+  title          String    @default("")
+  content        String    @default("")
   createdById    String?
-  createdByName  String   @default("")
-  createdAt      DateTime @default(now())
-  updatedAt      DateTime @updatedAt
+  createdByName  String    @default("")
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
   deletedAt      DateTime?
 
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
@@ -125,24 +125,24 @@ model DocumentTemplate {
 // Atestado médico — documento imprimível. Comparecimento, afastamento (com nº
 // de dias e início) ou outro. `text` é o corpo livre. Exclusão LÓGICA.
 model Certificate {
-  id                  String   @id @default(cuid())
+  id                  String    @id @default(cuid())
   organizationId      String
   customerId          String
   appointmentId       String?
   professionalId      String?
-  professional        String   @default("")
-  professionalCouncil String   @default("")
-  kind                String   @default("afastamento") // comparecimento | afastamento | outro
-  cid                 String   @default("")
-  cidDescription      String   @default("")
+  professional        String    @default("")
+  professionalCouncil String    @default("")
+  kind                String    @default("afastamento") // comparecimento | afastamento | outro
+  cid                 String    @default("")
+  cidDescription      String    @default("")
   days                Int? // dias de afastamento
   startDate           DateTime? // início do afastamento
-  text                String   @default("") // corpo/observações
-  issuedAt            DateTime @default(now())
+  text                String    @default("") // corpo/observações
+  issuedAt            DateTime  @default(now())
   createdById         String?
-  createdByName       String   @default("")
-  createdAt           DateTime @default(now())
-  updatedAt           DateTime @updatedAt
+  createdByName       String    @default("")
+  createdAt           DateTime  @default(now())
+  updatedAt           DateTime  @updatedAt
   deletedAt           DateTime?
 
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
@@ -155,22 +155,22 @@ model Certificate {
 // Documento imprimível. `professionalCouncil` guarda o registro profissional
 // (CRM/CRN/CRP…) informado na emissão.
 model Prescription {
-  id                 String   @id @default(cuid())
-  organizationId     String
-  customerId         String
-  appointmentId      String? // atendimento de origem (opcional)
-  professionalId     String?
-  professional       String   @default("") // snapshot do nome
-  professionalCouncil String  @default("") // ex.: CRM-SP 123456
-  cid                String   @default("")
-  cidDescription     String   @default("")
-  instructions       String   @default("") // orientações gerais
-  issuedAt           DateTime @default(now())
-  createdById        String?
-  createdByName      String   @default("")
-  createdAt          DateTime @default(now())
-  updatedAt          DateTime @updatedAt
-  deletedAt          DateTime?
+  id                  String    @id @default(cuid())
+  organizationId      String
+  customerId          String
+  appointmentId       String? // atendimento de origem (opcional)
+  professionalId      String?
+  professional        String    @default("") // snapshot do nome
+  professionalCouncil String    @default("") // ex.: CRM-SP 123456
+  cid                 String    @default("")
+  cidDescription      String    @default("")
+  instructions        String    @default("") // orientações gerais
+  issuedAt            DateTime  @default(now())
+  createdById         String?
+  createdByName       String    @default("")
+  createdAt           DateTime  @default(now())
+  updatedAt           DateTime  @updatedAt
+  deletedAt           DateTime?
 
   organization Organization       @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   customer     Customer           @relation(fields: [customerId], references: [id], onDelete: Cascade)
@@ -244,8 +244,8 @@ model ReceiptSettings {
   organizationId String   @unique
   paperSize      String   @default("80mm") // 80mm (bobina) | a4
   showLogo       Boolean  @default(true)
-  showDocument   Boolean  @default(true)  // CNPJ/telefone no cabeçalho
-  headerNote     String   @default("")    // linha extra no topo (ex.: endereço)
+  showDocument   Boolean  @default(true) // CNPJ/telefone no cabeçalho
+  headerNote     String   @default("") // linha extra no topo (ex.: endereço)
   footer         String   @default("Obrigado pela preferência!")
   updatedAt      DateTime @updatedAt
 
@@ -332,7 +332,7 @@ model ThemeSettings {
   // Logo da empresa como data URL (base64) — sem precisar de Blob externo no
   // MVP. Limite de ~200KB no upload pra evitar inchar o banco. Em produção
   // (>100 orgs) trocar por Vercel Blob/R2 e guardar só a URL.
-  logoDataUrl     String? @db.Text
+  logoDataUrl     String?  @db.Text
   logoMime        String? // image/png | image/svg+xml | image/jpeg
   updatedAt       DateTime @updatedAt
   updatedById     String?
@@ -346,36 +346,53 @@ model ThemeSettings {
 // (status trialing/active/past_due/canceled, cancelamento ao fim do ciclo) para
 // que um Stripe/Iugu possa ser plugado depois sem reescrever as telas.
 model Subscription {
-  id                 String    @id @default(cuid())
-  organizationId     String    @unique
-  plan               String    @default("starter") // starter | professional | business | enterprise
-  status             String    @default("trialing") // trialing | active | past_due | canceled
-  seats              Int       @default(2) // limite de usuários do plano
-  currentPeriodStart DateTime  @default(now())
-  currentPeriodEnd   DateTime
-  cancelAtPeriodEnd  Boolean   @default(false)
+  id                  String    @id @default(cuid())
+  organizationId      String    @unique
+  plan                String    @default("starter") // starter | professional | business | enterprise
+  /// incomplete = conta criada, aguardando cartão (o teste ainda não começou).
+  /// Contas anteriores a esta regra nascem em `trialing` e seguem sem cartão
+  /// até o fim do teste que já tinham — ver legacyFullAccess, mesmo princípio.
+  status              String    @default("incomplete") // incomplete | trialing | active | past_due | canceled
+  seats               Int       @default(2) // limite de usuários do plano
+  currentPeriodStart  DateTime  @default(now())
+  currentPeriodEnd    DateTime
+  cancelAtPeriodEnd   Boolean   @default(false)
   /// Contrato anterior à vigência das capacidades por plano: mantém TUDO
   /// liberado. Tirar função de quem já trabalha com ela custa mais em
   /// cancelamento do que rende em upgrade — a regra nova vale para contrato novo.
-  legacyFullAccess   Boolean   @default(false)
+  legacyFullAccess    Boolean   @default(false)
   /// Créditos de IA consumidos na janela corrente. O teto vem do plano
   /// (PlanDef.aiCredits); o histórico auditável fica em AiUsage.
-  aiCreditsUsed      Int       @default(0)
+  aiCreditsUsed       Int       @default(0)
   /// Início da janela de créditos. Quando vence, o contador zera na primeira
   /// chamada — sem job agendado, que seria mais uma peça para manter no ar.
-  aiCreditsSince     DateTime  @default(now())
-  trialEndsAt        DateTime?
+  aiCreditsSince      DateTime  @default(now())
+  trialEndsAt         DateTime?
+  /// Quando o cartão foi cadastrado. Enquanto for nulo, a conta está em
+  /// `incomplete`: criada, mas sem teste iniciado. É este campo — e não o
+  /// status — que responde "tem meio de pagamento?", porque o status muda ao
+  /// longo do ciclo (trialing → active → past_due) e o cartão permanece.
+  paymentMethodAt     DateTime?
+  /// Bandeira e últimos quatro dígitos, só para exibir "Visa •••• 4242".
+  /// Nunca guardamos o número: o cartão vive tokenizado no gateway.
+  cardBrand           String    @default("")
+  cardLast4           String    @default("")
+  /// Data da PRIMEIRA cobrança, gravada quando o cartão entra. Existe para a
+  /// interface poder dizer a data exata ao cliente antes de ele confirmar —
+  /// recalcular na hora de exibir daria uma data que pode não ser a que o
+  /// gateway realmente agendou.
+  firstChargeAt       DateTime?
   /// CPF/CNPJ do responsável pela conta, exigido pelo gateway para emitir a
   /// cobrança. Mora AQUI e não em FiscalConfig porque é dado de cobrança, não
   /// de nota fiscal: quem emite recibo (psicólogo, nutricionista) não configura
   /// o módulo fiscal, e salvá-lo lá exigia `fiscal.manage` — bloqueada com a
   /// assinatura vencida, o que prendia o cliente sem poder pagar.
-  billingDocument    String    @default("")
+  billingDocument     String    @default("")
   /// Quando um pagamento REAL falhou (cliente que já pagava). Marca o início da
   /// carência — cartão recusado não é inadimplência, e travar a operação no
   /// mesmo dia queima um cliente bom por um problema do banco dele.
   /// Nulo em teste expirado: ali a carência já foram os 14 dias.
-  pastDueSince       DateTime?
+  pastDueSince        DateTime?
   // Referências do gateway de cobrança recorrente (Asaas). Null no modo manual.
   asaasCustomerId     String?
   asaasSubscriptionId String?
@@ -383,8 +400,8 @@ model Subscription {
   // a INTENÇÃO aqui; plano/status reais só mudam quando o webhook confirma o
   // pagamento (PAYMENT_CONFIRMED/RECEIVED). Limpo ao aplicar ou desistir.
   pendingPlan         String?
-  createdAt          DateTime  @default(now())
-  updatedAt          DateTime  @updatedAt
+  createdAt           DateTime  @default(now())
+  updatedAt           DateTime  @updatedAt
 
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   invoices     Invoice[]
@@ -408,6 +425,11 @@ model Invoice {
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   subscription Subscription @relation(fields: [subscriptionId], references: [id], onDelete: Cascade)
 
+  /// Número de fatura é único DENTRO da empresa. Sem isto, duas emissões
+  /// simultâneas (troca de plano + webhook de pagamento, por exemplo) geram a
+  /// mesma "2026-0003", porque o número sai de um count()+1. O índice é a
+  /// garantia real; o código apenas repete quando ele recusa.
+  @@unique([organizationId, number])
   @@index([organizationId, issuedAt])
 }
 
@@ -480,32 +502,32 @@ model Category {
 // identidade fiscal, endereço, condições comerciais e avaliação (usada no
 // ranking de cotações). Contatos adicionais em SupplierContact.
 model Supplier {
-  id             String   @id @default(cuid())
-  organizationId String
+  id              String    @id @default(cuid())
+  organizationId  String
   // Identidade — `name` é o nome de exibição (fantasia ou razão social).
-  name           String
-  razaoSocial    String   @default("")
-  nomeFantasia   String   @default("")
-  cnpj           String   @default("")
-  ie             String   @default("") // inscrição estadual
+  name            String
+  razaoSocial     String    @default("")
+  nomeFantasia    String    @default("")
+  cnpj            String    @default("")
+  ie              String    @default("") // inscrição estadual
   // Endereço
-  address        String   @default("")
-  city           String   @default("")
-  state          String   @default("")
-  zip            String   @default("")
-  country        String   @default("Brasil")
+  address         String    @default("")
+  city            String    @default("")
+  state           String    @default("")
+  zip             String    @default("")
+  country         String    @default("Brasil")
   // Contato principal (contatos adicionais ficam em SupplierContact)
-  phone          String   @default("")
-  email          String   @default("")
+  phone           String    @default("")
+  email           String    @default("")
   // Condições comerciais
-  paymentTermDays Int     @default(0) // prazo de pagamento (dias)
-  leadTimeDays    Int     @default(0) // prazo médio de entrega (dias)
-  creditLimit     Decimal @default(0) @db.Decimal(12, 2)
-  rating          Float   @default(0) // avaliação 0..5 (ranking de cotação)
-  status          String  @default("ativo") // ativo | inativo
-  note            String  @default("")
-  createdAt       DateTime @default(now())
-  updatedAt       DateTime @default(now()) @updatedAt
+  paymentTermDays Int       @default(0) // prazo de pagamento (dias)
+  leadTimeDays    Int       @default(0) // prazo médio de entrega (dias)
+  creditLimit     Decimal   @default(0) @db.Decimal(12, 2)
+  rating          Float     @default(0) // avaliação 0..5 (ranking de cotação)
+  status          String    @default("ativo") // ativo | inativo
+  note            String    @default("")
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @default(now()) @updatedAt
   // Exclusão LÓGICA: pedidos e cotações antigos preservam o fornecedor.
   // Filtrado globalmente pela extensão do Prisma em lib/db.ts.
   deletedAt       DateTime?
@@ -539,15 +561,15 @@ model SupplierContact {
 // Vínculo Produto ⇄ Fornecedor (N:N). Um produto pode ter vários fornecedores e
 // um fornecedor fornece vários produtos. Guarda o código/custo do fornecedor.
 model ProductSupplier {
-  id             String   @id @default(cuid())
+  id             String    @id @default(cuid())
   organizationId String
   productId      String
   supplierId     String
-  supplierSku    String   @default("") // código do produto no fornecedor
-  unitCost       Decimal  @default(0) @db.Decimal(12, 2)
-  leadTimeDays   Int      @default(0)
+  supplierSku    String    @default("") // código do produto no fornecedor
+  unitCost       Decimal   @default(0) @db.Decimal(12, 2)
+  leadTimeDays   Int       @default(0)
   lastPurchaseAt DateTime?
-  createdAt      DateTime @default(now())
+  createdAt      DateTime  @default(now())
 
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   product      Product      @relation(fields: [productId], references: [id], onDelete: Cascade)
@@ -613,7 +635,7 @@ model PurchaseOrderItem {
   receivedQty Int     @default(0) // quantidade já recebida (recebimento parcial)
   unitCost    Decimal @db.Decimal(12, 2)
 
-  order       PurchaseOrder @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  order        PurchaseOrder @relation(fields: [orderId], references: [id], onDelete: Cascade)
   receiptItems ReceiptItem[]
 
   @@index([orderId])
@@ -689,28 +711,28 @@ model FinancialEntry {
 // crt: regime tributário (1=Simples Nacional, 3=Regime Normal).
 // ambiente: 1=Produção, 2=Homologação. csc/cscId: credencial do QR Code.
 model FiscalConfig {
-  id             String   @id @default(cuid())
-  organizationId String   @unique
-  cnpj           String   @default("")
-  razaoSocial    String   @default("")
-  nomeFantasia   String   @default("")
-  ie             String   @default("")
-  crt            String   @default("1")
-  uf             String   @default("SP")
-  cMun           String   @default("")
-  municipio      String   @default("")
+  id                 String    @id @default(cuid())
+  organizationId     String    @unique
+  cnpj               String    @default("")
+  razaoSocial        String    @default("")
+  nomeFantasia       String    @default("")
+  ie                 String    @default("")
+  crt                String    @default("1")
+  uf                 String    @default("SP")
+  cMun               String    @default("")
+  municipio          String    @default("")
   // ---- Identificação (Receita Federal) ----
-  inscricaoMunicipal String @default("")
-  cnaePrincipal      String @default("")
+  inscricaoMunicipal String    @default("")
+  cnaePrincipal      String    @default("")
   /// CNAEs secundários separados por vírgula — lista curta, não vale tabela.
-  cnaeSecundarios    String @default("")
-  naturezaJuridica   String @default("")
-  porte              String @default("")
+  cnaeSecundarios    String    @default("")
+  naturezaJuridica   String    @default("")
+  porte              String    @default("")
   dataAbertura       DateTime?
-  situacaoCadastral  String @default("")
-  email              String @default("")
-  telefone           String @default("")
-  site               String @default("")
+  situacaoCadastral  String    @default("")
+  email              String    @default("")
+  telefone           String    @default("")
+  site               String    @default("")
 
   // ---- Endereço estruturado do estabelecimento ----
   // Separado em campos porque a NF-e exige logradouro, número e bairro
@@ -724,7 +746,7 @@ model FiscalConfig {
   pais        String @default("Brasil")
 
   /// Indicador de contribuinte de ICMS: 1 contribuinte, 2 isento, 9 não.
-  indicadorIe String @default("1")
+  indicadorIe      String @default("1")
   /// Natureza da operação padrão impressa na nota.
   naturezaOperacao String @default("Venda ao consumidor")
 
@@ -735,19 +757,19 @@ model FiscalConfig {
   //
   // Nada aqui calcula imposto. São os CÓDIGOS que a SEFAZ exige no XML; as
   // alíquotas e a regra de cada operação são do contador da empresa.
-  cfopPadrao      String @default("5102")
-  icmsOrigem      String @default("0")
+  cfopPadrao        String @default("5102")
+  icmsOrigem        String @default("0")
   /// Simples Nacional (CRT 1 e 2) usa CSOSN.
-  csosn           String @default("102")
+  csosn             String @default("102")
   /// Regime Normal (CRT 3) usa CST de ICMS. Mandar o código do regime errado
   /// é rejeição na origem — ver `tax-defaults.ts`.
-  cstIcms         String @default("00")
-  pisSituacao     String @default("49")
-  cofinsSituacao  String @default("49")
+  cstIcms           String @default("00")
+  pisSituacao       String @default("49")
+  cofinsSituacao    String @default("49")
   /// 1 normal | 2 complementar | 3 ajuste | 4 devolução
-  finalidade      String @default("1")
+  finalidade        String @default("1")
   /// 0 não | 1 consumidor final
-  consumidorFinal String @default("1")
+  consumidorFinal   String @default("1")
   /// 1 presencial | 2 internet | 4 entrega a domicílio | 9 não presencial
   presencaComprador String @default("1")
 
@@ -758,28 +780,28 @@ model FiscalConfig {
   respTelefone String @default("")
   respCargo    String @default("")
 
-  serie          Int      @default(1)
-  proxNumero     Int      @default(1)
-  ambiente       String   @default("2")
-  cscId          String   @default("000001")
-  csc            String   @default("")
+  serie                 Int       @default(1)
+  proxNumero            Int       @default(1)
+  ambiente              String    @default("2")
+  cscId                 String    @default("000001")
+  csc                   String    @default("")
   // Emissão real: "" = simulada (protótipo) | "focusnfe" = provedor homologado.
-  provider       String   @default("")
+  provider              String    @default("")
   /// Cadastro da empresa no provedor (multiempresa). O certificado A1 do
   /// cliente é enviado ao provedor e NUNCA guardado aqui: o .pfx mais a senha
   /// são a identidade digital da empresa — quem tem os dois assina qualquer
   /// coisa em nome dela. Guardamos só o que o provedor devolve.
-  focusEmpresaId       String    @default("")
-  focusTokenHomologacao String   @default("")
-  focusTokenProducao   String    @default("")
+  focusEmpresaId        String    @default("")
+  focusTokenHomologacao String    @default("")
+  focusTokenProducao    String    @default("")
   /// Validade do certificado, devolvida pelo provedor no cadastro. Sem isto o
   /// A1 vence (dura 1 ano) e as notas param sem aviso, com fila no caixa.
-  certValidoDe         DateTime?
-  certValidoAte        DateTime?
+  certValidoDe          DateTime?
+  certValidoAte         DateTime?
   // NCM padrão dos itens (8 díg.) quando o produto não tem NCM próprio. A SEFAZ
   // valida o NCM, então a emissão real exige ao menos este default por empresa.
-  defaultNcm     String   @default("")
-  updatedAt      DateTime @updatedAt
+  defaultNcm            String    @default("")
+  updatedAt             DateTime  @updatedAt
 
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
 }
@@ -818,18 +840,18 @@ model FiscalDocument {
 
 // Cliente do negócio (CRM). Pode ser cadastrado na hora da venda no PDV.
 model Customer {
-  id             String   @id @default(cuid())
+  id             String    @id @default(cuid())
   organizationId String
   name           String
-  phone          String   @default("")
-  email          String   @default("")
-  document       String   @default("")
-  createdAt      DateTime @default(now())
+  phone          String    @default("")
+  email          String    @default("")
+  document       String    @default("")
+  createdAt      DateTime  @default(now())
   // Exclusão LÓGICA: preserva o histórico (vendas, fiado). Filtrado
   // globalmente pela extensão do Prisma em lib/db.ts.
   deletedAt      DateTime?
 
-  organization     Organization      @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  organization     Organization         @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   sales            Sale[]
   whatsAppMessages WhatsAppMessage[]
   appointments     Appointment[]
@@ -854,9 +876,9 @@ model Customer {
 // é do prontuário/atendimento: identificação estendida, endereço, convênio e
 // responsável. Serve os nichos de saúde.
 model PatientProfile {
-  id             String    @id @default(cuid())
+  id             String @id @default(cuid())
   organizationId String
-  customerId     String    @unique
+  customerId     String @unique
 
   // Identificação
   rg            String    @default("")
@@ -944,20 +966,20 @@ model StudentProfile {
 // Ficha de treino do aluno — grupos de exercícios (A/B/C…). Exclusão LÓGICA
 // preserva o histórico de treinos anteriores.
 model WorkoutPlan {
-  id             String   @id @default(cuid())
+  id             String    @id @default(cuid())
   organizationId String
   customerId     String
-  title          String   @default("")
-  goal           String   @default("")
-  active         Boolean  @default(true)
+  title          String    @default("")
+  goal           String    @default("")
+  active         Boolean   @default(true)
   createdById    String?
-  createdByName  String   @default("")
-  createdAt      DateTime @default(now())
-  updatedAt      DateTime @updatedAt
+  createdByName  String    @default("")
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
   deletedAt      DateTime?
 
-  organization Organization      @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  customer     Customer          @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  organization Organization  @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  customer     Customer      @relation(fields: [customerId], references: [id], onDelete: Cascade)
   items        WorkoutItem[]
 
   @@index([organizationId, customerId, deletedAt])
@@ -1012,18 +1034,18 @@ model PhysicalAssessment {
 // Uma por paciente por organização; itens são pares pergunta/resposta com
 // modelo inicial por nicho. Exclusão LÓGICA preserva o registro.
 model Anamnese {
-  id             String   @id @default(cuid())
+  id             String    @id @default(cuid())
   organizationId String
   customerId     String
-  status         String   @default("rascunho") // rascunho | concluida
+  status         String    @default("rascunho") // rascunho | concluida
   createdById    String?
-  createdByName  String   @default("")
-  createdAt      DateTime @default(now())
-  updatedAt      DateTime @updatedAt
+  createdByName  String    @default("")
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
   deletedAt      DateTime?
 
-  organization Organization    @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  customer     Customer        @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  organization Organization   @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  customer     Customer       @relation(fields: [customerId], references: [id], onDelete: Cascade)
   items        AnamneseItem[]
 
   @@unique([organizationId, customerId])
@@ -1046,16 +1068,16 @@ model AnamneseItem {
 // vários itens agrupados por refeição. Exclusão LÓGICA preserva o histórico de
 // planos anteriores do paciente.
 model MealPlan {
-  id             String   @id @default(cuid())
+  id             String    @id @default(cuid())
   organizationId String
   customerId     String
-  title          String   @default("")
-  goal           String   @default("") // objetivo/orientações gerais
-  active         Boolean  @default(true)
+  title          String    @default("")
+  goal           String    @default("") // objetivo/orientações gerais
+  active         Boolean   @default(true)
   createdById    String?
-  createdByName  String   @default("")
-  createdAt      DateTime @default(now())
-  updatedAt      DateTime @updatedAt
+  createdByName  String    @default("")
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
   deletedAt      DateTime?
 
   organization Organization   @relation(fields: [organizationId], references: [id], onDelete: Cascade)
@@ -1111,18 +1133,18 @@ model PatientMetric {
 // (paciente) e pode citar o atendimento de origem. Exclusão LÓGICA (deletedAt)
 // por retenção clínica/legal — nada é apagado de fato.
 model ClinicalNote {
-  id             String   @id @default(cuid())
+  id             String    @id @default(cuid())
   organizationId String
   customerId     String // paciente (Customer) — obrigatório
   appointmentId  String? // atendimento de origem (opcional)
   authorId       String?
-  authorName     String   @default("")
-  title          String   @default("")
-  content        String   @default("")
-  cid            String   @default("") // código CID-10 associado (opcional)
-  cidDescription String   @default("")
-  createdAt      DateTime @default(now())
-  updatedAt      DateTime @updatedAt
+  authorName     String    @default("")
+  title          String    @default("")
+  content        String    @default("")
+  cid            String    @default("") // código CID-10 associado (opcional)
+  cidDescription String    @default("")
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
   editedAt       DateTime? // marcado na 1ª edição — flag confiável de "editada"
   deletedAt      DateTime?
 
@@ -1168,19 +1190,19 @@ model Appointment {
 // Produto do catálogo de um negócio (módulo Cadastro de produtos / Estoque).
 // Sempre escopado por organizationId — isolamento multi-tenant.
 model Product {
-  id             String   @id @default(cuid())
+  id             String    @id @default(cuid())
   organizationId String
   name           String
-  sku            String   @default("")
-  barcode        String   @default("")
-  category       String   @default("")
-  price          Decimal  @default(0) @db.Decimal(12, 2)
-  cost           Decimal  @default(0) @db.Decimal(12, 2)
-  stock          Int      @default(0)
-  unit           String   @default("un") // unidade (un, cx, kg, l...)
-  ncm            String   @default("") // NCM fiscal do produto (8 díg.); vazio = usa o defaultNcm da empresa
-  minStock       Int      @default(0) // estoque mínimo (ponto de alerta/reposição)
-  createdAt      DateTime @default(now())
+  sku            String    @default("")
+  barcode        String    @default("")
+  category       String    @default("")
+  price          Decimal   @default(0) @db.Decimal(12, 2)
+  cost           Decimal   @default(0) @db.Decimal(12, 2)
+  stock          Int       @default(0)
+  unit           String    @default("un") // unidade (un, cx, kg, l...)
+  ncm            String    @default("") // NCM fiscal do produto (8 díg.); vazio = usa o defaultNcm da empresa
+  minStock       Int       @default(0) // estoque mínimo (ponto de alerta/reposição)
+  createdAt      DateTime  @default(now())
   // Exclusão LÓGICA: vendas/movimentações antigas continuam apontando para o
   // produto. Filtrado globalmente pela extensão do Prisma em lib/db.ts.
   deletedAt      DateTime?
@@ -1210,7 +1232,7 @@ model Sale {
   itemsCount     Int
   createdAt      DateTime @default(now())
 
-  locationId   String? // local (loja) onde a venda foi feita
+  locationId String? // local (loja) onde a venda foi feita
 
   organization Organization    @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   customer     Customer?       @relation(fields: [customerId], references: [id], onDelete: SetNull)
@@ -1522,15 +1544,15 @@ model PurchaseRequisitionItem {
 // valor estimado: <=5k Supervisor, <=20k Gerente, >20k Diretor. Cada decisão
 // (aprovar/rejeitar/solicitar ajuste) vira um registro — histórico completo.
 model PurchaseApproval {
-  id            String   @id @default(cuid())
+  id            String    @id @default(cuid())
   requisitionId String
   level         String // supervisor | gerente | diretor
-  status        String   @default("pendente") // pendente | aprovado | rejeitado | ajuste
+  status        String    @default("pendente") // pendente | aprovado | rejeitado | ajuste
   approverId    String?
-  approverName  String   @default("")
-  note          String   @default("")
+  approverName  String    @default("")
+  note          String    @default("")
   decidedAt     DateTime?
-  createdAt     DateTime @default(now())
+  createdAt     DateTime  @default(now())
 
   requisition PurchaseRequisition @relation(fields: [requisitionId], references: [id], onDelete: Cascade)
 
@@ -1539,16 +1561,16 @@ model PurchaseApproval {
 
 // Cotação: envia a demanda a vários fornecedores e compara as propostas.
 model Quotation {
-  id              String   @id @default(cuid())
-  organizationId  String
-  requisitionId   String?
-  number          String
-  status          String   @default("aberta") // aberta | respondida | fechada | cancelada
-  deadline        DateTime?
+  id               String    @id @default(cuid())
+  organizationId   String
+  requisitionId    String?
+  number           String
+  status           String    @default("aberta") // aberta | respondida | fechada | cancelada
+  deadline         DateTime?
   winnerSupplierId String? // fornecedor vencedor (ao fechar)
-  note            String   @default("")
-  createdAt       DateTime @default(now())
-  updatedAt       DateTime @updatedAt
+  note             String    @default("")
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
 
   organization Organization         @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   requisition  PurchaseRequisition? @relation(fields: [requisitionId], references: [id], onDelete: SetNull)
@@ -1568,7 +1590,7 @@ model QuotationItem {
   name        String
   quantity    Int
 
-  quotation Quotation              @relation(fields: [quotationId], references: [id], onDelete: Cascade)
+  quotation Quotation               @relation(fields: [quotationId], references: [id], onDelete: Cascade)
   prices    QuotationSupplierItem[]
 
   @@index([quotationId])
@@ -1576,18 +1598,18 @@ model QuotationItem {
 
 // Proposta de um fornecedor para a cotação (cabeçalho: prazo, pagamento, total).
 model QuotationSupplier {
-  id           String   @id @default(cuid())
+  id           String    @id @default(cuid())
   quotationId  String
   supplierId   String
-  paymentTerm  String   @default("")
-  leadTimeDays Int      @default(0)
-  total        Decimal  @default(0) @db.Decimal(12, 2)
-  note         String   @default("")
+  paymentTerm  String    @default("")
+  leadTimeDays Int       @default(0)
+  total        Decimal   @default(0) @db.Decimal(12, 2)
+  note         String    @default("")
   respondedAt  DateTime?
-  createdAt    DateTime @default(now())
+  createdAt    DateTime  @default(now())
 
-  quotation Quotation              @relation(fields: [quotationId], references: [id], onDelete: Cascade)
-  supplier  Supplier               @relation(fields: [supplierId], references: [id], onDelete: Cascade)
+  quotation Quotation               @relation(fields: [quotationId], references: [id], onDelete: Cascade)
+  supplier  Supplier                @relation(fields: [supplierId], references: [id], onDelete: Cascade)
   prices    QuotationSupplierItem[]
 
   @@unique([quotationId, supplierId])
@@ -1625,6 +1647,9 @@ model Receipt {
   order        PurchaseOrder @relation(fields: [orderId], references: [id], onDelete: Cascade)
   items        ReceiptItem[]
 
+  /// Mesmo motivo da fatura: o RC vem de count()+1 e dois recebimentos
+  /// simultâneos pedem o mesmo número.
+  @@unique([organizationId, number])
   @@index([organizationId])
   @@index([orderId])
 }
@@ -1797,7 +1822,7 @@ model StockCount {
   createdAt       DateTime  @default(now())
   updatedAt       DateTime  @updatedAt
 
-  locationId   String? // local conferido (null = local padrão)
+  locationId String? // local conferido (null = local padrão)
 
   organization Organization     @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   locationRef  Location?        @relation(fields: [locationId], references: [id], onDelete: SetNull)
@@ -1856,23 +1881,23 @@ model ClinicalAnalysisCache {
 /// permite sinalizar "alterado" sem o sistema embutir conhecimento médico nem
 /// depender de IA. Sem faixa registrada, o valor é exibido mas não classificado.
 model LabExam {
-  id             String   @id @default(cuid())
+  id             String    @id @default(cuid())
   organizationId String
   customerId     String
   /// Nome do analito, ex.: "Hemoglobina glicada".
   name           String
   /// Agrupador opcional do laudo, ex.: "Hemograma".
-  panel          String   @default("")
-  value          Decimal  @db.Decimal(14, 4)
-  unit           String   @default("")
-  refMin         Decimal? @db.Decimal(14, 4)
-  refMax         Decimal? @db.Decimal(14, 4)
+  panel          String    @default("")
+  value          Decimal   @db.Decimal(14, 4)
+  unit           String    @default("")
+  refMin         Decimal?  @db.Decimal(14, 4)
+  refMax         Decimal?  @db.Decimal(14, 4)
   collectedAt    DateTime
-  notes          String   @default("")
+  notes          String    @default("")
   createdById    String?
-  createdByName  String   @default("")
-  createdAt      DateTime @default(now())
-  updatedAt      DateTime @updatedAt
+  createdByName  String    @default("")
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
   deletedAt      DateTime?
 
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
@@ -1881,7 +1906,6 @@ model LabExam {
   @@index([organizationId, customerId, collectedAt])
   @@index([organizationId, customerId, name])
 }
-
 
 /// Papel timbrado dos documentos impressos (receita, atestado, laudo…).
 /// Uma linha por organização. Existe para a clínica configurar cabeçalho,

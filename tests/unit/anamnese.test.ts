@@ -16,16 +16,22 @@ describe("anamneseTemplate", () => {
 });
 
 // --- Serviço com prisma mockado ---
-const { prisma } = vi.hoisted(() => ({
-  prisma: {
+const { prisma, orgTx } = vi.hoisted(() => {
+  const prisma = {
     customer: { findFirst: vi.fn() },
     organization: { findUnique: vi.fn() },
     anamnese: { findFirst: vi.fn(), create: vi.fn(), update: vi.fn() },
     anamneseItem: { deleteMany: vi.fn() },
     $transaction: vi.fn(),
-  },
-}));
-vi.mock("@/lib/db", () => ({ prisma }));
+  };
+  // `orgTx` entrega o próprio prisma mockado no lugar do `tx`, então as
+  // asserções continuam caindo sobre os mesmos espiões de antes.
+  const orgTx = vi.fn(
+    async (_org: string, fn: (tx: typeof prisma) => unknown) => fn(prisma),
+  );
+  return { prisma, orgTx };
+});
+vi.mock("@/lib/db", () => ({ prisma, orgTx }));
 
 import {
   getOrInitAnamnese,
@@ -106,7 +112,7 @@ describe("saveAnamnese", () => {
       items: [{ question: "Q", answer: "R" }],
     });
     expect(res.ok).toBe(true);
-    expect(prisma.$transaction).toHaveBeenCalled();
+    expect(orgTx).toHaveBeenCalled();
     expect(prisma.anamneseItem.deleteMany).toHaveBeenCalledWith({
       where: { anamneseId: "an1" },
     });

@@ -99,6 +99,8 @@ export async function createWorkspace(
   // Duração do teste: tempo suficiente para o cliente rodar um ciclo real de
   // trabalho (uma semana de agenda cheia, um fechamento) antes de decidir.
   // A constante vive no catálogo — é a mesma que o card do teste anuncia.
+  // Só para satisfazer currentPeriodEnd, que é obrigatório no schema. O prazo
+  // que vale para o cliente é o trialEndsAt, gravado quando o cartão entra.
   const trialEnd = new Date(Date.now() + TRIAL_DAYS * 86_400_000);
 
   const org = await prismaAdmin.organization.create({
@@ -135,13 +137,22 @@ export async function createWorkspace(
       // O teste entrega o plano inteiro de propósito: o cliente precisa ver o
       // produto funcionando com os dados dele para decidir. Um teste capado
       // demonstra a versão limitada, não o produto.
+      // O teste NÃO começa aqui.
+      //
+      // A conta nasce em `incomplete`: existe, mas sem meio de pagamento e
+      // sem prazo correndo. O relógio dos 7 dias só parte quando o cartão é
+      // cadastrado (iniciarTesteComCartao), e é de lá que sai o trialEndsAt.
+      //
+      // Começar o teste aqui e cobrar o cartão depois seria o inverso do
+      // pedido: daria acesso a quem nunca cadastrou meio de pagamento, e o
+      // fim do teste viraria bloqueio em vez de cobrança.
       subscription: {
         create: {
           plan: TRIAL_PLAN,
-          status: "trialing",
+          status: "incomplete",
           seats: planById(TRIAL_PLAN)?.seats ?? 3,
           currentPeriodEnd: trialEnd,
-          trialEndsAt: trialEnd,
+          trialEndsAt: null,
         },
       },
     },

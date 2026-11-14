@@ -31,6 +31,10 @@ function defaultBilling(): BillingView {
     virtual: true,
     pendingPlan: null,
     billingDocument: "",
+    temCartao: false,
+    cardBrand: "",
+    cardLast4: "",
+    primeiraCobrancaEm: null,
   };
 }
 
@@ -62,6 +66,12 @@ export async function loadBilling(
         virtual: false,
         pendingPlan: sub.pendingPlan ? asPlanId(sub.pendingPlan) : null,
         billingDocument: sub.billingDocument,
+        temCartao: Boolean(sub.paymentMethodAt),
+        cardBrand: sub.cardBrand,
+        cardLast4: sub.cardLast4,
+        primeiraCobrancaEm: sub.firstChargeAt
+          ? sub.firstChargeAt.toISOString()
+          : null,
       }
     : defaultBilling();
 
@@ -90,9 +100,49 @@ async function nextInvoiceNumber(org: string): Promise<string> {
   return `${year}-${String(count + 1).padStart(4, "0")}`;
 }
 
+/** Dados da fatura menos o que `emitirFatura` resolve sozinho. */
+interface DadosDaFatura {
+  subscriptionId: string;
+  plan: string;
+  amount: number;
+  status: string;
+  periodStart: Date;
+  periodEnd: Date;
+  paidAt: Date | null;
+}
+
+/**
+ * Emite a fatura resolvendo o número na hora, repetindo se ele já tiver sido
+ * tomado.
+ *
+ * `count()+1` é inerentemente sujeito a corrida: duas emissões simultâneas na
+ * mesma empresa contam a mesma coisa e pedem o mesmo número. Quem garante a
+ * unicidade é o índice único em (organizationId, number) — sem ele, as duas
+ * gravariam e a empresa ficaria com duas faturas "2026-0003", que é problema
+ * contábil, não cosmético. Aqui só tratamos a recusa do índice: conta de novo
+ * e tenta o número seguinte.
+ */
+async function emitirFatura(org: string, dados: DadosDaFatura): Promise<void> {
+  for (let tentativa = 0; ; tentativa++) {
+    try {
+      await prisma.invoice.create({
+        data: {
+          ...dados,
+          organizationId: org,
+          number: await nextInvoiceNumber(org),
+        },
+      });
+      return;
+    } catch (e) {
+      // Mesmo idioma de quotations.ts e requisitions.ts.
+      if ((e as { code?: string }).code === "P2002" && tentativa < 4) continue;
+      throw e;
+    }
+  }
+}
+
 export type ChangePlanResult =
-  | { ok: true; plan: PlanId; invoiced: boolean }
-  | { ok: false; error: string };
+  { ok: true; plan: PlanId; invoiced: boolean } | { ok: false; error: string };
 
 /**
  * Troca o plano do espaço (upsert da assinatura) e, para planos pagos, emite
@@ -138,18 +188,14 @@ export async function changePlan(
 
   let invoiced = false;
   if (isPaidPlan(plan.id)) {
-    await prisma.invoice.create({
-      data: {
-        organizationId: org,
-        subscriptionId: sub.id,
-        number: await nextInvoiceNumber(org),
-        plan: plan.id,
-        amount: plan.priceMonthly ?? 0,
-        status: "paga",
-        periodStart: now,
-        periodEnd,
-        paidAt: now,
-      },
+    await emitirFatura(org, {
+      subscriptionId: sub.id,
+      plan: plan.id,
+      amount: plan.priceMonthly ?? 0,
+      status: "paga",
+      periodStart: now,
+      periodEnd,
+      paidAt: now,
     });
     invoiced = true;
   }
@@ -190,7 +236,10 @@ export async function createExternalSubscription(
     return { ok: false, error: "Gateway de cobrança não configurado." };
 
   const [organization, fiscal, existing] = await Promise.all([
-    prisma.organization.findUnique({ where: { id: org }, select: { name: true } }),
+    prisma.organization.findUnique({
+      where: { id: org },
+      select: { name: true },
+    }),
     prisma.fiscalConfig.findUnique({
       where: { organizationId: org },
       select: { cnpj: true },
@@ -221,7 +270,10 @@ export async function createExternalSubscription(
     },
   });
   if (!created.ok || !created.subscriptionId)
-    return { ok: false, error: created.error ?? "Falha ao criar a assinatura no gateway." };
+    return {
+      ok: false,
+      error: created.error ?? "Falha ao criar a assinatura no gateway.",
+    };
 
   // Um checkout novo substitui a assinatura anterior no gateway (se houver):
   // cancela a antiga para não deixar cobrança órfã/duplicada rodando no Asaas.
@@ -320,18 +372,14 @@ export async function applyGatewayEvent(
         },
       });
       if (applied.count > 0) {
-        await prisma.invoice.create({
-          data: {
-            organizationId: org,
-            subscriptionId: sub.id,
-            number: await nextInvoiceNumber(org),
-            plan: pending.id,
-            amount: pending.priceMonthly ?? 0,
-            status: "paga",
-            periodStart: now,
-            periodEnd,
-            paidAt: now,
-          },
+        await emitirFatura(org, {
+          subscriptionId: sub.id,
+          plan: pending.id,
+          amount: pending.priceMonthly ?? 0,
+          status: "paga",
+          periodStart: now,
+          periodEnd,
+          paidAt: now,
         });
         return { rows: 1, activatedPlan: pending.id, becamePastDue: false };
       }

@@ -24,10 +24,23 @@ export async function GET(req: Request) {
   // Conexão dono: uma única varredura que cruza TODAS as empresas de
   // propósito. Não há empresa a escopar aqui — o filtro é o próprio prazo.
   const now = new Date();
+
+  // SÓ testes SEM cartão viram past_due.
+  //
+  // Com cartão cadastrado, quem decide o fim do teste é o gateway: ele cobra
+  // no vencimento e o webhook promove para `active` (ou para `past_due`, se o
+  // cartão recusar). Se este cron bloqueasse essas contas, o cliente seria
+  // barrado no dia 7 mesmo com a cobrança aprovada — e a corrida entre o cron
+  // e o webhook decidiria quem ganha.
+  //
+  // O filtro `paymentMethodAt: null` é o que separa os dois mundos: contas
+  // antigas, criadas antes do cartão obrigatório, continuam sendo encerradas
+  // aqui como sempre foram.
   const expired = await prismaAdmin.subscription.updateMany({
     where: {
       status: "trialing",
       trialEndsAt: { lt: now },
+      paymentMethodAt: null,
     },
     data: { status: "past_due" },
   });

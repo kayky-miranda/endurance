@@ -29,7 +29,13 @@ import { lookupCnpjPublicAction } from "./lookup-action";
  * antes de a pessoa conhecer o sistema é conversa fora de hora.
  */
 
-const STEPS = ["Seus dados", "Sua empresa", "Conheça sua operação"];
+const STEPS = [
+  "Seus dados",
+  "Sua empresa",
+  "Conheça sua operação",
+  "Plano",
+  "Pagamento",
+];
 
 const SEGMENTOS = [
   "Indústria",
@@ -42,8 +48,33 @@ const SEGMENTOS = [
 ];
 
 const UFS = [
-  "AC","AL","AM","AP","BA","CE","DF","ES","GO","MA","MG","MS","MT","PA","PB",
-  "PE","PI","PR","RJ","RN","RO","RR","RS","SC","SE","SP","TO",
+  "AC",
+  "AL",
+  "AM",
+  "AP",
+  "BA",
+  "CE",
+  "DF",
+  "ES",
+  "GO",
+  "MA",
+  "MG",
+  "MS",
+  "MT",
+  "PA",
+  "PB",
+  "PE",
+  "PI",
+  "PR",
+  "RJ",
+  "RN",
+  "RO",
+  "RR",
+  "RS",
+  "SC",
+  "SE",
+  "SP",
+  "TO",
 ];
 
 const VANTAGENS = [
@@ -118,7 +149,9 @@ export default function SignupClient() {
       if (!res.ok) {
         // Falha de consulta não pode virar impedimento: os campos continuam
         // editáveis à mão.
-        setLookupMsg(res.error ?? "Não consegui consultar agora. Preencha à mão.");
+        setLookupMsg(
+          res.error ?? "Não consegui consultar agora. Preencha à mão.",
+        );
         return;
       }
       setF((prev) => ({
@@ -189,7 +222,9 @@ export default function SignupClient() {
                   <v.icon className="h-4 w-4" />
                 </span>
                 <div>
-                  <p className="text-sm font-medium text-slate-200">{v.title}</p>
+                  <p className="text-sm font-medium text-slate-200">
+                    {v.title}
+                  </p>
                   <p className="text-xs leading-relaxed text-slate-500">
                     {v.text}
                   </p>
@@ -423,7 +458,9 @@ export default function SignupClient() {
                   disabled={salvando}
                   className="btn-sheen inline-flex w-full items-center justify-center gap-2 rounded-xl bg-brand-500 px-6 py-3 text-sm font-semibold text-ink-950 transition hover:bg-brand-400 disabled:opacity-60 sm:w-auto"
                 >
-                  {salvando ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
+                  {salvando ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : null}
                   Continuar <ArrowRight className="h-4 w-4" />
                 </button>
               </div>
@@ -436,7 +473,10 @@ export default function SignupClient() {
               Termos de uso
             </a>{" "}
             e a{" "}
-            <a href="/privacidade" className="text-slate-400 hover:text-slate-200">
+            <a
+              href="/privacidade"
+              className="text-slate-400 hover:text-slate-200"
+            >
               Política de privacidade
             </a>
             .

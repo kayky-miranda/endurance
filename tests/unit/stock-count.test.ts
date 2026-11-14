@@ -6,8 +6,8 @@ import { describe, it, expect, beforeEach, vi } from "vitest";
  * pela divergência, via razão).
  */
 
-const { prisma, applyStockMovement } = vi.hoisted(() => ({
-  prisma: {
+const { prisma, applyStockMovement, orgTx } = vi.hoisted(() => {
+  const prisma = {
     stockCount: { findFirst: vi.fn(), update: vi.fn(), count: vi.fn() },
     stockCountItem: {
       updateMany: vi.fn(),
@@ -18,11 +18,15 @@ const { prisma, applyStockMovement } = vi.hoisted(() => ({
     },
     product: { findFirst: vi.fn() },
     $transaction: vi.fn(),
-  },
-  applyStockMovement: vi.fn(),
-}));
+  };
+  // `orgTx` entrega o próprio prisma mockado no lugar do `tx`.
+  const orgTx = vi.fn(
+    async (_org: string, fn: (tx: typeof prisma) => unknown) => fn(prisma),
+  );
+  return { prisma, applyStockMovement: vi.fn(), orgTx };
+});
 
-vi.mock("@/lib/db", () => ({ prisma }));
+vi.mock("@/lib/db", () => ({ prisma, orgTx }));
 vi.mock("@/lib/endurance/money", () => ({ money: (n: number) => Number(n) }));
 vi.mock("@/lib/endurance/stock-ledger", () => ({ applyStockMovement }));
 

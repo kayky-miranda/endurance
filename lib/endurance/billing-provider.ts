@@ -8,7 +8,9 @@ import "server-only";
  * Trocar de gateway = implementar BillingProvider noutro adapter.
  */
 
-export type SubStatus = "trialing" | "active" | "past_due" | "canceled";
+// Definição única em billing.ts (que não é server-only e serve também ao
+// cliente). Reexportado aqui só para os adapters não precisarem saber disso.
+export type { SubStatus } from "./billing";
 
 export interface SubscriptionCustomer {
   name: string;
@@ -23,6 +25,28 @@ export interface CreateSubscriptionInput {
   valueMonthly: number;
   customer: SubscriptionCustomer;
   method?: "PIX" | "BOLETO" | "CREDIT_CARD" | "UNDEFINED";
+  /**
+   * Dias até a PRIMEIRA cobrança. Com 7, o gateway agenda o primeiro
+   * vencimento para daqui a uma semana e nada é cobrado antes disso — é o que
+   * torna o teste gratuito de verdade, e não um estorno depois.
+   *
+   * Ausente ou 0 = cobra hoje (comportamento anterior, mantido para troca de
+   * plano de quem já é cliente pagante).
+   */
+  trialDays?: number;
+  /**
+   * Cartão do cliente. Vai no MESMO pedido que cria a assinatura, porque é
+   * esse pedido que o gateway usa para validar o cartão — se o cartão for
+   * recusado, a assinatura não nasce, e não existe estado intermediário para
+   * limpar depois.
+   *
+   * Não é persistido em lugar nenhum: sai da tela, atravessa este processo e
+   * fica no gateway. O que volta e é guardado são bandeira, últimos quatro
+   * dígitos e o token.
+   */
+  card?: CardInput;
+  /** Cartão já tokenizado numa contratação anterior, no lugar de `card`. */
+  cardToken?: string;
 }
 
 export interface CreateSubscriptionResult {
@@ -31,15 +55,48 @@ export interface CreateSubscriptionResult {
   customerId?: string;
   /** Link de pagamento da primeira cobrança (checkout hospedado do gateway). */
   invoiceUrl?: string;
+  /** Data agendada da primeira cobrança, como o gateway a registrou. */
+  firstChargeAt?: Date;
+  /** Bandeira e fim do cartão aceito, devolvidos pelo gateway. Só exibição. */
+  cardBrand?: string;
+  cardLast4?: string;
+  /** Token para cobranças futuras, quando o gateway o devolve. */
+  cardToken?: string;
+  /**
+   * Mensagem do gateway sobre a recusa, já pronta para mostrar ao cliente.
+   * Existe separada de `error` porque recusa de cartão não é falha do sistema:
+   * é resposta esperada, e o cliente corrige e tenta de novo.
+   */
+  declined?: boolean;
   error?: string;
 }
+
+/** Dados mínimos do cartão para tokenizar. NUNCA persistidos. */
+export interface CardInput {
+  holderName: string;
+  number: string;
+  expiryMonth: string;
+  expiryYear: string;
+  ccv: string;
+  holderEmail: string;
+  holderCpfCnpj: string;
+  holderPostalCode: string;
+  holderAddressNumber: string;
+  holderPhone: string;
+  remoteIp: string;
+}
+
 
 export interface BillingProvider {
   id: string;
   /** true quando é um gateway real (não o stub manual). */
   external: boolean;
-  createSubscription(input: CreateSubscriptionInput): Promise<CreateSubscriptionResult>;
-  cancelSubscription(subscriptionId: string): Promise<{ ok: boolean; error?: string }>;
+  createSubscription(
+    input: CreateSubscriptionInput,
+  ): Promise<CreateSubscriptionResult>;
+  cancelSubscription(
+    subscriptionId: string,
+  ): Promise<{ ok: boolean; error?: string }>;
 }
 
 import { asaasProvider } from "./billing-providers/asaas";

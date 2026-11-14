@@ -133,7 +133,7 @@ export default function AnalysisClient({
       setSalvando(false);
       return;
     }
-    window.location.assign(`/espaco/${slug}`);
+    window.location.assign("/onboarding/plano");
   }
 
   return (
@@ -197,7 +197,7 @@ export default function AnalysisClient({
           <div className="mt-6 flex flex-col-reverse items-center gap-3 sm:flex-row sm:justify-between">
             <button
               type="button"
-              onClick={() => window.location.assign(`/espaco/${slug}`)}
+              onClick={() => window.location.assign("/onboarding/plano")}
               className="text-xs text-slate-500 transition hover:text-slate-300"
             >
               Pular por enquanto
@@ -273,9 +273,7 @@ export default function AnalysisClient({
               <Bloco icon={Building2} titulo="Estrutura">
                 <p className="text-sm text-slate-100">
                   {[
-                    perfil.headcount
-                      ? `${perfil.headcount} pessoas`
-                      : null,
+                    perfil.headcount ? `${perfil.headcount} pessoas` : null,
                     perfil.units
                       ? `${perfil.units} ${perfil.units === 1 ? "unidade" : "unidades"}`
                       : null,

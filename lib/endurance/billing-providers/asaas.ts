@@ -37,7 +37,9 @@ async function asaas<T>(
   path: string,
   method: string,
   body?: unknown,
-): Promise<{ ok: true; data: T } | { ok: false; status: number; error: string }> {
+): Promise<
+  { ok: true; data: T } | { ok: false; status: number; error: string }
+> {
   try {
     const res = await fetch(`${BASE}${path}`, {
       method,
@@ -49,7 +51,10 @@ async function asaas<T>(
       body: body ? JSON.stringify(body) : undefined,
       signal: AbortSignal.timeout(15_000),
     });
-    const json = (await res.json().catch(() => ({}))) as Record<string, unknown>;
+    const json = (await res.json().catch(() => ({}))) as Record<
+      string,
+      unknown
+    >;
     if (!res.ok) {
       const detail =
         (Array.isArray(json.errors) &&
@@ -69,13 +74,21 @@ interface AsaasCustomer {
 }
 interface AsaasSubscription {
   id: string;
+  creditCard?: {
+    creditCardNumber?: string;
+    creditCardBrand?: string;
+    creditCardToken?: string;
+  };
 }
 interface AsaasPaymentsList {
   data?: Array<{ invoiceUrl?: string }>;
 }
 
-function todayISO(): string {
-  return new Date().toISOString().slice(0, 10); // yyyy-mm-dd
+/** yyyy-mm-dd de hoje mais `dias` — formato que o Asaas espera em datas. */
+function dueDateISO(dias = 0): string {
+  const d = new Date();
+  d.setDate(d.getDate() + dias);
+  return d.toISOString().slice(0, 10);
 }
 
 export const asaasProvider: BillingProvider = {
@@ -97,22 +110,73 @@ export const asaasProvider: BillingProvider = {
     if (!cust.ok) return { ok: false, error: cust.error };
 
     // 2. Assinatura mensal.
+    //
+    // `nextDueDate` é o que faz o teste ser gratuito de verdade: com
+    // trialDays = 7, o primeiro vencimento cai daqui a uma semana e o Asaas
+    // não cobra nada antes disso. Antes esta data era HOJE — a cobrança saía
+    // no ato, e "teste grátis" virava estorno.
+    const trialDays = Math.max(0, input.trialDays ?? 0);
+    const vencimento = dueDateISO(trialDays);
+
+    // Com cartão o meio é fixo: é ele que permite cobrar sozinho no fim do
+    // teste, sem o cliente precisar voltar para pagar.
+    //
+    // O cartão vai NESTE pedido, e não numa tokenização à parte, por dois
+    // motivos. Primeiro, é aqui que o Asaas valida o cartão: se for recusado,
+    // a assinatura não é criada e não sobra estado para limpar. Segundo, o
+    // endpoint /creditCard/tokenize precisa ser habilitado pelo gerente de
+    // contas em produção, sujeito a análise — depender dele faria o cadastro
+    // funcionar em sandbox e falhar no ar.
+    const card = input.card;
+    const comCartao = Boolean(card || input.cardToken);
+
     const sub = await asaas<AsaasSubscription>("/subscriptions", "POST", {
       customer: cust.data.id,
-      billingType: input.method ?? "UNDEFINED",
+      billingType: comCartao ? "CREDIT_CARD" : (input.method ?? "UNDEFINED"),
+      ...(card
+        ? {
+            creditCard: {
+              holderName: card.holderName,
+              number: card.number,
+              expiryMonth: card.expiryMonth,
+              expiryYear: card.expiryYear,
+              ccv: card.ccv,
+            },
+            creditCardHolderInfo: {
+              name: card.holderName,
+              email: card.holderEmail,
+              cpfCnpj: card.holderCpfCnpj,
+              postalCode: card.holderPostalCode,
+              addressNumber: card.holderAddressNumber,
+              phone: card.holderPhone,
+            },
+            // O Asaas exige o IP de quem está comprando, não o do servidor.
+            remoteIp: card.remoteIp,
+          }
+        : input.cardToken
+          ? { creditCardToken: input.cardToken }
+          : {}),
       value: input.valueMonthly,
       cycle: "MONTHLY",
-      nextDueDate: todayISO(),
+      nextDueDate: vencimento,
       description: `ENDURANCE — plano ${input.planId}`,
       externalReference: input.orgId,
     });
-    if (!sub.ok) return { ok: false, error: sub.error };
+    if (!sub.ok)
+      return {
+        ok: false,
+        error: sub.error,
+        // 400 com cartão em mãos é recusa ou dado inválido — coisa que o
+        // cliente conserta na tela. 5xx é problema do gateway, que ele não
+        // conserta tentando de novo no mesmo segundo.
+        declined: comCartao && sub.status >= 400 && sub.status < 500,
+      };
 
     // 3. Link de pagamento da 1ª cobrança (checkout hospedado). O Asaas
     // materializa o payment de forma assíncrona logo após criar a assinatura —
     // sem retry, o GET imediato costuma voltar vazio (race observada em teste).
     let invoiceUrl: string | undefined;
-    for (let attempt = 1; attempt <= 3; attempt++) {
+    for (let attempt = 1; attempt <= 3 && !comCartao; attempt++) {
       const pays = await asaas<AsaasPaymentsList>(
         `/subscriptions/${sub.data.id}/payments`,
         "GET",
@@ -121,7 +185,7 @@ export const asaasProvider: BillingProvider = {
       if (invoiceUrl) break;
       if (attempt < 3) await new Promise((r) => setTimeout(r, 1000 * attempt));
     }
-    if (!invoiceUrl)
+    if (!invoiceUrl && !comCartao)
       logger.warn("Asaas: assinatura criada mas 1ª cobrança sem invoiceUrl", {
         subscriptionId: sub.data.id,
       });
@@ -131,6 +195,11 @@ export const asaasProvider: BillingProvider = {
       subscriptionId: sub.data.id,
       customerId: cust.data.id,
       invoiceUrl,
+      firstChargeAt: new Date(`${vencimento}T12:00:00`),
+      cardBrand: sub.data.creditCard?.creditCardBrand ?? "",
+      // O Asaas devolve o número já mascarado; guardamos só o fim.
+      cardLast4: (sub.data.creditCard?.creditCardNumber ?? "").slice(-4),
+      cardToken: sub.data.creditCard?.creditCardToken,
     };
   },
 
@@ -158,7 +227,9 @@ export function verifyAsaasWebhook(headerToken: string | null): {
     // mas liberar sem ele deixava a porta aberta para o dia em que alguém
     // removesse a variável — e o webhook de cobrança ativa assinatura.
     if (process.env.NODE_ENV === "production") {
-      logger.error("Webhook Asaas sem ASAAS_WEBHOOK_TOKEN definido — bloqueando");
+      logger.error(
+        "Webhook Asaas sem ASAAS_WEBHOOK_TOKEN definido — bloqueando",
+      );
       return { ok: false, verified: false };
     }
     logger.warn("Webhook Asaas sem ASAAS_WEBHOOK_TOKEN — liberando em dev");

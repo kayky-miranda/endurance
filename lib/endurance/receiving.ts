@@ -221,7 +221,18 @@ export async function receiveOrder(
   // A mercadoria entra no local em que quem recebeu trabalha.
   const locationId = await resolveUserLocation(org, receiver.id);
 
-  const result = await orgTx(org, async (tx) => {
+  // A repetição envolve a transação INTEIRA, não só o insert: uma violação de
+  // unicidade aborta a transação no Postgres, então não adianta tentar outro
+  // número lá dentro — é preciso recomeçar.
+  //
+  // O número vem de `count()+1`, que é sujeito a corrida: dois recebimentos
+  // simultâneos na mesma empresa contam o mesmo e pedem o mesmo RC. Quem
+  // garante a unicidade é o índice único em (organizationId, number); aqui só
+  // tratamos a recusa dele.
+  let result!: { receiptId: string; status: string; payable: number };
+  for (let tentativa = 0; ; tentativa++) {
+    try {
+      result = await orgTx(org, async (tx) => {
     const seq = await tx.receipt.count({ where: { organizationId: org } });
     const number = `RC-${String(seq + 1).padStart(5, "0")}`;
 
@@ -319,7 +330,13 @@ export async function receiveOrder(
     }
 
     return { receiptId: receipt.id, status: newStatus, payable };
-  });
+      });
+      break;
+    } catch (e) {
+      if ((e as { code?: string }).code === "P2002" && tentativa < 4) continue;
+      throw e;
+    }
+  }
 
   return { ok: true, ...result };
 }

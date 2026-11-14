@@ -20,6 +20,8 @@ export default async function AssinaturaPage({
     prisma.user.count({ where: { organizationId: session.org } }),
   ]);
 
+  // Conta sem contratação não chega aqui: o layout do espaço a manda para a
+  // etapa que falta antes de renderizar qualquer página interna.
   return (
     <BillingClient
       slug={slug}

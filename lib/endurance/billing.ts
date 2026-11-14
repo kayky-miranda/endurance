@@ -11,7 +11,24 @@
  */
 
 export type PlanId = "starter" | "professional" | "business" | "enterprise";
-export type SubStatus = "trialing" | "active" | "past_due" | "canceled";
+/**
+ * Estados da assinatura — definição ÚNICA.
+ *
+ * Estava duplicada: a mesma união declarada aqui e em billing-provider.ts.
+ * Duas listas iguais hoje divergem amanhã — foi o que aconteceu com os
+ * recursos de IA, documentado em ai-features.ts. Mora aqui porque este arquivo
+ * não é `server-only` e é consumido também pelo cliente; o provedor importa o
+ * tipo daqui, e import de tipo some na compilação.
+ *
+ * `incomplete` é local: conta criada, sem cartão, teste não iniciado. O
+ * gateway nunca devolve este valor — mapAsaasEvent só produz os outros quatro.
+ */
+export type SubStatus =
+  | "incomplete"
+  | "trialing"
+  | "active"
+  | "past_due"
+  | "canceled";
 
 /**
  * CAPACIDADES COBRÁVEIS — o que o plano libera além dos assentos.
@@ -129,7 +146,15 @@ export const PLAN_ORDER: PlanId[] = [
 ];
 
 /** Duração do teste. `createWorkspace` usa a mesma constante. */
-export const TRIAL_DAYS = 14;
+/**
+ * Dias de teste gratuito, contados a partir do CADASTRO DO CARTÃO — não da
+ * criação da conta. O cartão é exigido antes de o teste começar, e a primeira
+ * cobrança cai no fim deste prazo.
+ *
+ * Era 14 no código enquanto a página de planos e os Termos diziam 7. As duas
+ * verdades agora são uma só: 7.
+ */
+export const TRIAL_DAYS = 7;
 
 /** Plano que o teste entrega por inteiro — ver `TRIAL_CARD`. */
 export const TRIAL_PLAN: PlanId = "professional";
@@ -178,12 +203,7 @@ const PAID_PLANS: PlanDef[] = [
     contactSales: false,
     // A separação com o Professional fica limpa: lá se CONTROLA o acesso, aqui
     // se PROVA o que aconteceu (auditoria) e se AUTOMATIZA (API, integrações).
-    adds: [
-      "audit.log",
-      "api.access",
-      "multi.location",
-      "purchasing.workflow",
-    ],
+    adds: ["audit.log", "api.access", "multi.location", "purchasing.workflow"],
     aiCredits: 800,
     extraSeatPrice: 35,
     // A auditoria só voltou a ser anunciada depois que a CONSULTA existiu
@@ -245,7 +265,7 @@ const TRIAL_CARD: PlanDef = {
   name: "Teste",
   priceMonthly: 0,
   seats: TRIAL_SOURCE.seats,
-  description: `${TRIAL_DAYS} dias com o ${TRIAL_SOURCE.name} completo.`,
+  description: `${TRIAL_DAYS} dias grátis com o ${TRIAL_SOURCE.name} completo.`,
   featured: false,
   contactSales: false,
   // Vazio de propósito: quem está em teste tem a assinatura no plano do teste,
@@ -254,7 +274,8 @@ const TRIAL_CARD: PlanDef = {
   aiCredits: TRIAL_SOURCE.aiCredits,
   extraSeatPrice: null,
   features: [
-    `${TRIAL_DAYS} dias, sem cartão`,
+    `${TRIAL_DAYS} dias grátis, cancele antes e não paga nada`,
+    "Cartão necessário para começar",
     `${TRIAL_SOURCE.name} completo liberado`,
     `${TRIAL_SOURCE.aiCredits} créditos de IA`,
     "Suporte por e-mail",
@@ -290,6 +311,13 @@ export interface BillingView {
   pendingPlan: PlanId | null;
   /** CPF/CNPJ do responsável, só dígitos. Vazio = ainda não informado. */
   billingDocument: string;
+  /** Já existe cartão guardado no gateway. */
+  temCartao: boolean;
+  /** Bandeira e fim do cartão, só para exibir. */
+  cardBrand: string;
+  cardLast4: string;
+  /** Data da primeira cobrança, como o gateway a agendou. */
+  primeiraCobrancaEm: string | null;
 }
 
 const PLAN_BY_ID = new Map(PLAN_CATALOG.map((p) => [p.id, p]));
@@ -410,6 +438,7 @@ export function nextPeriodEnd(from: Date = new Date()): Date {
 }
 
 const STATUS_LABEL: Record<SubStatus, string> = {
+  incomplete: "Aguardando cartão",
   trialing: "Em teste",
   active: "Ativa",
   past_due: "Pagamento pendente",
@@ -434,4 +463,26 @@ export function formatPlanPrice(priceMonthly: number | null): string {
 /** Rótulo de limite de assentos (0 → "ilimitado"). */
 export function seatsLabel(seats: number): string {
   return seats > 0 ? String(seats) : "ilimitado";
+}
+
+/**
+ * Data da primeira cobrança, a partir do instante em que o cartão entrou.
+ *
+ * Uma função só, usada tanto para agendar no gateway quanto para escrever a
+ * data na tela. Se fossem dois cálculos, um dia divergiriam — e a tela passaria
+ * a prometer uma data diferente da que o cliente seria cobrado.
+ */
+export function primeiraCobrancaEm(inicioDoTeste: Date): Date {
+  const d = new Date(inicioDoTeste);
+  d.setDate(d.getDate() + TRIAL_DAYS);
+  return d;
+}
+
+/** Formata a data da primeira cobrança para exibição (ex.: "31/08/2026"). */
+export function formatarData(d: Date): string {
+  return d.toLocaleDateString("pt-BR", {
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+  });
 }

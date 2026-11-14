@@ -6,8 +6,8 @@ import { describe, it, expect, beforeEach, vi } from "vitest";
  * local — não se vende de uma loja usando o estoque de outra.
  */
 
-const { prisma } = vi.hoisted(() => ({
-  prisma: {
+const { prisma, orgTx } = vi.hoisted(() => {
+  const prisma = {
     product: { findFirst: vi.fn(), updateMany: vi.fn() },
     productStock: {
       updateMany: vi.fn(),
@@ -17,10 +17,15 @@ const { prisma } = vi.hoisted(() => ({
     stockMovement: { create: vi.fn() },
     location: { findFirst: vi.fn(), create: vi.fn(), update: vi.fn(), findMany: vi.fn() },
     $transaction: vi.fn(),
-  },
-}));
+  };
+  // `orgTx` entrega o próprio prisma mockado no lugar do `tx`.
+  const orgTx = vi.fn(
+    async (_org: string, fn: (tx: typeof prisma) => unknown) => fn(prisma),
+  );
+  return { prisma, orgTx };
+});
 
-vi.mock("@/lib/db", () => ({ prisma }));
+vi.mock("@/lib/db", () => ({ prisma, orgTx }));
 vi.mock("@/lib/endurance/pagination", () => ({
   PAGE_SIZE: 20,
   clampPage: (p: number) => p ?? 1,

@@ -21,7 +21,7 @@ import { graceDaysLeft, inGracePeriod } from "./billing-grace";
 
 export interface PlanContext {
   plan: PlanId;
-  status: "trialing" | "active" | "past_due" | "canceled";
+  status: "incomplete" | "trialing" | "active" | "past_due" | "canceled";
   seats: number; // 0 = ilimitado
   trialEndsAt: Date | null;
   trialExpired: boolean;
@@ -29,6 +29,10 @@ export interface PlanContext {
   legacyFullAccess: boolean;
   /** Início da carência por falha de pagamento (nulo = sem carência). */
   pastDueSince: Date | null;
+  /** Há cartão cadastrado no gateway. */
+  temCartao: boolean;
+  /** Data agendada da primeira cobrança, quando já houver cartão. */
+  primeiraCobrancaEm: Date | null;
   /** Atrasado, mas ainda dentro da carência — opera normalmente. */
   inGrace: boolean;
   /** Dias inteiros restantes de carência (0 fora dela). */
@@ -55,6 +59,8 @@ export const resolvePlanContext = cache(async function resolvePlanContext(
         status: true,
         seats: true,
         trialEndsAt: true,
+        paymentMethodAt: true,
+        firstChargeAt: true,
         legacyFullAccess: true,
         pastDueSince: true,
       },
@@ -76,6 +82,8 @@ export const resolvePlanContext = cache(async function resolvePlanContext(
       pastDueSince: null,
       inGrace: false,
       graceDaysLeft: 0,
+      temCartao: false,
+      primeiraCobrancaEm: null,
     };
   }
   const trialExpired =
@@ -92,6 +100,8 @@ export const resolvePlanContext = cache(async function resolvePlanContext(
     pastDueSince: sub.pastDueSince,
     inGrace: inGracePeriod(sub.pastDueSince),
     graceDaysLeft: graceDaysLeft(sub.pastDueSince),
+    temCartao: Boolean(sub.paymentMethodAt),
+    primeiraCobrancaEm: sub.firstChargeAt,
   };
 });
 
@@ -106,7 +116,9 @@ export interface SeatVerdict {
  * Verifica se há vaga (seat) disponível pra mais um usuário. Conta apenas
  * usuários ativos (excluindo `status='blocked'` e `'deleted'`).
  */
-export async function checkSeatAvailability(orgId: string): Promise<SeatVerdict> {
+export async function checkSeatAvailability(
+  orgId: string,
+): Promise<SeatVerdict> {
   const ctx = await resolvePlanContext(orgId);
   if (ctx.seats === 0) return { ok: true, used: 0, limit: 0 };
 
@@ -146,12 +158,30 @@ export async function assertSubscriptionActive(
   orgId: string,
 ): Promise<SubscriptionVerdict> {
   const ctx = await resolvePlanContext(orgId);
+  if (ctx.status === "incomplete")
+    return {
+      ok: false,
+      status: ctx.status,
+      error: "Cadastre um cartão para iniciar seus 7 dias gratuitos.",
+    };
   if (ctx.status === "canceled")
-    return { ok: false, status: ctx.status, error: "Assinatura cancelada. Reative o plano para continuar." };
+    return {
+      ok: false,
+      status: ctx.status,
+      error: "Assinatura cancelada. Reative o plano para continuar.",
+    };
   if (ctx.status === "past_due" && !ctx.inGrace)
-    return { ok: false, status: ctx.status, error: "Pagamento pendente. Regularize para liberar esta ação." };
+    return {
+      ok: false,
+      status: ctx.status,
+      error: "Pagamento pendente. Regularize para liberar esta ação.",
+    };
   if (ctx.trialExpired)
-    return { ok: false, status: ctx.status, error: "Período de teste encerrado. Escolha um plano para continuar." };
+    return {
+      ok: false,
+      status: ctx.status,
+      error: "Período de teste encerrado. Escolha um plano para continuar.",
+    };
   return { ok: true, status: ctx.status };
 }
 
@@ -200,9 +230,15 @@ export async function checkPlanFeature(
 export async function requirePlanFeature(
   orgId: string,
   feature: PlanFeature,
-): Promise<{ ok: true } | { ok: false; error: string; requiredPlan: PlanId | null }> {
+): Promise<
+  { ok: true } | { ok: false; error: string; requiredPlan: PlanId | null }
+> {
   const v = await checkPlanFeature(orgId, feature);
   return v.ok
     ? { ok: true }
-    : { ok: false, error: v.error ?? "Recurso indisponível no seu plano.", requiredPlan: v.requiredPlan };
+    : {
+        ok: false,
+        error: v.error ?? "Recurso indisponível no seu plano.",
+        requiredPlan: v.requiredPlan,
+      };
 }

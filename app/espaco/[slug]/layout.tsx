@@ -1,5 +1,9 @@
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { requireOrgAccess, canManageTeamSession } from "@/lib/auth";
+import {
+  estadoDoCadastro,
+  ROTA_DA_ETAPA,
+} from "@/lib/endurance/cadastro-etapas";
 import { getWorkspace } from "@/lib/endurance/workspace";
 import {
   effectivePermissions,
@@ -21,6 +25,19 @@ export default async function EspacoLayout({
 }) {
   const { slug } = await params;
   const session = await requireOrgAccess(slug);
+
+  // PORTÃO DO CADASTRO — antes de qualquer coisa que custe consulta.
+  //
+  // Todo o sistema vive sob este layout, então este é o único ponto em que
+  // precisa existir: digitar /espaco/x/pdv na barra de endereço passa por
+  // aqui igual a clicar no menu. Espalhar a checagem pelas páginas criaria a
+  // chance de uma delas ficar de fora.
+  //
+  // A pergunta é respondida no banco, nunca pela sessão: o JWT foi assinado
+  // antes da contratação e continuaria dizendo o que dizia.
+  const cadastro = await estadoDoCadastro(session.org);
+  if (cadastro.pendente) redirect(ROTA_DA_ETAPA[cadastro.pendente]);
+
   const ws = await getWorkspace(slug);
   if (!ws) notFound();
 
@@ -30,7 +47,9 @@ export default async function EspacoLayout({
 
   // Permissões efetivas (OWNER/ADMIN têm tudo). Fonte única do RBAC de
   // navegação: o menu só mostra módulos cuja permissão o usuário tem.
-  const perms = new Set(effectivePermissions(session.role, session.permissions));
+  const perms = new Set(
+    effectivePermissions(session.role, session.permissions),
+  );
   const canViewDashboard = perms.has("dashboard.view");
 
   // O plano é resolvido UMA vez para toda a navegação (o gate por módulo em
