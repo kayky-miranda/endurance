@@ -101,6 +101,44 @@ try {
   process.exit(1);
 }
 
+// ----------------------------------------------- pré-voo: o gateway aceita?
+//
+// Sem isto, uma chave inválida não para o teste: ele segue adiante e
+// produz vinte asserções sem sentido — e pior, algumas PASSAM pelo motivo
+// errado ("recusa duplicar a contratação" passa porque tudo falha). Um teste
+// que passa pelo motivo errado é pior do que um que falha.
+{
+  const r = await fetch(
+    `${process.env.ASAAS_ENV === "production" ? "https://api.asaas.com/v3" : "https://api-sandbox.asaas.com/v3"}/myAccount`,
+    {
+      headers: {
+        access_token: process.env.ASAAS_API_KEY ?? "",
+        "User-Agent": "ENDURANCE",
+      },
+      signal: AbortSignal.timeout(15_000),
+    },
+  );
+  if (!r.ok) {
+    const corpo = (await r.text()).slice(0, 200).replace(/\s+/g, " ");
+    console.error(
+      `ABORTADO: o gateway não aceitou a chave (HTTP ${r.status}).\n  ${corpo}\n\n` +
+        "Confira, nesta ordem:\n" +
+        "  1. a chave é do painel de SANDBOX (sandbox.asaas.com), conta separada da de produção;\n" +
+        "  2. foi copiada inteira — as chaves do Asaas passam de 160 caracteres;\n" +
+        "  3. NÃO escape o `$` como `\\$` neste arquivo. O --env-file do Node não\n" +
+        "     expande variáveis, então a barra vira parte da chave. O aviso de escape\n" +
+        "     no DEPLOY.md vale para o .env lido pelo Next, que é outro leitor.",
+    );
+    await prisma.$disconnect();
+    // Uma folga antes de sair: sem ela o Node no Windows fecha com os sockets
+    // do fetch ainda abertos e imprime um "Assertion failed" do libuv depois
+    // da mensagem — o que faz parecer que a ferramenta quebrou, quando ela
+    // acabou de fazer exatamente o que devia.
+    await new Promise((r) => setTimeout(r, 150));
+    process.exit(1);
+  }
+}
+
 // ------------------------------------------------------------------ teste
 const marca = `zzasaas-${Date.now()}`;
 const email = `${marca}@exemplo.invalid`;
