@@ -130,6 +130,25 @@ export interface PlanDef {
   adds: PlanFeature[];
   /** Créditos de IA incluídos por ciclo. 0 = sem IA; -1 = sem teto. */
   aiCredits: number;
+  /**
+   * Documentos fiscais incluídos por ciclo. -1 = sem teto.
+   *
+   * Diferente dos créditos de IA, estourar a cota NÃO bloqueia: nota fiscal
+   * barrada é venda barrada, e o comerciante fica impedido de faturar. O
+   * excedente é contado e cobrado — ver `FISCAL_DOC_OVERAGE`.
+   *
+   * Os números saem do custo real no provedor (R$ 0,125 por documento no
+   * plano Growth do Focus NFe) mantido perto de um quarto da mensalidade:
+   *
+   *   Professional  R$ 149 → 300 docs ≈ R$ 37,50 de custo (25%)
+   *   Business      R$ 349 → 700 docs ≈ R$ 87,50 de custo (25%)
+   *   Enterprise    R$ 899 → 1.800 docs ≈ R$ 225 de custo (25%)
+   *
+   * São um ponto de partida, não uma verdade: ajuste conforme o contrato que
+   * você fechar com o provedor. O que não pode mudar é a regra — o preço do
+   * excedente tem de ficar ACIMA do custo por documento.
+   */
+  fiscalDocs: number;
   /** Valor por usuário adicional, em BRL. `null` = não vende avulso. */
   extraSeatPrice: number | null;
 }
@@ -181,6 +200,7 @@ const PAID_PLANS: PlanDef[] = [
     // de LGPD — virou parte do produto, não degrau de plano.
     adds: ["data.export"],
     aiCredits: 150,
+    fiscalDocs: 300,
     extraSeatPrice: 45,
     features: [
       "3 usuários (+R$45 por usuário extra)",
@@ -205,6 +225,7 @@ const PAID_PLANS: PlanDef[] = [
     // se PROVA o que aconteceu (auditoria) e se AUTOMATIZA (API, integrações).
     adds: ["audit.log", "api.access", "multi.location", "purchasing.workflow"],
     aiCredits: 800,
+    fiscalDocs: 700,
     extraSeatPrice: 35,
     // A auditoria só voltou a ser anunciada depois que a CONSULTA existiu
     // (/auditoria). A gravação já rodava em todo plano; sem tela para lê-la, o
@@ -233,6 +254,7 @@ const PAID_PLANS: PlanDef[] = [
     contactSales: false,
     adds: ["multi.company", "white.label", "priority.processing"],
     aiCredits: -1,
+    fiscalDocs: 1800,
     extraSeatPrice: 25,
     features: [
       "30 usuários (+R$25 por usuário extra)",
@@ -272,6 +294,7 @@ const TRIAL_CARD: PlanDef = {
   // então as capacidades vêm de lá. Repetir aqui criaria duas verdades.
   adds: [],
   aiCredits: TRIAL_SOURCE.aiCredits,
+  fiscalDocs: TRIAL_SOURCE.fiscalDocs,
   extraSeatPrice: null,
   features: [
     `${TRIAL_DAYS} dias grátis, cancele antes e não paga nada`,
@@ -416,6 +439,20 @@ export function planRequiredFor(feature: PlanFeature): PlanId | null {
 /** Créditos de IA do ciclo. -1 = sem teto. */
 export function planAiCredits(plan: string): number {
   return planById(asPlanId(plan))?.aiCredits ?? 0;
+}
+
+/**
+ * Preço cobrado por documento fiscal acima da cota do plano, em BRL.
+ *
+ * Precisa ficar acima do custo no provedor (R$ 0,125 no Growth do Focus NFe),
+ * senão cada nota excedente é prejuízo. A folga paga a inadimplência e a
+ * variação de câmbio do contrato.
+ */
+export const FISCAL_DOC_OVERAGE = 0.25;
+
+/** Documentos fiscais incluídos no ciclo. -1 = sem teto. */
+export function planFiscalDocs(plan: string): number {
+  return planById(asPlanId(plan))?.fiscalDocs ?? 0;
 }
 
 export function planLabel(id: string): string {

@@ -367,6 +367,13 @@ model Subscription {
   /// Início da janela de créditos. Quando vence, o contador zera na primeira
   /// chamada — sem job agendado, que seria mais uma peça para manter no ar.
   aiCreditsSince      DateTime  @default(now())
+  /// Documentos fiscais transmitidos na janela corrente. O teto vem do plano
+  /// (PlanDef.fiscalDocs). Conta apenas o que CUSTA no provedor: emissão real
+  /// em produção. Simulação e homologação não entram.
+  fiscalDocsUsed      Int       @default(0)
+  /// Início da janela de documentos. Mesma mecânica preguiçosa dos créditos
+  /// de IA: zera na primeira emissão após vencer.
+  fiscalDocsSince     DateTime  @default(now())
   trialEndsAt         DateTime?
   /// Quando o cartão foi cadastrado. Enquanto for nulo, a conta está em
   /// `incomplete`: criada, mas sem teste iniciado. É este campo — e não o

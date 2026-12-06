@@ -1,6 +1,11 @@
 import "server-only";
 import { prisma } from "@/lib/db";
 import { money } from "./money";
+import {
+  documentoCusta,
+  registrarDocumentoFiscal,
+} from "./fiscal-quota";
+import { resolvePlanContext } from "./plan-limits";
 import { PAGE_SIZE, clampPage, pageMeta, type PageMeta } from "./pagination";
 import {
   buildAccessKey,
@@ -114,7 +119,18 @@ export async function getFiscalConfigView(
 }
 
 export type EmitResult =
-  | { ok: true; docId: string; chave: string; numero: number }
+  | {
+      ok: true;
+      docId: string;
+      chave: string;
+      numero: number;
+      /**
+       * Recado sobre a cota de documentos do plano, quando vale dizer algo.
+       * Vem junto do sucesso de propósito: a nota foi emitida, e avisar numa
+       * tela separada faria o cliente descobrir o excedente só na fatura.
+       */
+      avisoCota?: string;
+    }
   | { ok: false; error: string };
 
 const PAY_LABEL: Record<string, string> = {
@@ -374,7 +390,21 @@ async function emitNfceViaProvider(
       create: data,
       update: { ...data, motivoCancel: "", dataCancel: null },
     });
-    return { ok: true, docId: doc.id, chave: r.chave, numero };
+
+    // Conta o documento na cota do plano. Só aqui, depois de gravado: antes
+    // disso a nota pode não ter saído, e contar o que não foi transmitido
+    // faria o cliente pagar excedente por uma emissão que falhou.
+    //
+    // Chegar neste ponto já significa documento NOVO — a função devolve o
+    // existente lá em cima quando a venda já tem nota ativa.
+    let avisoCota: string | undefined;
+    if (documentoCusta(provider.id, cfg.ambiente)) {
+      const ctx = await resolvePlanContext(org);
+      const reg = await registrarDocumentoFiscal(org, ctx.plan);
+      avisoCota = reg.aviso || undefined;
+    }
+
+    return { ok: true, docId: doc.id, chave: r.chave, numero, avisoCota };
   } catch {
     return { ok: false, error: "Falha ao gravar o documento fiscal." };
   }

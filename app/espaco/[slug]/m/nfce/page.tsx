@@ -9,6 +9,7 @@ import {
 } from "@/lib/endurance/invoice-import";
 import { parsePage } from "@/lib/endurance/pagination";
 import FiscalClient from "../fiscal-client";
+import FiscalQuotaMeter from "../fiscal-quota-meter";
 import ReadinessPanel from "../readiness-panel";
 import Pager from "../pager";
 import {
@@ -88,6 +89,7 @@ export default async function NfcePage({
               slug={slug}
             />
           )}
+          <FiscalQuotaMeter org={session!.org} />
           <FiscalClient slug={slug} rows={data.rows} config={data.config} />
           <Pager param="pagina" meta={data.pageMeta} />
           <ImportedInvoicesList rows={imported} />
