@@ -9,6 +9,7 @@ import {
   isPaidPlan,
   nextPeriodEnd,
   asPlanId,
+  planLabel,
   type PlanId,
   type SubStatus,
   type BillingView,
@@ -18,13 +19,18 @@ import {
   isValidBillingDocument,
   onlyDigits,
 } from "@/lib/endurance/billing-document";
+import { condicoesDaAssinatura } from "@/lib/endurance/plan-store";
 
 /** Estado padrão de quem nunca mexeu na assinatura: Starter em teste. */
 function defaultBilling(): BillingView {
+  const starter = planById("starter")!;
   return {
     plan: "starter",
+    planIdReal: "starter",
+    planName: starter.name,
+    planPriceCents: Math.round((starter.priceMonthly ?? 0) * 100),
     status: "trialing",
-    seats: planById("starter")!.seats,
+    seats: starter.seats,
     currentPeriodEnd: null,
     cancelAtPeriodEnd: false,
     trialEndsAt: null,
@@ -56,9 +62,27 @@ export async function loadBilling(
     }),
   ]);
 
+  // Nome e preço vêm dos TERMOS, não do catálogo pelo nome do plano: é a
+  // mesma fonte que precifica a fatura, então a tela não pode discordar dela.
+  const termos = sub ? await condicoesDaAssinatura(sub) : null;
+
+  // Nome de exibição de cada plano faturado, do banco. Uma consulta para todas
+  // as faturas, em vez de uma por linha.
+  const nomeDoPlano = new Map(
+    (
+      await prisma.plan.findMany({
+        where: { id: { in: [...new Set(invoices.map((i) => i.plan))] } },
+        select: { id: true, name: true },
+      })
+    ).map((p) => [p.id, p.name]),
+  );
+
   const billing: BillingView = sub
     ? {
         plan: asPlanId(sub.plan),
+        planIdReal: sub.plan,
+        planName: termos?.planName ?? planLabel(sub.plan),
+        planPriceCents: termos?.condicoes.mensalidadeCents ?? 0,
         status: sub.status as SubStatus,
         seats: sub.seats,
         currentPeriodEnd: sub.currentPeriodEnd.toISOString(),
@@ -82,6 +106,7 @@ export async function loadBilling(
       id: i.id,
       number: i.number,
       plan: asPlanId(i.plan),
+      planName: nomeDoPlano.get(i.plan) ?? planLabel(i.plan),
       amount: money(i.amount),
       status: i.status,
       periodStart: i.periodStart.toISOString(),

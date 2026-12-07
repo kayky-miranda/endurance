@@ -14,7 +14,12 @@
 import { prisma } from "@/lib/db";
 import type { CondicoesComerciais, EstrategiaPreco } from "./billing-engine";
 import { reaisParaCents } from "./billing-engine";
-import { PLAN_CATALOG, type PlanDef, type PlanFeature } from "./billing";
+import {
+  PLAN_CATALOG,
+  planLabel,
+  type PlanDef,
+  type PlanFeature,
+} from "./billing";
 
 /** Franquias e capacidades do ciclo, independentes da origem. */
 export interface Entitlements {
@@ -34,6 +39,13 @@ export interface Entitlements {
 
 export interface TermosComerciais {
   planId: string;
+  /**
+   * Nome de exibição. Vem do banco quando os termos vêm de uma versão — o
+   * `planLabel` do catálogo TypeScript cai no id para os planos novos (Flex,
+   * Growth, Scale não existem lá), e "Assinatura flex" numa fatura é desleixo
+   * visível pelo cliente.
+   */
+  planName: string;
   /** Nulo quando veio do catálogo TypeScript. */
   planVersionId: string | null;
   /** Nulo quando veio do catálogo TypeScript. */
@@ -59,11 +71,13 @@ export async function termosDaVersao(
 ): Promise<TermosComerciais | null> {
   const v = await prisma.planVersion.findUnique({
     where: { id: planVersionId },
+    include: { plan: { select: { name: true } } },
   });
   if (!v) return null;
 
   return {
     planId: v.planId,
+    planName: v.plan?.name ?? planLabel(v.planId),
     planVersionId: v.id,
     versao: v.version,
     origem: "banco",
@@ -105,6 +119,7 @@ export function termosDoCatalogo(plan: string): TermosComerciais | null {
 
   return {
     planId: p.id,
+    planName: p.name,
     planVersionId: null,
     versao: null,
     origem: "catalogo",

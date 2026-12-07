@@ -7,8 +7,8 @@ linha ⬜ de `DEVELOPMENT_PLAN.md`.
 
 - **Branch:** `cartao-antes-do-teste`
 - **Último commit:** ver `git log -1`
-- **Baseline verde:** 828 testes, 86 arquivos, typecheck limpo, build ok
-- **Em andamento:** 1.7 — portal do cliente (fatura, consumo, plano)
+- **Baseline verde:** 844 testes, 87 arquivos, typecheck limpo, build ok
+- **Em andamento:** 1.8 — painel administrativo (planos, versões, faturas)
 - **Ambiente usado:** apenas staging. Produção não foi tocada (ver `BLOCKERS.md` B1)
 
 ## Histórico
@@ -154,26 +154,41 @@ Conferido no staging com `scripts/check-entitlements.mts`, que aponta a
 assinatura para cada uma das seis versões vigentes e compara cota com versão:
 todas concordam, incluindo o `-1` (sem teto) do Enterprise.
 
-### 06/12 · 1.7 Portal do cliente 🔄 PARCIAL
+### 06/12 · 1.7 Portal do cliente ✅
+`cycle-preview.ts` · 16 testes · verificado no navegador
 
-Feito e verificado por typecheck/testes/build, **não verificado no navegador**:
+A prévia reaproveita `montarLinhas` do fechamento. Deliberado: prévia com
+cálculo próprio divergiria da fatura na primeira mudança de regra, e a
+divergência apareceria como "o sistema mostrou um valor e cobrou outro" — pior
+que não ter prévia. Há teste que compara uma contra a outra.
 
-- `lib/endurance/cycle-preview.ts` — projeta a fatura do ciclo em andamento
-  reaproveitando `montarLinhas` do fechamento. Deliberado: prévia com cálculo
-  próprio divergiria da fatura na primeira mudança de regra, e a divergência
-  apareceria como "o sistema mostrou um valor e cobrou outro".
-- `cycle-preview-card.tsx` — mostra as linhas, a base do percentual, o crédito
-  disponível, e diz que é projeção.
-- `InvoiceView` ganhou `lines`, `creditoAplicadoCents` e
-  `vendasElegiveisCents`; `loadBilling` carrega as linhas.
-- Fatura na tabela de histórico abre nas linhas ao clicar. Faturas anteriores ao
-  fechamento (troca de plano) não têm linhas e não abrem — a seta não aparece
-  nelas, e a tela não finge detalhe que não existe.
+A fatura no histórico abre nas linhas. Faturas anteriores ao fechamento (troca
+de plano) não têm linhas, não abrem, e a seta não aparece nelas.
 
-**Pendente nesta tarefa:** verificação no navegador (preview + screenshot), que
-é o que confirma layout e estado vazio. O build passa e os tipos fecham, mas
-isso não é a mesma coisa.
+**Verificação no navegador** (dev server local contra o STAGING, com um
+`.env.local` temporário; removido depois) encontrou **dois bugs visíveis ao
+cliente**, os dois do mesmo `asPlanId` da D5:
 
-Sem testes unitários novos: a lógica de cálculo é a do fechamento, já coberta
-por 29 testes. `previaDoCiclo` merece teste próprio para o caso de crédito
-parcial e plano sem percentual.
+1. "PLANO ATUAL" mostrava **"Teste / Grátis"** para quem está no Flex, enquanto
+   a prévia dizia R$ 149,90. `asPlanId` normaliza plano fora do catálogo
+   TypeScript para `"starter"`, e Flex/Growth/Scale não estão lá.
+2. A coluna PLANO do histórico mostrava **"Teste"** numa fatura de R$ 171,76 do
+   Flex.
+
+Corrigidos levando nome e preço REAIS pela mesma fonte que precifica a fatura:
+`BillingView.planIdReal`, `planName`, `planPriceCents` e
+`InvoiceView.planName`. `TermosComerciais` ganhou `planName`, do banco
+quando há versão.
+
+Conferido na tela: "PLANO ATUAL: Flex — R$ 149,90/mês"; prévia com assinatura +
+37 documentos excedentes + crédito de R$ 45,00 = R$ 114,15; fatura 2026-0005
+abrindo em três linhas que somam R$ 171,76. Cenário montado e desmontado no
+staging, assinatura restaurada.
+
+**Nota:** o comparativo "Escolha seu plano" ainda lista o catálogo TypeScript
+(Teste/Professional/Business/Enterprise), não os planos do banco. É a tarefa
+1.10, não uma pendência desta.
+
+### 06/12 · 1.8 Painel administrativo 🔄
+
+Em andamento.

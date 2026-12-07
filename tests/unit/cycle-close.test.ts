@@ -42,6 +42,7 @@ const DEPOIS = new Date("2026-12-02T00:00:00Z");
 
 const TERMOS_FLEX = {
   planId: "flex",
+  planName: "Flex",
   planVersionId: "pv_flex_1",
   versao: 1,
   origem: "banco" as const,
@@ -172,6 +173,7 @@ describe("linhas e total", () => {
       termos: {
         ...TERMOS_FLEX,
         planId: "growth",
+        planName: "Growth",
         condicoes: {
           estrategia: "FIXED",
           mensalidadeCents: 39_990,

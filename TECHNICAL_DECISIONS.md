@@ -224,3 +224,37 @@ módulos de cota, para o caso de a assinatura não ter fechamento.
 
 **Custo.** Duas mecânicas de virada (preguiçosa e no fechamento) que precisam
 concordar. Concordam porque as duas usam a mesma data de início de janela.
+
+---
+
+## D16 · Nome e preço na tela vêm dos termos, não do catálogo
+
+`BillingView` carrega `planIdReal`, `planName` e `planPriceCents`;
+`InvoiceView` carrega `planName`. Todos resolvidos por `condicoesDaAssinatura`.
+
+**Por quê.** `asPlanId` normaliza plano desconhecido para `"starter"`, e
+Flex/Growth/Scale não existem no catálogo TypeScript. A tela dizia **"Plano
+atual: Teste, Grátis"** para quem está no Flex enquanto a prévia, que lê a
+versão contratada, dizia R$ 149,90 — e o histórico mostrava "Teste" numa fatura
+de R$ 171,76. Mentira visível, exatamente no número que o cliente confere.
+
+É a D5 outra vez, por outro caminho: `asPlanId` é seguro para liberar acesso e
+perigoso para qualquer coisa que o cliente leia como valor.
+
+**Custo.** `loadBilling` faz uma consulta a mais (nomes dos planos faturados,
+uma para todas as faturas). O comparativo de planos continua no catálogo
+TypeScript — é a tarefa 1.10.
+
+---
+
+## D17 · Prévia e fatura compartilham o cálculo
+
+`previaDoCiclo` chama `montarLinhas` do fechamento em vez de ter lógica
+própria.
+
+**Por quê.** Duas implementações do mesmo preço divergem na primeira mudança de
+regra, e a divergência chega ao cliente como "o sistema me mostrou um valor e
+cobrou outro" — que destrói a confiança no número em vez de só não informar.
+
+**Custo.** Acoplamento entre um módulo de leitura e um de escrita. Aceito, e
+guardado por um teste que compara os dois resultados.

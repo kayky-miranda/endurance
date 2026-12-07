@@ -24,15 +24,13 @@ export default async function AssinaturaPage({
   // Conta sem contratação não chega aqui: o layout do espaço a manda para a
   // etapa que falta antes de renderizar qualquer página interna.
   return (
-    <>
-      <CyclePreviewCard org={session.org} />
-      <BillingClient
+    <BillingClient
       slug={slug}
       plans={PLAN_CATALOG}
       billing={billing}
       invoices={invoices}
-        seatsUsed={seatsUsed}
-      />
-    </>
+      seatsUsed={seatsUsed}
+      previa={<CyclePreviewCard org={session.org} />}
+    />
   );
 }

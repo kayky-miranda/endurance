@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment, useState, useTransition } from "react";
+import { Fragment, useState, useTransition, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import {
   CreditCard,
@@ -76,12 +76,15 @@ export default function BillingClient({
   billing,
   invoices,
   seatsUsed,
+  previa,
 }: {
   slug: string;
   plans: PlanDef[];
   billing: BillingView;
   invoices: InvoiceView[];
   seatsUsed: number;
+  /** Cartão de prévia do ciclo, renderizado no servidor. */
+  previa?: ReactNode;
 }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
@@ -205,7 +208,11 @@ export default function BillingClient({
               Plano atual
             </p>
             <div className="mt-1 flex items-center gap-2">
-              <span className="text-xl font-bold">{current.name}</span>
+              {/* Nome e preço vêm da assinatura, não de `current` (que é o
+                  catálogo TypeScript): plano novo não existe lá, e `asPlanId`
+                  o transformava em "Teste / Grátis" na tela enquanto a fatura
+                  cobrava o valor real. */}
+              <span className="text-xl font-bold">{billing.planName}</span>
               <span
                 className={`rounded-full px-2.5 py-0.5 text-xs font-medium ring-1 ${
                   STATUS_TONE[billing.status] ?? STATUS_TONE.active
@@ -215,8 +222,9 @@ export default function BillingClient({
               </span>
             </div>
             <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-              {formatPlanPrice(current.priceMonthly)}
-              {current.priceMonthly ? " /mês" : ""}
+              {billing.planPriceCents > 0
+                ? `${BRL.format(billing.planPriceCents / 100)} /mês`
+                : formatPlanPrice(0)}
             </p>
           </div>
 
@@ -311,12 +319,18 @@ export default function BillingClient({
         )}
       </section>
 
+      {/* Prévia do ciclo: entre o plano atual e a escolha de plano, porque é
+          aí que ela responde à pergunta que o cliente tem ao ver o plano —
+          "quanto vou pagar neste ciclo?". É um nó de servidor, montado na
+          página: este componente é cliente e não pode consultar o banco. */}
+      {previa}
+
       {/* Comparativo de planos */}
       <section>
         <h2 className="mb-4 text-lg font-semibold">Escolha seu plano</h2>
         <div className="grid gap-4 lg:grid-cols-4">
           {plans.map((p) => {
-            const isCurrent = p.id === billing.plan && !billing.virtual;
+            const isCurrent = p.id === billing.planIdReal && !billing.virtual;
             const direction = rank(p.id) - rank(billing.plan);
             const busy = pending && busyPlan === p.id;
             return (
@@ -460,7 +474,7 @@ export default function BillingClient({
                       {inv.number}
                     </td>
                     <td className="px-6 py-3 text-slate-500 dark:text-slate-400">
-                      {planLabel(inv.plan)}
+                      {inv.planName}
                     </td>
                     <td className="px-6 py-3 text-slate-500 dark:text-slate-400">
                       {formatDate(inv.periodStart)} –{" "}

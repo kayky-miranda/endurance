@@ -322,6 +322,12 @@ export interface InvoiceView {
   id: string;
   number: string;
   plan: PlanId;
+  /**
+   * Nome do plano COMO FOI FATURADO. `plan` passa por `asPlanId` e vira
+   * "starter" para plano fora do catálogo TypeScript — o histórico mostrava
+   * "Teste" numa fatura de R$ 171,76 do Flex.
+   */
+  planName: string;
   amount: number;
   status: string;
   periodStart: string;
@@ -342,6 +348,20 @@ export interface InvoiceView {
 /** Visão da assinatura para as telas (datas em ISO). */
 export interface BillingView {
   plan: PlanId;
+  /**
+   * Id REAL do plano contratado, sem a normalização de `asPlanId`.
+   *
+   * `plan` acima é `PlanId` e passa por `asPlanId`, que transforma plano
+   * desconhecido em "starter". Isso fazia a tela dizer "Plano atual: Teste,
+   * Grátis" para quem está no Flex — enquanto a prévia da fatura, que lê a
+   * versão contratada, dizia R$ 149,90. Mentira visível, no número que mais
+   * importa.
+   */
+  planIdReal: string;
+  /** Nome de exibição do plano contratado, do banco quando houver versão. */
+  planName: string;
+  /** Mensalidade contratada em centavos, da versão quando houver. */
+  planPriceCents: number;
   status: SubStatus;
   seats: number;
   currentPeriodEnd: string | null;

@@ -99,7 +99,7 @@ export function montarLinhas(params: {
   if (f.assinatura.fixoCents > 0) {
     linhas.push({
       kind: "assinatura",
-      descricao: `Assinatura ${termos.planId}`,
+      descricao: `Assinatura ${termos.planName}`,
       quantidade: 1,
       unitarioCents: f.assinatura.fixoCents,
       totalCents: f.assinatura.fixoCents,
