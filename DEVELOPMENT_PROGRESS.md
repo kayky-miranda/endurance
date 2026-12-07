@@ -472,3 +472,29 @@ responde 200 não pode se repetir:
 enviado** — publicá-lo é mais um deploy de produção.
 
 982 testes, typecheck limpo, build ok.
+
+### 07/12 · Validação dos critérios de aceite ✅
+`tests/unit/load-billing.test.ts` · 12 testes
+
+Conferido critério a critério, contra a suíte, o que o plano exige:
+
+| Critério | Onde está provado |
+|---|---|
+| 1.4 fechar duas vezes não duplica fatura; soma = total; crédito transportado; franquia zera | `cycle-close.test.ts` |
+| 1.5 excedente acima do custo; pool global medido à parte | `plan-admin.test.ts` · `fiscal-supplier.test.ts` |
+| 1.6 crédito de IA debitado e estornado; teto da VERSÃO, não de constante | `ai-credits.test.ts` · `entitlements-unificados.test.ts` |
+| 1.7 cliente vê fatura com linhas, consumo e plano vigente | `cycle-preview.test.ts` + **`load-billing.test.ts` (novo)** |
+| 1.8 versão nova sem deploy; versão vigente não editável | `plan-admin.test.ts` |
+
+**A lacuna estava em 1.7.** `loadBilling` — a função que monta a tela de
+assinatura do cliente — não tinha teste nenhum, e é por onde passam três
+coisas que já quebraram antes: o nome do plano vindo do banco e não do slug
+(um cliente já viu "Teste"), o preço vindo dos TERMOS e não do catálogo (para
+a tela não discordar da fatura), e o valor exibido batendo com `totalCents`.
+
+Esse último virou teste explícito porque `amount` é um Decimal **derivado** de
+`totalCents` no fechamento e **nada no banco força os dois a concordarem**. Se
+divergirem, o cliente vê um valor e paga outro — e a tela é o lado que ele tem
+na mão.
+
+994 testes, typecheck limpo.
