@@ -24,6 +24,21 @@ import {
 } from "@/lib/endurance/fiscal-supplier";
 import { centsParaBRLSimples } from "@/lib/endurance/billing-engine";
 
+/**
+ * O catálogo existe neste banco?
+ *
+ * Rodar ANTES de `migrate deploy` é o uso previsto (DEPLOY.md §6), e aí as
+ * tabelas ainda não existem. Estourar com "relation does not exist" seria
+ * trocar a resposta — "ainda não subiu" — por um stack trace.
+ */
+async function catalogoExiste(): Promise<boolean> {
+  const r = await prisma.$queryRaw<{ n: bigint }[]>`
+    SELECT count(*) AS n FROM information_schema.tables
+     WHERE table_schema = 'endurance_main'
+       AND table_name IN ('Plan', 'PlanVersion')`;
+  return Number(r[0].n) === 2;
+}
+
 let falhas = 0;
 let avisos = 0;
 const ok = (cond: boolean, msg: string) => {
