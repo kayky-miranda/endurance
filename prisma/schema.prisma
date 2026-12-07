@@ -2163,7 +2163,9 @@ model PlanVersion {
 model InvoiceLine {
   id            String @id @default(cuid())
   invoiceId     String
-  /// assinatura | excedente | adicional | ajuste | desconto
+  /// assinatura | participacao | excedente | adicional | ajuste | desconto
+  /// `participacao` é a parte variável do híbrido: faturada, e enquanto B9
+  /// estiver aberto NÃO cobrada pelo gateway.
   kind          String
   descricao     String
   /// 1 para assinatura e ajuste; a contagem real para excedente.

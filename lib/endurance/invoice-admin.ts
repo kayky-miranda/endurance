@@ -74,6 +74,12 @@ export interface ResumoDeFaturas {
   aReceberCents: number;
   /** Base de percentual somada — o faturamento declarado dos clientes. */
   vendasElegiveisCents: number;
+  /**
+   * Participação no faturamento já FATURADA. Enquanto B9 estiver aberto,
+   * nada disto vira cobrança: a assinatura recorrente do gateway carrega só
+   * o valor fixo. É receita que a fatura promete e o caixa não recebe.
+   */
+  participacaoCents: number;
 }
 
 export interface FiltroDeFaturas {
@@ -168,6 +174,17 @@ export async function listarFaturas(
       .reduce((s, f) => s + f.totalCents, 0),
     vendasElegiveisCents: faturas.reduce(
       (s, f) => s + f.vendasElegiveisCents,
+      0,
+    ),
+    // Somado pela LINHA, não recalculado dos bps: o teto do plano pode ter
+    // cortado a parte variável, e um número recalculado divergiria da fatura
+    // que o cliente recebeu — divergência é pior que ausência.
+    participacaoCents: faturas.reduce(
+      (s, f) =>
+        s +
+        f.linhas
+          .filter((l) => l.kind === "participacao")
+          .reduce((x, l) => x + l.totalCents, 0),
       0,
     ),
   };

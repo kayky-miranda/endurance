@@ -168,6 +168,50 @@ describe("linhas e total", () => {
     expect(variavel?.descricao).toContain("20.000,00");
   });
 
+  it("a parte variável tem kind próprio, somável sem ler descrição", () => {
+    // Enquanto B9 estiver aberto, esta linha é faturada e NÃO cobrada pelo
+    // gateway. O painel soma exatamente este kind para dizer quanto ficou a
+    // receber; se ela voltasse a ser "assinatura", o número viraria zero em
+    // silêncio e a receita sumiria do radar.
+    const { linhas } = montarLinhas({
+      termos: TERMOS_FLEX,
+      vendasElegiveisCents: 2_000_000,
+      franquias: [],
+      adicionais: [],
+      creditoAplicadoCents: 0,
+    });
+    const porKind = linhas.map((l) => l.kind);
+    expect(porKind).toContain("participacao");
+    expect(
+      linhas.filter((l) => l.kind === "participacao").length,
+    ).toBe(1);
+    expect(
+      linhas.find((l) => l.kind === "participacao")?.totalCents,
+    ).toBe(10_000);
+    // A mensalidade continua sendo "assinatura": separar as duas é o ponto.
+    expect(
+      linhas.find((l) => l.kind === "assinatura")?.totalCents,
+    ).toBe(14_990);
+  });
+
+  it("plano fixo não produz linha de participação", () => {
+    const { linhas } = montarLinhas({
+      termos: {
+        ...TERMOS_FLEX,
+        condicoes: {
+          ...TERMOS_FLEX.condicoes,
+          estrategia: "FIXED" as const,
+          percentualBps: 0,
+        },
+      },
+      vendasElegiveisCents: 50_000_000,
+      franquias: [],
+      adicionais: [],
+      creditoAplicadoCents: 0,
+    });
+    expect(linhas.some((l) => l.kind === "participacao")).toBe(false);
+  });
+
   it("plano fixo não gera linha de percentual", () => {
     const { linhas, totalCents } = montarLinhas({
       termos: {

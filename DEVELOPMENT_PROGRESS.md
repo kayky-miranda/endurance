@@ -355,3 +355,21 @@ cadastrado" em silêncio.
 legível e não gravável.
 
 973 testes, typecheck limpo, build ok.
+
+### 07/12 · B9 deixa de ser invisível ✅ (a cobrança continua bloqueada)
+`kind: "participacao"` · `/admin/faturas` · 4 testes
+
+A parte variável do plano híbrido ganhou linha própria na fatura, separada da
+mensalidade, e o painel de faturamento soma essas linhas num aviso: *"X de
+participação no faturamento foi faturado e não cobrado"*. Ver D33.
+
+**Isto não resolve B9** — cobrar a parte variável continua dependendo da
+etapa 1.9, que depende da credencial de homologação do Asaas. O que muda é
+que a receita que não entra deixa de ser invisível: antes, para somá-la, era
+preciso ler a descrição da linha ou recalcular dos bps (que divergiria da
+fatura sempre que o teto tivesse cortado o valor).
+
+Hoje o número é R$ 0,00 — nenhum contrato híbrido existe. O aviso existe para
+o dia em que o primeiro Flex for vendido.
+
+977 testes, typecheck limpo, build ok.

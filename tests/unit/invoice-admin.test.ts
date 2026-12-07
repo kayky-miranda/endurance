@@ -157,7 +157,39 @@ describe("listarFaturas", () => {
       totalCents: 0,
       aReceberCents: 0,
       vendasElegiveisCents: 0,
+      participacaoCents: 0,
     });
+  });
+
+  it("soma a participação pela LINHA, não recalculando dos bps", async () => {
+    // Recalcular divergiria da fatura sempre que o teto do plano tivesse
+    // cortado a parte variável — e um painel que discorda da fatura que o
+    // cliente recebeu é pior que um painel sem o número.
+    prismaAdmin.invoice.findMany.mockResolvedValue([
+      fatura({
+        totalCents: 59_990,
+        vendasElegiveisCents: 100_000_000,
+        lines: [
+          { kind: "assinatura", descricao: "Assinatura Flex", quantidade: 1, unitarioCents: 14_990, totalCents: 14_990 },
+          { kind: "participacao", descricao: "Participação no faturamento (0,5% de R$ 1.000.000,00)", quantidade: 1, unitarioCents: 45_000, totalCents: 45_000 },
+        ],
+      }),
+    ]);
+    const { resumo } = await listarFaturas();
+    expect(resumo.participacaoCents).toBe(45_000);
+  });
+
+  it("fatura sem parte variável não inventa participação", async () => {
+    prismaAdmin.invoice.findMany.mockResolvedValue([
+      fatura({
+        totalCents: 39_990,
+        lines: [
+          { kind: "assinatura", descricao: "Assinatura Growth", quantidade: 1, unitarioCents: 39_990, totalCents: 39_990 },
+        ],
+      }),
+    ]);
+    const { resumo } = await listarFaturas();
+    expect(resumo.participacaoCents).toBe(0);
   });
 });
 

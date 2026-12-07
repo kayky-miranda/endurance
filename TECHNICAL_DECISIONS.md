@@ -568,3 +568,30 @@ ligado, teria respondido "sem contrato cadastrado" em silêncio.
 
 `check-rls.mts` ganhou os ataques 8 e 9 (trilha e custo invisíveis ao papel do
 app) e um controle: o catálogo continua legível e **não** gravável.
+
+
+---
+
+## D33 · A parte variável do híbrido tem linha própria na fatura
+
+`kind: "participacao"`, separada de `assinatura`.
+
+**Por quê.** B9 diz que os 0,5% são calculados, entram na fatura e nunca são
+cobrados — a assinatura recorrente do gateway carrega só o valor fixo. O
+problema não é só a receita que não entra: é que ela não entra **em
+silêncio**. A fatura existe, está certa, e o caixa simplesmente não recebe.
+
+Para somar essa receita era preciso ou ler a descrição da linha ("Participação
+no faturamento…"), que quebra no dia em que alguém melhora o texto, ou
+recalcular dos bps — que divergiria da fatura sempre que o teto do plano
+tivesse cortado a parte variável. Painel que discorda da fatura recebida pelo
+cliente é pior que painel sem o número.
+
+**Onde aparece.** `/admin/faturas` soma as linhas desse kind e, quando o total
+é maior que zero, abre a tela com um aviso dizendo quanto foi faturado e não
+cobrado. Hoje é R$ 0,00: nenhum contrato híbrido existe. O aviso existe para o
+dia em que o primeiro Flex for vendido.
+
+**Risco de compatibilidade: nenhum.** Não há uma única `InvoiceLine` gravada
+em nenhum ambiente — conferido no staging antes de mudar o tipo. As faturas
+antigas são anteriores ao fechamento por linhas.

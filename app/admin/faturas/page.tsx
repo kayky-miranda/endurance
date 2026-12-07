@@ -21,6 +21,7 @@ const CORES_DE_STATUS: Record<string, string> = {
 };
 
 const TOM_DA_LINHA: Record<string, string> = {
+  participacao: "text-rose-700",
   ajuste: "text-emerald-700",
   desconto: "text-emerald-700",
   excedente: "text-amber-700",
@@ -81,6 +82,19 @@ export default async function FaturasPage({
           </div>
         ))}
       </div>
+
+      {resumo.participacaoCents > 0 && (
+        <p className="rounded-xl border border-rose-200 bg-rose-50 px-5 py-4 text-sm text-rose-900">
+          <strong className="font-semibold">
+            {brl(resumo.participacaoCents)}
+          </strong>{" "}
+          de participação no faturamento foi faturado e{" "}
+          <strong className="font-semibold">não cobrado</strong>. A assinatura
+          recorrente do gateway carrega só o valor fixo do plano; a parte
+          variável do híbrido entra na fatura, aparece para o cliente e fica a
+          receber. Destrava com a etapa 1.9 — ver B9 em BLOCKERS.
+        </p>
+      )}
 
       <div className="flex flex-wrap items-center gap-2 text-xs">
         <span className="text-slate-400">Ciclo:</span>

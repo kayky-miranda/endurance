@@ -33,7 +33,19 @@ import { nextPeriodEnd } from "./billing";
 const COBRAVEIS = new Set(["active", "past_due"]);
 
 export interface LinhaFatura {
-  kind: "assinatura" | "excedente" | "adicional" | "ajuste" | "desconto";
+  /**
+   * `participacao` é a parte variável do plano híbrido, separada de
+   * `assinatura` de propósito: enquanto B9 estiver aberto ela é faturada e
+   * NÃO é cobrada pelo gateway, e uma receita que não entra precisa ser
+   * somável sem adivinhar pela descrição.
+   */
+  kind:
+    | "assinatura"
+    | "participacao"
+    | "excedente"
+    | "adicional"
+    | "ajuste"
+    | "desconto";
   descricao: string;
   quantidade: number;
   unitarioCents: number;
@@ -110,7 +122,7 @@ export function montarLinhas(params: {
   if (f.assinatura.variavelCents > 0) {
     const pct = (termos.condicoes.percentualBps / 100).toLocaleString("pt-BR");
     linhas.push({
-      kind: "assinatura",
+      kind: "participacao",
       descricao: `Participação no faturamento (${pct}% de ${(
         params.vendasElegiveisCents / 100
       ).toLocaleString("pt-BR", { style: "currency", currency: "BRL" })})`,

@@ -26,6 +26,7 @@ const data = (iso: string) =>
 
 const TOM_DA_LINHA: Record<string, string> = {
   assinatura: "text-slate-700 dark:text-slate-200",
+  participacao: "text-slate-700 dark:text-slate-200",
   excedente: "text-amber-700 dark:text-amber-300",
   adicional: "text-slate-700 dark:text-slate-200",
   ajuste: "text-emerald-700 dark:text-emerald-300",

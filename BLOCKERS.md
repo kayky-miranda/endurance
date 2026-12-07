@@ -198,6 +198,14 @@ não vira cobrança.
 **Está exposto no código** em `TermosContratacao.temParteVariavel`, para que
 nenhum caminho novo de contratação possa ignorá-lo por descuido.
 
+**Deixou de ser invisível (07/12).** A parte variável virou um `kind`
+próprio na fatura — `participacao`, separada de `assinatura` — e
+`/admin/faturas` soma essas linhas e abre com um aviso em vermelho dizendo
+quanto foi faturado e não cobrado. Somado pela LINHA, não recalculado dos
+bps: com teto, o recálculo divergiria da fatura que o cliente recebeu. Hoje
+o número é R$ 0,00 porque nenhum contrato híbrido existe ainda; o ponto é que
+ele não possa começar a crescer em silêncio. Ver D33.
+
 **O que destrava.** A etapa 1.9 (homologação Asaas da fatura detalhada), que
 depende da credencial de homologação. Enquanto isso, vender Flex é uma
 decisão comercial consciente: a diferença fica a receber.
