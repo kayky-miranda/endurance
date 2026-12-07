@@ -146,6 +146,28 @@ describe("as faturas que o cliente vê", () => {
     expect(Math.round(invoices[0].amount * 100)).toBe(61_240);
   });
 
+  it("centavos mandam: amount divergente não é o que o cliente vê", async () => {
+    // Divergência é o cenário que o recuo tem de resolver na direção certa.
+    // 61240 centavos é a conta do motor de preço; 999,99 seria um Decimal
+    // defasado. Quem ganha é o inteiro.
+    prisma.invoice.findMany.mockResolvedValue([
+      fatura({ totalCents: 61_240, amount: 999.99 }),
+    ]);
+    const { invoices } = await loadBilling("org1");
+    expect(invoices[0].amount).toBe(612.4);
+  });
+
+  it("fatura anterior ao fechamento por linhas lê o Decimal", async () => {
+    // `totalCents` nasceu com o fechamento por linhas e tem default 0. Ler só
+    // os centavos mostraria R$ 0,00 em toda fatura antiga — foi o que
+    // aconteceu no painel de administração antes do mesmo conserto.
+    prisma.invoice.findMany.mockResolvedValue([
+      fatura({ totalCents: 0, amount: 349, lines: [] }),
+    ]);
+    const { invoices } = await loadBilling("org1");
+    expect(invoices[0].amount).toBe(349);
+  });
+
   it("traz as linhas, na ordem, com os kinds preservados", async () => {
     const { invoices } = await loadBilling("org1");
     expect(invoices[0].lines.map((l) => l.kind)).toEqual([

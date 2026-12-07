@@ -498,3 +498,13 @@ divergirem, o cliente vê um valor e paga outro — e a tela é o lado que ele t
 na mão.
 
 994 testes, typecheck limpo.
+
+### 07/12 · Centavos mandam também no portal do cliente ✅
+`billing-service.loadBilling` · 2 testes
+
+Em vez de apenas vigiar a divergência entre `totalCents` e `amount` com um
+teste, ela foi eliminada: `loadBilling` lê os centavos e só cai no Decimal
+quando eles são zero — a mesma regra que o painel de administração já usava.
+Painel e portal não podem discordar sobre quanto uma fatura vale. Ver D37.
+
+996 testes, typecheck limpo, build ok.

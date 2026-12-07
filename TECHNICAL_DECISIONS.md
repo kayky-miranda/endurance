@@ -685,3 +685,26 @@ dentro da janela de ISR — enquanto `/precos` já estava correta.
 
 É a conferência que fecha a volta depois de um deploy — a única que responde
 "o visitante está vendo o preço certo?".
+
+
+---
+
+## D37 · Na tela do cliente, os centavos mandam
+
+`loadBilling` passou a ler `totalCents` e só cair em `amount` quando os
+centavos são zero — a mesma regra de `invoice-admin.valorEmCents`.
+
+**Por quê.** `totalCents` é a verdade inteira que o motor de preço produz;
+`amount` é um Decimal **derivado** dele no fechamento, e nada no banco força
+os dois a concordarem. Lendo só `amount`, qualquer divergência futura aparece
+como "o sistema me mostrou um valor e cobrou outro" — na tela que o cliente
+tem na mão, que é o pior lugar possível.
+
+**Por que o recuo continua obrigatório.** As faturas anteriores ao fechamento
+por linhas têm `totalCents` zero e guardam o valor só no Decimal. Ler só os
+centavos mostraria **R$ 0,00** nelas — foi exatamente o que aconteceu no
+painel de administração antes do mesmo conserto, encontrado na verificação
+no navegador.
+
+A ordem é a mesma nos dois lugares, de propósito: painel e portal não podem
+divergir sobre quanto uma fatura vale.

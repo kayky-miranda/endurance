@@ -1,6 +1,7 @@
 import "server-only";
 import { proximoNumeroDeFatura } from "./invoice-number";
 import { termosParaContratarComRecuo } from "./plan-contract";
+import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { money } from "@/lib/endurance/money";
 import { resolveBillingProvider } from "@/lib/endurance/billing-provider";
@@ -25,6 +26,25 @@ import {
   condicoesDaAssinatura,
   termosDaVersao,
 } from "@/lib/endurance/plan-store";
+
+/**
+ * Valor da fatura para exibição, em reais.
+ *
+ * `totalCents` é a verdade inteira que o motor de preço produz; `amount` é
+ * um Decimal DERIVADO dele no fechamento, e nada no banco força os dois a
+ * concordarem. Lendo só `amount`, qualquer divergência futura aparece como
+ * "o sistema me mostrou um valor e cobrou outro" — na tela que o cliente tem
+ * na mão.
+ *
+ * O recuo para `amount` é obrigatório e não é teórico: as faturas anteriores
+ * ao fechamento por linhas (troca de plano, por exemplo) têm `totalCents`
+ * zero e guardam o valor só no Decimal. Ler só os centavos mostraria
+ * **R$ 0,00** nelas — foi exatamente o que aconteceu no painel de
+ * administração antes do mesmo conserto.
+ */
+function valorDaFatura(i: { totalCents: number; amount: Prisma.Decimal | number | string }): number {
+  return i.totalCents !== 0 ? i.totalCents / 100 : money(i.amount);
+}
 
 /** Estado padrão de quem nunca mexeu na assinatura: Starter em teste. */
 function defaultBilling(): BillingView {
@@ -112,7 +132,7 @@ export async function loadBilling(
       number: i.number,
       plan: asPlanId(i.plan),
       planName: nomeDoPlano.get(i.plan) ?? planLabel(i.plan),
-      amount: money(i.amount),
+      amount: valorDaFatura(i),
       status: i.status,
       periodStart: i.periodStart.toISOString(),
       periodEnd: i.periodEnd.toISOString(),
