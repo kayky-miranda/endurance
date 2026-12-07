@@ -373,3 +373,25 @@ Hoje o número é R$ 0,00 — nenhum contrato híbrido existe. O aviso existe pa
 o dia em que o primeiro Flex for vendido.
 
 977 testes, typecheck limpo, build ok.
+
+### 07/12 · 1.13 Ensaio de restore ✅ escrito · ⛔ rodar depende de autorização
+`scripts/ensaio-restore.mts` · `BACKUP.md`
+
+O ensaio existe, está testado e dá veredicto de saída 0/1: migrações
+aplicadas, tabelas críticas povoadas, RPO real em horas, catálogo comercial
+resolvendo. Só leitura nos dois bancos, e recusa-se a rodar se a URL do
+restore cair no mesmo endpoint do banco vivo — pooler conta como o mesmo
+endpoint. Ver D34.
+
+**O que falta é rodá-lo contra um branch de restore de verdade**, que é o
+passo que consome recurso no Neon e depende da sua autorização (B8).
+
+**Defeito corrigido junto:** `BACKUP.md` mandava o teste trimestral rodar
+`scripts/health-db.mjs`, que não existe. A instrução era inexecutável — a
+forma mais silenciosa de um backup não ser testado.
+
+Exercitado contra o staging como se fosse um branch restaurado: 54/54
+migrações, 8 tabelas críticas povoadas, catálogo resolvendo, e o aviso de RPO
+disparando corretamente (567h de defasagem, porque o staging não é um restore
+recente). A recusa também foi exercitada, com pooler contra endpoint direto
+do mesmo branch.

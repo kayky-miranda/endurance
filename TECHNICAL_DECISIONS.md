@@ -595,3 +595,33 @@ dia em que o primeiro Flex for vendido.
 **Risco de compatibilidade: nenhum.** Não há uma única `InvoiceLine` gravada
 em nenhum ambiente — conferido no staging antes de mudar o tipo. As faturas
 antigas são anteriores ao fechamento por linhas.
+
+
+---
+
+## D34 · O ensaio de restore dá veredicto, e se recusa a mirar o banco vivo
+
+`scripts/ensaio-restore.mts`. Só leitura; não aponta `DATABASE_URL`, não
+promove branch, não escreve.
+
+**Por que um script e não um checklist.** O runbook mandava restaurar em
+branch e "comparar as contagens com produção" — à mão, na pressa de um
+incidente, com `scripts/health-db.mjs`, que **nunca existiu**. A instrução do
+teste trimestral era inexecutável, o que é a forma mais silenciosa de um
+backup não ser testado.
+
+**O que ele responde**, nesta ordem: migrações todas aplicadas; tabelas
+críticas povoadas (oito, não as 83 — relatório que ninguém lê não protege
+ninguém); o RPO real em horas, que é o tamanho do buraco que ficaria; e se o
+catálogo comercial resolve, porque um restore que volta sem preço deixa todo
+cliente sem contrato.
+
+**A recusa.** Se `RESTORE_URL` cair no mesmo endpoint de `DATABASE_URL` ou de
+`ORIGEM_URL`, o ensaio para antes de ler qualquer coisa. O pooler conta como
+o mesmo endpoint — `…-pooler.…` e `…` são o mesmo banco, e deixar passar
+faria o ensaio conferir a origem contra ela mesma, o que passa sempre.
+
+**A comparação com a origem é opt-in, em `ORIGEM_URL` própria.** Não se usa
+`DATABASE_URL` para isso: o Prisma carrega o `.env` sozinho, e num repositório
+cujo `.env` é o de produção a comparação sairia contra produção sem ninguém
+ter pedido. São só `count(*)` — mas "sem ninguém ter pedido" é o que importa.

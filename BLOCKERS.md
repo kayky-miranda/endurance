@@ -103,6 +103,12 @@ branch separada.
 
 **O que destrava:** autorização para rodar o ensaio (consome recurso no Neon).
 
+**O ensaio está escrito e testado (07/12):** `scripts/ensaio-restore.mts`.
+Só falta rodá-lo contra um branch de restore de verdade, que é o passo que
+consome recurso. Ver D34. Corrigido junto: `BACKUP.md` mandava rodar
+`scripts/health-db.mjs`, que **não existe** — a instrução do teste trimestral
+era inexecutável.
+
 ---
 
 ## Dívida técnica registrada

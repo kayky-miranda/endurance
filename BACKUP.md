@@ -28,8 +28,16 @@ Banco: PostgreSQL no **Neon** (schema `endurance_main`). Arquivos: **Cloudflare 
    para evitar que dados novos se misturem ao restore.
 2. **Identifique o instante** do incidente pelos logs (Sentry/ActivityLog).
 3. **Restore pontual (preferido)**: Neon → *Restore* para o minuto anterior ao
-   incidente, em um **branch novo**. Valide os dados no branch (Prisma Studio
-   apontando para a connection string do branch).
+   incidente, em um **branch novo**. Valide o branch com o ensaio — ele dá um
+   veredicto, em vez de deixar você conferir número por número na pressa:
+
+   ```bash
+   RESTORE_URL="<connection string do branch>"    ORIGEM_URL="<connection string da origem>"    npx tsx scripts/ensaio-restore.mts
+   ```
+
+   Confere migrações aplicadas, tabelas críticas povoadas, o RPO real em
+   horas e se o catálogo comercial resolve. Só leitura nos dois bancos; e
+   recusa-se a rodar se as duas URLs forem o mesmo endpoint.
 4. **Corte**: aponte `DATABASE_URL` no Vercel para o branch restaurado
    (ou promova o branch a primary no Neon) e redeploye.
 5. **Se o Neon estiver indisponível**: novo Postgres em qualquer provedor →
@@ -38,9 +46,21 @@ Banco: PostgreSQL no **Neon** (schema `endurance_main`). Arquivos: **Cloudflare 
 6. **Pós-incidente**: registre no log de incidentes o que foi perdido entre o
    ponto de restore e o congelamento; comunique as organizações afetadas.
 
-## Teste periódico (trimestral)
+## Ensaio periódico (trimestral)
 
-- Faça um restore PITR em branch descartável e rode
-  `node scripts/health-db.mjs` (contagens por tabela) comparando com produção.
-- Baixe o último dump do R2 e restaure em Postgres local. Backup que nunca foi
-  restaurado não é backup.
+Backup que nunca foi restaurado não é backup, e restore que ninguém conferiu
+não é restore. O ensaio existe para que a primeira vez não seja no incidente.
+
+1. Neon → *Branches → Restore*, instante qualquer dentro da retenção, branch
+   descartável.
+2. `RESTORE_URL=… ORIGEM_URL=… npx tsx scripts/ensaio-restore.mts`.
+3. Saída 0 = o branch serviria. Saída 1 = **o restore não serve**, e isso é a
+   descoberta mais valiosa possível num dia tranquilo.
+4. Apague o branch.
+
+O ensaio **não corta nada**: não aponta `DATABASE_URL`, não promove branch,
+não escreve. O corte é decisão de operação, nunca de script.
+
+Separadamente, uma vez por trimestre: baixe o último dump do R2 e restaure em
+um Postgres local — é a camada que protege contra a perda da conta Neon, e o
+ensaio acima não a exercita.
