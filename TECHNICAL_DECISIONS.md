@@ -648,3 +648,28 @@ cache, commit errado, branch errada e RLS antes de chegar perto.
 **Nível `info`, nunca `down`.** Recuo é degradação, não queda; marcar como
 `down` faria o monitor de uptime externo acusar incidente de um site que está
 de pé e vendendo.
+
+
+---
+
+## D36 · Há uma conferência que pergunta ao SITE, não ao banco
+
+`scripts/check-vitrine-no-ar.mts`: busca `/precos` do site indicado e compara
+com o que o banco publica — nomes e **mensalidades**.
+
+**Por que os outros `check-*` não bastavam.** Todos perguntam ao banco. Em
+07/12/2026 o banco estava certo (`check-catalogo.mts`: 0 falhas) e o site
+servia os planos legados. Nenhuma conferência existente podia ver isso,
+porque nenhuma olhava para o produto.
+
+**O sintoma que ele nomeia.** Plano publicado ausente da página **e** plano
+não publicado presente nela, ao mesmo tempo, é a assinatura do recuo ao
+catálogo TypeScript — não é página desatualizada, é página lendo outra
+fonte. O script diz isso em palavras em vez de deixar a dedução para quem
+estiver lendo a saída às pressas.
+
+**Compara preço, não só nome.** Nome igual com preço diferente é o caso que
+mais machuca: a tabela parece certa e cobra errado.
+
+É a conferência que fecha a volta depois de um deploy — a única que responde
+"o visitante está vendo o preço certo?".

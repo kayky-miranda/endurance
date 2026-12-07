@@ -443,3 +443,32 @@ primeiro) é a certa. Mas o catálogo **está no banco e ainda não está no ar*
 Corrigido no caminho: `check-catalogo.mts` estourava com "relation does not
 exist" quando rodado antes das migrações — justamente onde `DEPLOY.md` manda
 rodá-lo. Agora responde "ainda não subiu" e sai com 1.
+
+### 07/12 · Deploy do código em produção ✅ · vitrine conferida no ar
+`85bef9b` no ar · `scripts/check-vitrine-no-ar.mts`
+
+`main` avançou em fast-forward (23 commits) e a Vercel publicou. `/api/health`
+responde `version: 85bef9b`, `db.ok: true`.
+
+**Susto, e o que ele ensinou.** Minutos depois da publicação, `/precos`
+estava servindo os planos **legados** — com o banco correto, o seed
+confirmado e `check-catalogo.mts` dando 0 falhas contra a produção. Investiguei
+cache, commit, branch e RLS, e cheguei a suspeitar de que a `DATABASE_URL` da
+Vercel apontasse para outro banco. **Estava errado:** era a janela de troca do
+deployment, e passou sozinho.
+
+Conferido depois, no ar: `/precos` mostra Flex R$ 149,90 + 0,5% com teto de
+R$ 599,90, Growth R$ 399,90 e Scale R$ 699,90, e nenhum plano legado.
+`check-vitrine-no-ar.mts` contra `endurance-erp.com.br`: **0 falhas**.
+
+**Duas defesas vieram do episódio**, porque meia hora às cegas num site que
+responde 200 não pode se repetir:
+
+- `/api/health` passou a dizer de onde vem o catálogo (D35);
+- `scripts/check-vitrine-no-ar.mts` pergunta ao SITE e compara com o banco,
+  nomes e mensalidades (D36). É a única conferência que olha para o produto.
+
+**Pendente de autorização:** o diagnóstico do health está commitado e **não
+enviado** — publicá-lo é mais um deploy de produção.
+
+982 testes, typecheck limpo, build ok.
