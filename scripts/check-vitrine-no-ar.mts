@@ -118,6 +118,62 @@ ok(
   precoErrado.map((p) => `${p.name} R$ ${brl(p.versions[0].mensalidadeCents)}`).join(", "),
 );
 
+say("");
+say("5) O JSON-LD da home anuncia o preço certo");
+// É o que o Google indexa, e a home é ISR: um reajuste leva até 5 minutos
+// para aparecer lá. Preço errado numa página que responde 200 e é relida por
+// buscador vira resultado de busca errado, que sobrevive ao conserto. Por
+// isso é verificação separada da de /precos.
+let ofertas: { name?: string; price?: number | string }[] = [];
+try {
+  const r = await fetch(`${SITE}/?conferencia=${Date.now()}`, { cache: "no-store" });
+  const home = await r.text();
+  const blocos = [
+    ...home.matchAll(/<script[^>]*application\/ld\+json[^>]*>([\s\S]*?)<\/script>/g),
+  ].map((m) => m[1]);
+  for (const b of blocos) {
+    const j = JSON.parse(b);
+    const o = j.offers?.offers ?? j.offers;
+    if (o) ofertas = ofertas.concat(o);
+  }
+  say(`      ${ofertas.map((o) => `${o.name} ${o.price}`).join(" · ") || "(sem oferta)"}`);
+} catch (e) {
+  ok(false, "não deu para ler o JSON-LD da home", (e as Error).message.slice(0, 120));
+}
+
+// O JSON-LD só anuncia preço FIXO: schema.org não expressa "mais 0,5% do
+// faturamento", e meio preço é pior que preço nenhum. A comparação é, então,
+// contra os planos sem parte variável.
+const soFixos = doBanco.filter((p) => p.versions[0].percentualBps === 0);
+const ausentes = soFixos.filter((p) => !ofertas.some((o) => o.name === p.name));
+ok(
+  ausentes.length === 0,
+  "todo plano de preço fixo está no JSON-LD da home",
+  ausentes.map((p) => p.name).join(", "),
+);
+const divergentes = soFixos.filter((p) => {
+  const o = ofertas.find((x) => x.name === p.name);
+  return o && Math.round(Number(o.price) * 100) !== p.versions[0].mensalidadeCents;
+});
+ok(
+  divergentes.length === 0,
+  "o preço anunciado bate com o do banco",
+  divergentes
+    .map((p) => {
+      const o = ofertas.find((x) => x.name === p.name);
+      return `${p.name}: anuncia ${o?.price}, banco ${(p.versions[0].mensalidadeCents / 100).toFixed(2)}`;
+    })
+    .join(" · "),
+);
+const comVariavel = doBanco.filter((p) => p.versions[0].percentualBps > 0);
+const vazados = comVariavel.filter((p) => ofertas.some((o) => o.name === p.name));
+ok(
+  vazados.length === 0,
+  "nenhum plano híbrido anuncia preço pela metade",
+  vazados.map((p) => p.name).join(", "),
+);
+
+
 say(`\n${falhas === 0 ? "OK" : "FALHOU"}: ${falhas} falha(s)\n`);
 await prisma.$disconnect();
 process.exit(falhas === 0 ? 0 : 1);

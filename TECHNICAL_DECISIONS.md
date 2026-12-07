@@ -671,5 +671,17 @@ estiver lendo a saída às pressas.
 **Compara preço, não só nome.** Nome igual com preço diferente é o caso que
 mais machuca: a tabela parece certa e cobra errado.
 
+**Confere também o JSON-LD da home**, separado de `/precos`, porque a home é
+ISR: um reajuste leva até 5 minutos para chegar lá, e durante essa janela ela
+anuncia o preço antigo respondendo 200. Preço errado numa página relida por
+buscador vira resultado de busca errado — que sobrevive ao conserto. E
+confere a regra de D24 pelo outro lado: plano híbrido **não** pode aparecer
+no JSON-LD, porque schema.org não expressa "mais 0,5% do faturamento" e meio
+preço é pior que preço nenhum.
+
+Isto também não é hipótese: minutos depois do deploy, a home ainda anunciava
+Professional 149, Business 349 e Enterprise 899 — o render de build, servido
+dentro da janela de ISR — enquanto `/precos` já estava correta.
+
 É a conferência que fecha a volta depois de um deploy — a única que responde
 "o visitante está vendo o preço certo?".
