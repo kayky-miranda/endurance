@@ -410,8 +410,20 @@ model Subscription {
   createdAt           DateTime  @default(now())
   updatedAt           DateTime  @updatedAt
 
+  /// Versão de plano CONTRATADA. Nulo = contrato anterior ao catálogo no
+  /// banco: segue lendo o catálogo TypeScript, como sempre leu. Preenchido, é
+  /// esta versão que manda — reajuste de tabela não mexe em contrato assinado.
+  planVersionId       String?
+  /// Plano por referência, quando já veio do banco. Conviver com o campo
+  /// `plan` (string) é deliberado: ele é a verdade dos contratos antigos e de
+  /// todo o código que já o lê, e migrar os dois de uma vez quebraria a
+  /// cobrança de quem está pagando hoje.
+  planRefId           String?
+
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   invoices     Invoice[]
+  planRef      Plan?        @relation(fields: [planRefId], references: [id])
+  planVersion  PlanVersion? @relation(fields: [planVersionId], references: [id])
 }
 
 // Fatura interna gerada a cada cobrança/troca de plano paga. Guarda o valor
@@ -1956,4 +1968,102 @@ model CompanyContact {
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
 
   @@index([organizationId, area])
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Catálogo comercial configurável e VERSIONADO.
+//
+// Até aqui os planos viviam só em `lib/endurance/billing.ts`: mudar um preço
+// exigia deploy, e mudá-lo mudava o preço de QUEM JÁ ERA CLIENTE, porque o
+// valor era lido do catálogo a cada cobrança. Estas duas tabelas separam as
+// duas coisas que estavam juntas:
+//
+//   Plan        — a identidade comercial, estável. "Flex" continua "Flex".
+//   PlanVersion — as condições, imutáveis depois de vigentes.
+//
+// Reajustar preço NÃO edita uma versão: cria a próxima. Cada assinatura guarda
+// a versão que contratou (`Subscription.planVersionId`), então o contrato
+// antigo segue valendo pelo que foi assinado — exigência do direcionamento
+// comercial, e também o que a lei espera de um contrato de adesão.
+//
+// O catálogo em TypeScript continua existindo como semente e como fallback:
+// enquanto uma organização não aponta para uma versão, o caminho antigo é o que
+// vale. A troca é por contrato, não por deploy.
+// ─────────────────────────────────────────────────────────────────────────────
+
+model Plan {
+  /// Slug estável, igual ao do catálogo TS ("flex", "growth", "professional").
+  id          String  @id
+  name        String
+  description String  @default("")
+  /// Ordem de exibição E de poder: a liberação de capacidades é cumulativa,
+  /// então quem está num rank maior tem o que os menores liberam.
+  rank        Int     @default(0)
+  featured    Boolean @default(false)
+  /// Sob consulta: não é auto-contratável.
+  contactSales Boolean @default(false)
+  /// active = vendido hoje | legacy = só mantém contrato existente |
+  /// draft = em desenho, invisível para o cliente.
+  status      String  @default("active")
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  versions      PlanVersion[]
+  subscriptions Subscription[]
+
+  @@index([status, rank])
+}
+
+model PlanVersion {
+  id      String @id @default(cuid())
+  planId  String
+  /// Sequencial por plano, começando em 1. É o número que aparece no contrato.
+  version Int
+
+  /// Quando passa a valer para contrato NOVO.
+  effectiveFrom DateTime  @default(now())
+  /// Nulo = é a versão vigente. Preenchido quando a seguinte entra em vigor.
+  effectiveTo   DateTime?
+
+  // ── Condições de preço. Espelham `CondicoesComerciais` do billing-engine.
+  /// FIXED | HYBRID | USAGE_BASED
+  estrategia       String @default("FIXED")
+  /// Em CENTAVOS inteiros. Nunca Decimal nem float: o motor de preço trabalha
+  /// em inteiros de ponta a ponta, e converter na borda reintroduz o erro de
+  /// arredondamento que ele existe para evitar.
+  mensalidadeCents Int    @default(0)
+  /// Percentual sobre vendas elegíveis, em base points. 50 = 0,5%.
+  percentualBps    Int    @default(0)
+  /// Teto da assinatura principal, em centavos. 0 = sem teto.
+  tetoCents        Int    @default(0)
+
+  // ── Franquias incluídas no ciclo.
+  /// 0 = ilimitado (mesma convenção de `Subscription.seats`).
+  seats              Int  @default(2)
+  /// Preço do usuário adicional, em centavos. Nulo = não vende avulso.
+  extraSeatCents     Int?
+  /// -1 = sem teto.
+  aiCredits          Int  @default(0)
+  /// -1 = sem teto. Estourar não bloqueia emissão; gera excedente.
+  fiscalDocs         Int  @default(0)
+  /// Preço do documento fiscal excedente, em centavos. Tem de ficar ACIMA do
+  /// custo por documento no provedor, senão emitir dá prejuízo.
+  fiscalOverageCents Int  @default(25)
+
+  /// Capacidades que esta versão ACRESCENTA, por id de `PlanFeature`. Não se
+  /// repete o que o rank anterior já libera.
+  adds       String[]
+  /// Linhas de destaque da tabela de preços. Texto comercial, não regra.
+  highlights String[]
+
+  /// Por que esta versão existe — reajuste, correção de franquia, promoção.
+  /// Fica no banco porque é a resposta a "por que meu preço mudou?".
+  notes     String   @default("")
+  createdAt DateTime @default(now())
+
+  plan          Plan           @relation(fields: [planId], references: [id], onDelete: Cascade)
+  subscriptions Subscription[]
+
+  @@unique([planId, version])
+  @@index([planId, effectiveFrom])
 }
