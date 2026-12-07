@@ -51,6 +51,10 @@ Legenda: ✅ concluído · 🔄 em andamento · ⬜ pendente · 🚫 bloqueado
 contra um branch de restore real consome recurso no Neon e depende de
 autorização. Ver B8.
 
+**Produção, em 07/12/2026:** banco migrado e catálogo semeado, código
+publicado (`85bef9b`), vitrine conferida no ar com 0 falhas. Flex, Growth e
+Scale estão à venda. Ver B1.
+
 ## Dependências externas
 
 Registradas em `BLOCKERS.md`. Resumo: tudo que exige credencial de terceiro

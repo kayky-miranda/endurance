@@ -5,43 +5,38 @@ que foi feito para contornar enquanto não destrava.
 
 ---
 
-## B1 · Deploy em produção — banco ✅ (07/12), CÓDIGO ainda não 🚫
+## B1 · Deploy em produção ✅ RESOLVIDO (07/12) — autorizado e executado
 
-**Autorizado e executado em 07/12/2026: o catálogo comercial subiu para o
-banco de produção.** As 7 migrações pendentes foram aplicadas (54 de 54) e o
-catálogo foi semeado. Pré-voo final: **0 falhas, 0 avisos**.
+**Banco.** 7 migrações aplicadas (47 → 54), catálogo semeado, pré-voo final
+com **0 falhas**. Nenhuma `Subscription` tocada. Todas as migrações eram
+aditivas, conferidas statement a statement.
 
-| Passo | Resultado |
-|---|---|
-| Pré-voo ANTES | catálogo não existia — `Plan`/`PlanVersion` ausentes |
-| `prisma migrate deploy` | 7 migrações aplicadas |
-| `seed-catalogo-comercial.mjs` | 6 planos, 6 versões, contrato do fornecedor |
-| Pré-voo DEPOIS | 0 falhas · 3 planos à venda · 5 assinaturas com termos |
+**Código.** `main` avançou em fast-forward (23 commits, sem merge commit) e
+a Vercel publicou. `/api/health`: `version: 85bef9b`, `db.ok: true`.
 
-Nenhuma `Subscription` foi tocada — o seed não altera contrato existente.
+**Conferido no ar**, com `scripts/check-vitrine-no-ar.mts` contra
+`endurance-erp.com.br`: 0 falhas nas cinco seções. `/precos` mostra Flex
+R$ 149,90 + 0,5% com teto de R$ 599,90, Growth R$ 399,90 e Scale R$ 699,90,
+nenhum plano legado, e o JSON-LD da home anuncia só os preços fixos.
 
-**O que AINDA NÃO subiu: o código.** A Vercel serve `endurance/main`, e o
-trabalho desta frente está em `cartao-antes-do-teste`, **23 commits à
-frente**. Na prática: as tabelas existem e estão povoadas, mas o app no ar é
-anterior a elas e não as lê. Isso é seguro — as migrações são aditivas e
-código antigo ignora coluna nova — mas significa que **o catálogo está no
-banco e ainda não está no ar**.
+**Duas armadilhas de janela, registradas porque vão se repetir:**
 
-**O que falta, e cada um precisa de decisão sua:**
+1. Minutos após a publicação, `/precos` ainda servia os planos legados —
+   janela de troca do deployment. Passou sozinho. Quase virou diagnóstico
+   errado ("a `DATABASE_URL` da Vercel aponta para outro banco").
+2. A home é **ISR de 5 minutos**: por essa janela ela anunciou no JSON-LD
+   Professional 149 / Business 349 / Enterprise 899 — o render de build —
+   com `/precos` já correta. Preço errado numa página relida por buscador
+   vira resultado de busca errado, que sobrevive ao conserto.
 
-- `git push` da branch e deploy na Vercel — deploy de CÓDIGO em produção,
-  autorização separada da que foi dada para o banco.
-- `PLATFORM_ADMIN_EMAILS` nas envs da Vercel (exige redeploy).
-- RLS em produção (B7) — as tabelas novas subiram com RLS só onde a migração
-  o liga (`PlatformAuditLog`); as políticas do resto vêm de
-  `scripts/apply-rls.mts`, que ainda não rodou lá.
-- As 5 assinaturas de produção têm `planVersionId` nulo: resolvem termos
-  pelo recuo, corretamente, mas não estão fixadas numa versão. Fixá-las é
-  escrita em contrato existente — **não feito, e não deve ser feito sem
-  decisão**, ainda que os preços semeados sejam idênticos aos legados.
-- C1 segue aberto: os créditos de IA semeados em produção são os
-  **provisórios** (Flex 150 · Growth 500 · Scale 1.200). Mudá-los agora é
-  versão nova, não edição.
+Em ambos os casos a lição é a mesma: **conferir no ar alguns minutos depois,
+não no instante da publicação.** As duas defesas estão em D35 (o health diz
+de onde vem o catálogo) e D36 (a conferência pergunta ao site).
+
+**Novos deploys continuam exigindo autorização.** Há commits locais à frente
+de `endurance/main` aguardando essa decisão — entre eles o diagnóstico de
+catálogo no `/api/health`, que é justamente o que encurtaria a próxima
+investigação.
 
 ## B2 · Emissão fiscal real — bloqueada por configuração e credencial 🚫
 
