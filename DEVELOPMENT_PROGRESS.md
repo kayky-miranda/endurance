@@ -8,7 +8,8 @@ linha ⬜ de `DEVELOPMENT_PLAN.md`.
 - **Branch:** `cartao-antes-do-teste`
 - **Último commit:** ver `git log -1`
 - **Baseline verde:** 909 testes, 90 arquivos, typecheck limpo, build ok
-- **Em andamento:** 1.9 — homologação Asaas (bloqueada: credencial)
+- **Em andamento:** 1.10 — landing e onboarding com os planos novos
+- **Parada por falta de credencial:** 1.9 (Asaas), 1.11 (R2), 1.12 (Redis/Sentry)
 - **Ambiente usado:** apenas staging. Produção não foi tocada (ver `BLOCKERS.md` B1)
 
 ## Histórico
@@ -231,6 +232,15 @@ quatro faturas, com nome de plano resolvido do banco.
 cancelar ou corrigir cobrança é ato comercial com rastro próprio, não botão de
 painel.
 
-### 06/12 · 1.9 Homologação Asaas 🔄
+### 06/12 · 1.9 Homologação Asaas ⛔ parada
 
-Depende de credencial de homologação. Ver BLOCKERS.
+Depende de credencial de homologação do Asaas, que não está no ambiente. Não
+é trabalho que se adiante sem ela: o ponto da etapa é justamente provar o
+comportamento contra o provedor. Seguindo para 1.10, que é independente.
+
+### 06/12 · 1.10 Landing e onboarding com os planos novos 🔄
+
+Em andamento. A pendência conhecida vem de 1.7: o comparativo "Escolha seu
+plano" (e a página /precos, e o onboarding) ainda listam o catálogo
+TypeScript — Teste, Professional, Business, Enterprise — enquanto a cobrança
+já roda por Flex, Growth e Scale vindos do banco.
