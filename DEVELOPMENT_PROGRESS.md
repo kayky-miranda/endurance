@@ -7,8 +7,8 @@ linha ⬜ de `DEVELOPMENT_PLAN.md`.
 
 - **Branch:** `cartao-antes-do-teste`
 - **Último commit:** ver `git log -1`
-- **Baseline verde:** 797 testes, 84 arquivos, typecheck limpo, build ok
-- **Em andamento:** 1.5 — franquia fiscal individual + pool global do fornecedor
+- **Baseline verde:** 818 testes, 85 arquivos, typecheck limpo, build ok
+- **Em andamento:** 1.6 — consumo de IA unificado nos créditos do plano
 - **Ambiente usado:** apenas staging. Produção não foi tocada (ver `BLOCKERS.md` B1)
 
 ## Histórico
@@ -95,6 +95,37 @@ próprio `cycleKey` e deixou uma órfã no staging quando o teste encontrou o
 bug 1. Agora fotografa os ids antes e remove tudo que criou; a órfã foi
 removida.
 
-### 06/12 · 1.5 Franquia fiscal e pool do fornecedor 🔄
+### 06/12 · 1.5 Franquia fiscal e pool do fornecedor ✅
+`lib/endurance/fiscal-supplier.ts` · 21 testes · `FiscalSupplierContract`
+
+O custo fiscal não existia em lugar nenhum do sistema — a margem só aparecia em
+planilha, quando aparecia. Agora o contrato do fornecedor é dado, e o pool
+global é medido separadamente da franquia individual.
+
+A distinção que o módulo existe para impedir que se perca: a franquia do PLANO
+é individual e estourá-la gera receita; a do FORNECEDOR é compartilhada por
+todos e estourá-la gera custo. Dá para pagar excedente ao fornecedor num ciclo
+em que nenhum cliente estourou o dele — há teste para isso.
+
+- Custo do excedente em **milésimos de centavo**: R$ 0,125 = 12500. Em centavos
+  inteiros, 12,5 arredondaria, e em 10.000 documentos isso é R$ 50 de erro por
+  ciclo na nossa conta.
+- `contratado: false` marca linha de REFERÊNCIA (tabela pública) e o relatório
+  passa a dizer "custo projetado" em vez de "custo". O plano no Focus ainda não
+  foi contratado (B2).
+- Trava de configuração: `planosComExcedenteDeficitario` acusa plano vigente
+  que cobre excedente abaixo do dobro do custo. Um reajuste no fornecedor torna
+  deficitário um preço que era saudável, e nada avisaria.
+- Alerta de pool a 80%, porque a única ação disponível (subir de plano no
+  fornecedor) leva tempo.
+
+A trava do seed deixou de usar constante no script e passa a derivar do contrato
+semeado.
+
+Conferido no staging: contrato semeado, pool em 0% (zero documentos reais —
+emissão em produção está desligada em todas as empresas, B2), trava de preço
+aprovando os seis planos.
+
+### 06/12 · 1.6 Consumo de IA unificado 🔄
 
 Em andamento.

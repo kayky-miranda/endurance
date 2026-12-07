@@ -167,14 +167,36 @@ const CATALOGO = [
   },
 ];
 
-// Trava de segurança: o excedente tem de pagar o custo do documento no
-// provedor. R$ 0,125 é o custo no plano Growth do Focus NFe. Semear um
-// excedente abaixo disso faria cada nota emitida dar prejuízo.
-const CUSTO_DOC_FORNECEDOR_CENTS = 12.5;
+// ─── Contrato do fornecedor fiscal ──────────────────────────────────────────
+//
+// É o NOSSO custo, e a franquia dele é compartilhada por todos os clientes — ao
+// contrário da franquia do plano, que é individual. Ver fiscal-supplier.ts.
+//
+// `contratado: false` porque estes números vêm da tabela PÚBLICA do Focus NFe,
+// não de um contrato assinado: o plano ainda não foi contratado (BLOCKERS B2).
+// Servem para projetar margem, não para conciliar fatura.
+const FORNECEDOR = {
+  provider: "focusnfe",
+  plano: "Growth",
+  mensalidadeCents: 57_200, // R$ 572,00
+  franquiaDocumentos: 4_000,
+  custoExcedenteMillicents: 12_500, // R$ 0,125 por documento
+  contratado: false,
+  notes:
+    "Tabela pública do Focus NFe, plano Growth, consultada em 06/12/2026. " +
+    "NÃO é contrato assinado — ao contratar, criar linha nova com contratado=true.",
+};
+
+// Trava de segurança: o excedente cobrado do cliente tem de pagar o custo do
+// documento no fornecedor, com folga. Semear abaixo disso faria cada nota
+// emitida dar prejuízo — e nada no sistema avisaria.
+const custoDocCents = FORNECEDOR.custoExcedenteMillicents / 1000;
+const minimoCents = Math.ceil(custoDocCents * 2);
 for (const p of CATALOGO) {
-  if (p.fiscalOverageCents <= CUSTO_DOC_FORNECEDOR_CENTS) {
+  if (p.fiscalOverageCents < minimoCents) {
     console.error(
-      `✗ ${p.id}: excedente ${brl(p.fiscalOverageCents)} não cobre o custo do fornecedor.`,
+      `✗ ${p.id}: excedente ${brl(p.fiscalOverageCents)} abaixo do mínimo ` +
+        `${brl(minimoCents)} (custo ${custoDocCents} centavos por documento).`,
     );
     process.exit(1);
   }
@@ -257,6 +279,28 @@ for (const p of CATALOGO) {
     },
   });
   versoes++;
+}
+
+// Contrato do fornecedor: cria se não houver NENHUM vigente para o provedor.
+// Nunca sobrescreve — um contrato assinado não deve ser substituído por linha
+// de referência, e trocar condições de fornecedor é criar linha nova com
+// `vigenteAte` na anterior.
+const vigente = await prisma.fiscalSupplierContract.findFirst({
+  where: { provider: FORNECEDOR.provider, vigenteAte: null },
+});
+if (vigente) {
+  console.log(
+    `Contrato do fornecedor já cadastrado (${vigente.plano}, ` +
+      `${vigente.contratado ? "assinado" : "referência"}) — intacto.`,
+  );
+} else {
+  await prisma.fiscalSupplierContract.create({ data: FORNECEDOR });
+  console.log(
+    `Contrato do fornecedor semeado: ${FORNECEDOR.provider} ${FORNECEDOR.plano}, ` +
+      `${brl(FORNECEDOR.mensalidadeCents)}, ${FORNECEDOR.franquiaDocumentos} docs, ` +
+      `${FORNECEDOR.custoExcedenteMillicents / 1000} centavos por excedente ` +
+      `(referência, não assinado).`,
+  );
 }
 
 console.log(
