@@ -683,6 +683,12 @@ Isto também não é hipótese: minutos depois do deploy, a home ainda anunciava
 Professional 149, Business 349 e Enterprise 899 — o render de build, servido
 dentro da janela de ISR — enquanto `/precos` já estava correta.
 
+**Pergunta também ao app**, via o campo `catalogo` de `/api/health` (D35).
+As outras seções inferem o recuo pelo SINTOMA — plano errado na página; esta
+tem a resposta direta. Quando o deployment no ar ainda não traz o campo, é
+AVISO e não falha: uma conferência que quebra por causa da versão publicada
+deixa de ser usada justamente no dia do deploy.
+
 É a conferência que fecha a volta depois de um deploy — a única que responde
 "o visitante está vendo o preço certo?".
 

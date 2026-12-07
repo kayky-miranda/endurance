@@ -174,6 +174,31 @@ ok(
 );
 
 
+say("");
+say("6) O site confirma de onde veio o catálogo");
+// Fecha a volta: as seções acima inferem o recuo pelo SINTOMA (plano errado
+// na página). Esta pergunta direto ao app. Só funciona quando o deployment
+// no ar já traz o campo; se não trouxer, isto é aviso, não falha — a
+// conferência não pode quebrar por causa da versão que está publicada.
+try {
+  const r = await fetch(`${SITE}/api/health`, { cache: "no-store" });
+  const j = (await r.json()) as { catalogo?: string; version?: string };
+  if (!j.catalogo) {
+    say("  ! o deployment no ar ainda não reporta `catalogo` em /api/health");
+    say(`    (versão ${j.version ?? "?"}) — as seções 3 a 5 seguem valendo`);
+  } else {
+    say(`      ${j.catalogo}`);
+    ok(
+      j.catalogo.startsWith("Do banco"),
+      "o app diz que o catálogo veio do banco",
+      j.catalogo.startsWith("Do banco") ? "" : j.catalogo,
+    );
+  }
+} catch (e) {
+  say(`  ! não deu para ler /api/health :: ${(e as Error).message.slice(0, 100)}`);
+}
+
+
 say(`\n${falhas === 0 ? "OK" : "FALHOU"}: ${falhas} falha(s)\n`);
 await prisma.$disconnect();
 process.exit(falhas === 0 ? 0 : 1);
