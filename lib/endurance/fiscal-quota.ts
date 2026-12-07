@@ -2,6 +2,7 @@ import "server-only";
 import { prisma } from "@/lib/db";
 import { logger } from "@/lib/logger";
 import { FISCAL_DOC_OVERAGE, planFiscalDocs } from "./billing";
+import { entitlementsDaOrganizacao } from "./plan-store";
 import { resolvePlanContext } from "./plan-limits";
 
 /**
@@ -39,6 +40,13 @@ export interface FiscalDocBalance {
   overage: number;
   /** Valor do excedente em BRL, para a fatura e para a tela. */
   overageAmount: number;
+  /**
+   * Preço unitário do excedente em BRL, lido da versão de plano contratada.
+   *
+   * A tela precisa dizer o preço ao cliente, e dizer o preço da constante
+   * enquanto a fatura cobra o da versão seria mentir por desatenção.
+   */
+  overageUnitAmount: number;
   unlimited: boolean;
   /** Quando o contador zera. */
   resetsAt: Date;
@@ -59,8 +67,16 @@ const centavos = (n: number) => Math.round(n * 100) / 100;
 export async function getFiscalDocBalance(
   orgId: string,
 ): Promise<FiscalDocBalance> {
+  // Teto e preço do excedente vêm da VERSÃO contratada; o catálogo TypeScript
+  // é o degrau de trás. É o mesmo lugar de onde a fatura lê — antes a cota lia
+  // o catálogo pelo nome do plano e a fatura lia a versão, e as duas podiam
+  // discordar sobre quantos documentos o cliente tinha direito.
+  const ent = await entitlementsDaOrganizacao(orgId);
   const ctx = await resolvePlanContext(orgId);
-  const included = planFiscalDocs(ctx.plan);
+  const included = ent?.fiscalDocs ?? planFiscalDocs(ctx.plan);
+  const precoExcedente = ent
+    ? ent.fiscalOverageCents / 100
+    : FISCAL_DOC_OVERAGE;
   const unlimited = included === -1;
 
   const sub = await prisma.subscription.findUnique({
@@ -83,7 +99,8 @@ export async function getFiscalDocBalance(
       ? Number.POSITIVE_INFINITY
       : Math.max(0, included - used),
     overage,
-    overageAmount: centavos(overage * FISCAL_DOC_OVERAGE),
+    overageAmount: centavos(overage * precoExcedente),
+    overageUnitAmount: precoExcedente,
     unlimited,
     resetsAt,
     windowExpired: expired,
@@ -115,7 +132,24 @@ export async function registrarDocumentoFiscal(
   orgId: string,
   plano: string,
 ): Promise<RegistroResult> {
-  const included = planFiscalDocs(plano);
+  // Degrau de trás primeiro, porque ele não faz consulta: se a leitura da
+  // versão falhar, a contagem continua acontecendo com o teto do catálogo. A
+  // nota já está na SEFAZ — perder a contagem é pior que contar com o teto
+  // antigo.
+  let included = planFiscalDocs(plano);
+  let precoExcedente = FISCAL_DOC_OVERAGE;
+
+  try {
+    const ent = await entitlementsDaOrganizacao(orgId);
+    if (ent) {
+      included = ent.fiscalDocs;
+      precoExcedente = ent.fiscalOverageCents / 100;
+    }
+  } catch (e) {
+    logger.exception("Cota fiscal: falha ao ler a versão do plano", e, {
+      orgId,
+    });
+  }
   const unlimited = included === -1;
 
   try {
@@ -143,7 +177,11 @@ export async function registrarDocumentoFiscal(
     if (unlimited) return { used, excedeu: false, aviso: "" };
 
     const excedeu = used > included;
-    return { used, excedeu, aviso: montarAviso(used, included) };
+    return {
+      used,
+      excedeu,
+      aviso: montarAviso(used, included, precoExcedente),
+    };
   } catch (e) {
     // A nota está emitida. Perder a contagem é ruim para a nossa fatura, não
     // para o cliente — então vira log, não erro na tela dele.
@@ -156,11 +194,15 @@ export async function registrarDocumentoFiscal(
  * Avisa perto do limite e depois dele. Silencioso no meio do caminho: aviso
  * que aparece sempre deixa de ser aviso.
  */
-function montarAviso(used: number, included: number): string {
+function montarAviso(
+  used: number,
+  included: number,
+  precoExcedente: number,
+): string {
   if (included <= 0) return "";
   if (used > included) {
     const extras = used - included;
-    const valor = centavos(extras * FISCAL_DOC_OVERAGE).toLocaleString(
+    const valor = centavos(extras * precoExcedente).toLocaleString(
       "pt-BR",
       { style: "currency", currency: "BRL" },
     );

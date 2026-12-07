@@ -7,8 +7,8 @@ linha ⬜ de `DEVELOPMENT_PLAN.md`.
 
 - **Branch:** `cartao-antes-do-teste`
 - **Último commit:** ver `git log -1`
-- **Baseline verde:** 818 testes, 85 arquivos, typecheck limpo, build ok
-- **Em andamento:** 1.6 — consumo de IA unificado nos créditos do plano
+- **Baseline verde:** 828 testes, 86 arquivos, typecheck limpo, build ok
+- **Em andamento:** 1.7 — portal do cliente (fatura, consumo, plano)
 - **Ambiente usado:** apenas staging. Produção não foi tocada (ver `BLOCKERS.md` B1)
 
 ## Histórico
@@ -126,6 +126,34 @@ Conferido no staging: contrato semeado, pool em 0% (zero documentos reais —
 emissão em produção está desligada em todas as empresas, B2), trava de preço
 aprovando os seis planos.
 
-### 06/12 · 1.6 Consumo de IA unificado 🔄
+### 06/12 · 1.6 Franquias unificadas na versão do plano ✅
+`entitlementsDaOrganizacao` · 10 testes
+
+O defeito era silencioso: a **fatura** já usava a versão de plano contratada,
+mas as **cotas** liam o catálogo TypeScript pelo nome do plano
+(`planAiCredits(ctx.plan)`, `planFiscalDocs(ctx.plan)`). Era possível cobrar
+pela franquia de uma versão e limitar pela de outra — e como os números
+coincidiam nos planos legados, nada apareceria até alguém vender um plano com
+franquia diferente. Que é exatamente o que os planos novos são.
+
+Agora há um ponto único (`entitlementsDaOrganizacao`) por onde passam:
+créditos de IA, documentos fiscais, preço do excedente e assentos. O catálogo
+TypeScript continua como degrau de trás para contrato sem versão.
+
+Três consertos no caminho:
+- O **preço do excedente na tela** vinha da constante `FISCAL_DOC_OVERAGE`
+  enquanto a fatura cobraria o da versão. A tela mentiria por desatenção. Agora
+  `FiscalDocBalance.overageUnitAmount` carrega o preço real.
+- `registrarDocumentoFiscal` lê a versão dentro de um `try` próprio, com o
+  catálogo como degrau de trás: a nota já está na SEFAZ quando ele roda, e
+  perder a contagem é pior que contar com o teto antigo.
+- `consumeAiCredit` já passava por `getAiBalance`, então herdou a correção
+  sem mudança.
+
+Conferido no staging com `scripts/check-entitlements.mts`, que aponta a
+assinatura para cada uma das seis versões vigentes e compara cota com versão:
+todas concordam, incluindo o `-1` (sem teto) do Enterprise.
+
+### 06/12 · 1.7 Portal do cliente 🔄
 
 Em andamento.

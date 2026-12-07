@@ -1,6 +1,5 @@
 import { FileText, TrendingUp } from "lucide-react";
 import { getFiscalDocBalance } from "@/lib/endurance/fiscal-quota";
-import { FISCAL_DOC_OVERAGE } from "@/lib/endurance/billing";
 
 /**
  * Medidor da cota de documentos fiscais do ciclo.
@@ -80,13 +79,13 @@ export default async function FiscalQuotaMeter({ org }: { org: string }) {
             ? "documento acima da cota"
             : "documentos acima da cota"}{" "}
           · serão cobrados {brl(saldo.overageAmount)} nesta fatura, a{" "}
-          {brl(FISCAL_DOC_OVERAGE)} por documento.
+          {brl(saldo.overageUnitAmount)} por documento.
         </p>
       )}
       {perto && (
         <p className="mt-3 text-sm text-amber-700 dark:text-amber-300">
           Restam {saldo.remaining} documentos no plano. Acima disso, cada um
-          custa {brl(FISCAL_DOC_OVERAGE)} — a emissão não para.
+          custa {brl(saldo.overageUnitAmount)} — a emissão não para.
         </p>
       )}
     </section>

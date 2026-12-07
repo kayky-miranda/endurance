@@ -1,6 +1,7 @@
 import "server-only";
 import { prisma } from "@/lib/db";
 import { planAiCredits } from "./billing";
+import { entitlementsDaOrganizacao } from "./plan-store";
 import { resolvePlanContext } from "./plan-limits";
 import { recordAiUsage } from "./ai-telemetry";
 import {
@@ -60,8 +61,15 @@ const janelaAtual = () => new Date(Date.now() - WINDOW_MS);
  * gera chamado de suporte; limite visível gera upgrade.
  */
 export async function getAiBalance(orgId: string): Promise<AiBalance> {
+  // O teto vem da VERSÃO DE PLANO contratada, quando existe. O catálogo
+  // TypeScript é o degrau de trás, para contrato anterior ao catálogo no banco.
+  //
+  // Antes isto era `planAiCredits(ctx.plan)` — o nome do plano, direto do
+  // código. A fatura já usava a versão contratada, então as duas coisas podiam
+  // discordar: cobrar pela franquia de uma versão e limitar pela de outra.
+  const ent = await entitlementsDaOrganizacao(orgId);
   const ctx = await resolvePlanContext(orgId);
-  const included = planAiCredits(ctx.plan);
+  const included = ent?.aiCredits ?? planAiCredits(ctx.plan);
   const unlimited = included === -1;
 
   const sub = await prisma.subscription.findUnique({

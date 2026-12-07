@@ -36,8 +36,8 @@ consumia crédito sem entregar). Refund de crédito no caminho de falha.
 | 1.3 | Medição de uso (vendas elegíveis por ciclo) | ✅ | 1.1 |
 | 1.4 | Fechamento de ciclo + fatura detalhada | ✅ | 1.1, 1.2, 1.3 |
 | 1.5 | Franquia fiscal individual + pool global do fornecedor | ✅ | 1.4 |
-| 1.6 | Consumo de IA unificado nos créditos | 🔄 | 1.2 |
-| 1.7 | Portal do cliente (fatura, consumo, plano) | ⬜ | 1.4 |
+| 1.6 | Consumo de IA unificado nos créditos | ✅ | 1.2 |
+| 1.7 | Portal do cliente (fatura, consumo, plano) | 🔄 | 1.4 |
 | 1.8 | Painel administrativo (planos, versões, faturas) | ⬜ | 1.2, 1.4 |
 | 1.9 | Homologação Asaas (cobrança da fatura detalhada) | ⬜ | 1.4 · credencial |
 | 1.10 | Landing e onboarding com os planos novos | ⬜ | 1.2 |

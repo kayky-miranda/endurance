@@ -183,3 +183,28 @@ export async function planosPublicados() {
     },
   });
 }
+
+/**
+ * Franquias e capacidades que valem para uma organização, resolvendo a origem.
+ *
+ * É o ponto único por onde todo teto de consumo deve passar. Antes disto, cada
+ * módulo de cota lia o catálogo TypeScript pelo NOME do plano
+ * (`planAiCredits(ctx.plan)`), o que tornava impossível vender um plano com
+ * franquia diferente sem fazer deploy — e tornava a versão contratada
+ * decorativa: a fatura usava a versão, a cota usava o catálogo, e as duas
+ * podiam discordar.
+ *
+ * Devolve `null` quando não há assinatura; o chamador decide o que isso
+ * significa no contexto dele (conta nova em teste, normalmente).
+ */
+export async function entitlementsDaOrganizacao(
+  orgId: string,
+): Promise<Entitlements | null> {
+  const sub = await prisma.subscription.findUnique({
+    where: { organizationId: orgId },
+    select: { plan: true, planVersionId: true },
+  });
+  if (!sub) return null;
+  const t = await condicoesDaAssinatura(sub);
+  return t?.entitlements ?? null;
+}
