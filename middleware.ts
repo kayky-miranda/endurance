@@ -46,9 +46,15 @@ async function rotateIfStale(
 export async function middleware(req: NextRequest) {
   const { pathname } = req.nextUrl;
 
-  // Apenas o espaço (área logada) é protegido. Home (onboarding) e /entrar
-  // são públicos.
-  if (pathname.startsWith("/espaco")) {
+  // Área logada: o espaço do cliente e o painel de plataforma. Home
+  // (onboarding) e /entrar são públicos.
+  //
+  // Para /admin isto é só a primeira porta: o middleware roda no Edge e não
+  // sabe quem é administrador de PLATAFORMA — a lista mora no ambiente do
+  // servidor e a autorização é relida do banco. Quem decide é
+  // requirePlatformAdminPage, no layout do segmento, e a guarda de cada
+  // server action. Aqui só se barra quem não tem sessão nenhuma.
+  if (pathname.startsWith("/espaco") || pathname.startsWith("/admin")) {
     const token = req.cookies.get(SESSION_COOKIE)?.value;
     let payload: JWTPayload | null = null;
     if (token) {
@@ -73,5 +79,5 @@ export async function middleware(req: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/espaco/:path*"],
+  matcher: ["/espaco/:path*", "/admin/:path*"],
 };

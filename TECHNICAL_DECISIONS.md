@@ -258,3 +258,89 @@ cobrou outro" — que destrói a confiança no número em vez de só não inform
 
 **Custo.** Acoplamento entre um módulo de leitura e um de escrita. Aceito, e
 guardado por um teste que compara os dois resultados.
+
+---
+
+## D18 · Administrador de plataforma vem do ambiente, não do banco
+
+`PLATFORM_ADMIN_EMAILS` — lista de e-mails separados por vírgula. Vazio =
+ninguém entra.
+
+**Por quê.** Quem abre `/admin` precifica todos os clientes. Não existe
+usuário sem organização no modelo de dados, então um papel de tenant não serve:
+se `OWNER` bastasse, o dono de qualquer mercado abriria o painel, baixaria o
+preço do próprio plano e faturaria a si mesmo R$ 0. A autoridade tem de vir de
+fora do banco.
+
+Exige também sessão válida e **e-mail verificado** — aqui o endereço é a
+credencial, e sem a confirmação alguém que cadastrasse uma conta com o e-mail
+de um administrador herdaria o painel.
+
+**Custo.** Promover alguém exige mexer em variável de ambiente, e na Vercel um
+redeploy. É lento de propósito: a lista deve mudar raramente. Quem edita
+variáveis de ambiente já podia trocar a chave do banco — não é porta nova.
+
+---
+
+## D19 · O painel conta assinaturas pelo SLUG, não pela relação
+
+`listarPlanosAdmin` usa `groupBy(["plan"])`, não
+`_count: { subscriptions: true }`.
+
+**Por quê.** A relação `Plan.subscriptions` passa por `Subscription.planRefId`,
+e **nada no sistema preenche esse campo** — contratação, troca de plano e seed
+gravam `Subscription.plan` (o slug), que é o que `condicoesDaAssinatura` lê
+para cobrar. Pelo `_count` o painel mostrava **"0 assinatura(s)" em todos os
+planos**, inclusive no Professional, que tinha duas organizações no staging.
+
+É pior que um número errado: é o número que alguém olha antes de aposentar um
+plano. Encontrado na verificação no navegador; typecheck, testes e build
+passavam com ele.
+
+---
+
+## D20 · Versão em vigor não se edita
+
+Editável só o **rascunho**: início no futuro E nenhuma assinatura apontando
+para ela. Verificado na tela, na rota e de novo na action, contra o banco.
+
+**Por quê.** Reprecificar sem deploy é o objetivo da etapa; mudar o preço de
+quem já é cliente por engano é o risco que ela cria. Editar uma versão vigente
+faria o cliente que assinou às 10h e o que assinou às 15h terem preços
+diferentes sob o mesmo número de versão — que é exatamente o que a versão
+deveria provar. Reajuste é versão nova, com data.
+
+A anterior é encerrada com `effectiveTo` igual ao início da nova, não com a
+data de hoje: uma lacuna entre as duas faz contrato novo nascer sem
+`planVersionId` e cair no catálogo TypeScript — que é como o Flex vira
+"Teste, grátis" (D16).
+
+---
+
+## D21 · O painel lê pelo papel dono (`prismaAdmin`)
+
+**Por quê.** `Subscription` e `Invoice` estão sob RLS. O administrador tem
+sessão, e `getSession` carimba o escopo na organização DELE — pelo client
+normal o painel contaria só os contratos e faturas da própria organização do
+administrador e mostraria zeros plausíveis, sem erro nenhum.
+
+**Custo.** O isolamento aqui não é garantido pelo banco: são o `where` e a
+guarda de `platform-admin`. Mesmo trato que cron e webhook já fazem, pelo
+mesmo motivo — este código atravessa empresas de propósito. Nenhuma consulta
+destes módulos recebe id de organização vindo de fora.
+
+---
+
+## D22 · Trava de excedente contra o custo do fornecedor
+
+`conferirExcedente` recusa preço abaixo do custo por documento e avisa abaixo
+de 2× o custo.
+
+**Por quê.** Sem ela o painel aceita cadastrar excedente de R$ 0,10 contra um
+custo de R$ 0,125, e cada nota acima da franquia passa a dar prejuízo —
+silenciosamente, porque nada comparava as duas pontas. Trava verificável no
+lugar de uma frase num comentário.
+
+Entre o custo e os 2× é aviso, não erro: pode ser decisão comercial
+deliberada, e o painel não decide no lugar de quem vende. Sem contrato
+cadastrado, não há com o que comparar e não se inventa piso.

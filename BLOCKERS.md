@@ -145,3 +145,34 @@ a mercadoria e **não registra valor nenhum** — invisível para a medição. H
 Registrar devolução com valor exige decidir o fluxo no PDV (estorno parcial?
 nota de devolução? crédito em conta?) e mexe em estoque e fiscal. É escopo
 próprio, não cabe dentro do fechamento de ciclo.
+
+---
+
+## T2 · Trilha de auditoria do painel fica na organização do administrador
+
+`ActivityLog` é por organização e o catálogo comercial é global. As ações do
+painel (`plan.create`, `plan.version.create`, `plan.status`…) são gravadas na
+organização DO ADMINISTRADOR, via `logActivity`.
+
+**Por que fica assim por ora.** Responde a pergunta que importa — quem mudou o
+preço, quando e para quanto — e não exige tabela nova no mesmo passo em que o
+painel nasce.
+
+**O que falta.** Uma trilha de plataforma própria, sem `organizationId`, para
+que a auditoria comercial não dependa de alguém saber em qual tenant o
+administrador tinha conta. Trabalho de uma etapa posterior.
+
+---
+
+## T3 · `Subscription.planRefId` não é preenchido por ninguém
+
+A FK existe no schema e a relação `Plan.subscriptions` depende dela, mas
+contratação, troca de plano e seed gravam só `Subscription.plan` (o slug).
+
+**Efeito já observado.** O painel contava assinaturas pela relação e mostrava
+"0 assinatura(s)" em todos os planos (ver D19). Corrigido contando pelo slug.
+
+**O que falta decidir.** Ou passar a preencher `planRefId` na contratação e na
+troca — e então a relação vira verdade —, ou removê-lo do schema para não
+oferecer um caminho que mente. Enquanto nenhuma das duas for feita, qualquer
+código novo que use `Plan.subscriptions` vai repetir o mesmo erro.

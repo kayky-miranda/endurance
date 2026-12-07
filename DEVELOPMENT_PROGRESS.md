@@ -7,8 +7,8 @@ linha ⬜ de `DEVELOPMENT_PLAN.md`.
 
 - **Branch:** `cartao-antes-do-teste`
 - **Último commit:** ver `git log -1`
-- **Baseline verde:** 844 testes, 87 arquivos, typecheck limpo, build ok
-- **Em andamento:** 1.8 — painel administrativo (planos, versões, faturas)
+- **Baseline verde:** 909 testes, 90 arquivos, typecheck limpo, build ok
+- **Em andamento:** 1.9 — homologação Asaas (bloqueada: credencial)
 - **Ambiente usado:** apenas staging. Produção não foi tocada (ver `BLOCKERS.md` B1)
 
 ## Histórico
@@ -189,6 +189,48 @@ staging, assinatura restaurada.
 (Teste/Professional/Business/Enterprise), não os planos do banco. É a tarefa
 1.10, não uma pendência desta.
 
-### 06/12 · 1.8 Painel administrativo 🔄
+### 06/12 · 1.8 Painel administrativo ✅
+`platform-admin.ts` · `plan-rules.ts` · `plan-admin.ts` · `invoice-admin.ts`
+65 testes · verificado no navegador contra o staging
 
-Em andamento.
+Rotas: `/admin/planos` (catálogo, versões, status, criar plano),
+`/admin/planos/[planId]/versao` (criar versão / editar rascunho),
+`/admin/faturas` (faturamento atravessando empresas, só leitura).
+
+**Autorização.** `PLATFORM_ADMIN_EMAILS` no ambiente, mais sessão válida e
+e-mail verificado. Não existe papel de tenant que dê esse acesso — OWNER é o
+dono de um cliente e ele não pode reprecificar o próprio plano (D18).
+
+**A regra que torna isso seguro.** Versão em vigor não se edita: só rascunho,
+com início no futuro e sem contrato. Reajuste é versão nova, e a anterior é
+encerrada na mesma data, sem lacuna (D20).
+
+**Verificação no navegador** (dev local contra o STAGING; cenário montado e
+desmontado) encontrou **três bugs**, nenhum deles visível para typecheck,
+testes ou build:
+
+1. **"0 assinatura(s)" em todos os planos**, inclusive no Professional, que
+   tinha duas organizações. `Plan.subscriptions` passa por `planRefId`, que
+   nada preenche. Agora conta pelo slug (D19); o campo órfão virou T3.
+2. **Todas as faturas em R$ 0,00.** `totalCents` tem default 0 e só o
+   fechamento por linhas o grava; as quatro faturas do staging guardam o valor
+   em `amount`. Agora há recuo para `amount`. "A receber: R$ 0,00" num
+   painel de cobrança é o pior tipo de zero.
+3. **`0.50%` com ponto decimal** na coluna de preço.
+
+**Conferido na tela.** Tenant OWNER fora da lista → redirecionado para a raiz.
+E-mail na lista mas não verificado → idem. Criação de versão recusada com
+"Excedente de R$ 0,05 fica abaixo do custo de R$ 0,13 por documento no
+focusnfe". Depois, com R$ 0,25 e início em 01/03/2027: "Versão 2 de flex
+criada", v2 aparece como **rascunho** editável e a v1 passa a **vigente** até
+01/03/2027, **travada**. `?editar=<id da v1>` na barra de endereços cai no
+modo de criação em vez de abrir o formulário. Faturamento somando R$ 996,00 em
+quatro faturas, com nome de plano resolvido do banco.
+
+**Não implementado, de propósito:** nenhuma escrita de fatura. Emitir,
+cancelar ou corrigir cobrança é ato comercial com rastro próprio, não botão de
+painel.
+
+### 06/12 · 1.9 Homologação Asaas 🔄
+
+Depende de credencial de homologação. Ver BLOCKERS.
