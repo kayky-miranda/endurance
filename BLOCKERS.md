@@ -417,9 +417,42 @@ bps: com teto, o recálculo divergiria da fatura que o cliente recebeu. Hoje
 o número é R$ 0,00 porque nenhum contrato híbrido existe ainda; o ponto é que
 ele não possa começar a crescer em silêncio. Ver D33.
 
-**O que destrava.** A etapa 1.9 (homologação Asaas da fatura detalhada), que
-depende da credencial de homologação. Enquanto isso, vender Flex é uma
-decisão comercial consciente: a diferença fica a receber.
+**O que destrava — mapeado com precisão (07/12).** Não é só credencial. O
+contrato `BillingProvider` tem exatamente duas operações:
+
+```ts
+createSubscription(input: CreateSubscriptionInput)  // valueMonthly: number
+cancelSubscription(subscriptionId: string)
+```
+
+Ele sabe criar uma assinatura de **valor mensal fixo** e cancelá-la. Não existe
+operação para cobrar um valor CALCULADO e avulso. Ou seja: a fatura detalhada
+que `cycle-close` produz — `assinatura` + `participacao` + `excedente` +
+`adicional` − `desconto` — **não tem caminho nenhum até o gateway**. O que o
+Asaas cobra hoje é a mensalidade do plano, e só.
+
+Então 1.9 são três peças, em ordem:
+
+1. uma terceira operação no contrato — cobrança de valor calculado, com
+   descrição e vínculo à `Invoice`, idempotente pela referência externa;
+2. a implementação no provedor `manual` (stub), que é testável inteira;
+3. o adaptador Asaas e o fechamento chamando a cobrança.
+
+**Por que não escrevi as peças agora.** A 1 e a 2 são projetáveis e testáveis
+sem tocar em gateway. A 3 não: é o caminho que **tira dinheiro da conta de um
+cliente**, e escrevê-lo sem poder executar uma vez contra o sandbox é o lugar
+menos aceitável do sistema para código não verificado — é a mesma lição de B4
+(D48), num caminho muito mais caro de errar. `git push` está bloqueado, e
+exercitar o sandbox cria registros na conta Asaas do usuário, o que pede
+autorização dele.
+
+`ASAAS_ENV=sandbox` está configurado em local e staging, então a peça 3 é
+testável no sandbox assim que houver autorização para usá-lo. B3 continua
+valendo: o sandbox não simula recusa de cartão, então a homologação completa
+ainda exige a credencial de homologação de verdade.
+
+Enquanto isso, vender Flex é uma decisão comercial consciente: a diferença
+fica a receber.
 
 ---
 

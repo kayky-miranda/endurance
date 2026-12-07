@@ -677,3 +677,22 @@ consome, com teste que falha se o bloco sair. Não provado: o visual.
 Ver D49, D50.
 
 1060 testes, typecheck e lint limpos.
+
+### 07/12 · 1.9 mapeada: o contrato do provedor não sabe cobrar valor calculado
+Investigação, sem código.
+
+Fui ver o que de fato falta em 1.9 e a resposta não é "credencial".
+`BillingProvider` tem duas operações — `createSubscription(valueMonthly)` e
+`cancelSubscription`. Sabe criar assinatura de valor mensal FIXO. Não há
+operação para cobrar valor calculado e avulso, então a fatura detalhada que o
+fechamento produz não tem caminho nenhum até o gateway: o Asaas cobra a
+mensalidade do plano, e só.
+
+São três peças — a operação no contrato, o stub `manual` (testável inteiro) e o
+adaptador Asaas com o fechamento chamando a cobrança. Parei antes da terceira
+de propósito: é o caminho que tira dinheiro da conta de um cliente, e escrevê-lo
+sem poder executar uma vez contra o sandbox é o pior lugar do sistema para
+código não verificado. Mesma lição de B4, num caminho muito mais caro de errar.
+
+`ASAAS_ENV=sandbox` existe em local e staging, então a peça 3 fica testável
+assim que houver autorização para criar registros na conta Asaas. Ver B9.

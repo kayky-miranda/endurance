@@ -39,7 +39,7 @@ consumia crédito sem entregar). Refund de crédito no caminho de falha.
 | 1.6 | Consumo de IA unificado nos créditos | ✅ | 1.2 |
 | 1.7 | Portal do cliente (fatura, consumo, plano) | ✅ | 1.4 |
 | 1.8 | Painel administrativo (planos, versões, faturas) | ✅ | 1.2, 1.4 |
-| 1.9 | Homologação Asaas (cobrança da fatura detalhada) | ⛔ | 1.4 · credencial |
+| 1.9 | Homologação Asaas (cobrança da fatura detalhada) | ⛔ | credencial + contrato do provedor não cobra valor calculado (B9) |
 | 1.10 | Landing e onboarding com os planos novos | ✅ | 1.2 |
 | 1.11 | Migração de XML para R2 + storage durável | 🔄 | credencial EXISTE; falta conferir o bucket (B5) |
 | 1.12 | Redis (rate limit global) e Sentry | ✅ | credenciais já no Vercel; instrumentação corrigida (B6) |
