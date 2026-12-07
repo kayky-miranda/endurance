@@ -507,3 +507,64 @@ ao mesmo tempo, que torna o preço indeterminado.
 de produção (B1), antes de aplicar as migrações do catálogo e depois. Rodar
 contra produção é seguro: não cria plano, não emite fatura, não cobra, não
 toca assinatura.
+
+
+---
+
+## D31 · A auditoria do catálogo tem tabela própria, e o ator é o e-mail
+
+`PlatformAuditLog`: sem `organizationId`, escrita com `prismaAdmin`, lida em
+`/admin/auditoria`.
+
+**Por que não dava para continuar em `ActivityLog`.** Ela é por organização, e
+o catálogo comercial não pertence a empresa nenhuma. Gravar ali escrevia na
+organização DO ADMINISTRADOR, com duas consequências: a auditoria comercial
+passava a depender de alguém lembrar em qual tenant ele tinha conta, e a
+trilha de uma empresa CLIENTE ficava com entradas que não são dela. Isso não
+era teórico — no staging dava para ler, na tela do cliente, "flex v2 ·
+mensalidade 15990 cents · 50 bps", classificado como "Outros".
+
+**Por que o ator é o e-mail.** É o e-mail que autoriza aqui
+(`PLATFORM_ADMIN_EMAILS`), não a linha de `User`. O id vai junto quando
+existe, mas "quem mudou o preço" não pode deixar de ter resposta porque o
+usuário foi removido do banco depois.
+
+**O que a tela não faz:** apagar. Trilha que o próprio operador limpa não é
+trilha. O detalhe guarda centavos e bps crus, do jeito que foram gravados —
+um valor formatado esconderia um arredondamento, que é exatamente o que se
+vai querer conferir.
+
+**Best-effort, igual a `logActivity`:** falhar ao auditar não pode derrubar a
+action depois de a versão estar gravada. O administrador tentaria de novo e
+criaria uma segunda versão do plano.
+
+
+---
+
+## D32 · Tabela global tem três formas de política, e nenhuma é "sem política por esquecimento"
+
+O gerador de RLS passou a conhecer, além de "tem organizationId" e "herda do
+pai", mais duas formas — porque três tabelas criadas em 1.8 e 1.10 caíram no
+limbo e saíam como **"SEM COBERTURA · precisa de decisão"**:
+
+**Catálogo público** (`Plan`, `PlanVersion`): `FOR SELECT USING (true)`,
+sem `WITH CHECK`. `/precos` mostra esses dados a quem nem tem conta, então
+negar a leitura seria negar a própria página de preços. Escrita fica sem
+política nenhuma: reprecificar passa obrigatoriamente pelo papel dono, que é
+por onde o painel entra.
+
+**Só plataforma** (`PlatformAuditLog`, `FiscalSupplierContract`): RLS ligado
+e FORÇADO, **política nenhuma**. Não é esquecimento — é a forma de negar. Sem
+política, nenhuma linha satisfaz a cláusula e `endurance_app` lê zero, mesmo
+com o GRANT que as DEFAULT PRIVILEGES dão a toda tabela nova. É diferente de
+`SEM_DONO`, que fica FORA do RLS porque precisa ser lido antes de haver
+sessão; aqui o objetivo é o oposto.
+
+O custo por documento do fornecedor entrou nessa segunda lista porque é o
+**piso da nossa margem**: um cliente que o lesse saberia exatamente quanto
+sobra para nós em cada nota dele. Consequência direta: `fiscal-supplier.ts`
+passou a ler com `prismaAdmin` — antes lia com o papel restrito e, com RLS
+ligado, teria respondido "sem contrato cadastrado" em silêncio.
+
+`check-rls.mts` ganhou os ataques 8 e 9 (trilha e custo invisíveis ao papel do
+app) e um controle: o catálogo continua legível e **não** gravável.

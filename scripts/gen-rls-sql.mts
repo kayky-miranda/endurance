@@ -11,7 +11,12 @@
  *   2. tabela-filha        -> EXISTS no pai (o pai já tem RLS, então a
  *                             subconsulta também é filtrada: a checagem se
  *                             resolve sozinha)
- *   3. tabela sem dono     -> documentada e deixada de fora, com o motivo
+ *   3. tabela de plataforma -> RLS ligado e FORÇADO sem política nenhuma:
+ *                              o papel do app lê zero linhas, e só o dono
+ *                              (BYPASSRLS) enxerga. É negar, não esquecer.
+ *   4. catálogo público    -> política só de SELECT, sem WITH CHECK: todo
+ *                              mundo lê o preço, só o dono escreve.
+ *   5. tabela sem dono     -> documentada e deixada de fora, com o motivo
  */
 import { Prisma } from "@prisma/client";
 import { writeFileSync } from "node:fs";
@@ -24,6 +29,39 @@ const ROLE = "endurance_app";
  * a consulta acontece antes de existir qualquer sessão, então não há
  * org para comparar. A defesa delas é a entropia do token e o hash.
  */
+/**
+ * Tabelas da PLATAFORMA: não pertencem a empresa nenhuma e não devem ser
+ * legíveis pelo papel do app.
+ *
+ * Ganham RLS ligado e FORÇADO e NENHUMA política. Sem política, nenhuma linha
+ * satisfaz a cláusula e `endurance_app` lê zero — mesmo com o GRANT que as
+ * DEFAULT PRIVILEGES dão a toda tabela nova. O papel dono tem BYPASSRLS e
+ * continua enxergando tudo; é por ele que o painel de plataforma entra.
+ *
+ * Diferente de SEM_DONO, que fica FORA do RLS porque precisa ser lida antes de
+ * haver sessão. Aqui o objetivo é o oposto: negar.
+ */
+const SO_PLATAFORMA: Record<string, string> = {
+  PlatformAuditLog: "trilha de auditoria do catálogo comercial (T2)",
+  FiscalSupplierContract:
+    "custo por documento do fornecedor — é o piso da nossa margem, e um " +
+    "cliente que o lê sabe exatamente quanto sobra em cada nota dele",
+};
+
+/**
+ * Catálogo comercial: global, e PÚBLICO para leitura.
+ *
+ * `/precos` mostra esses dados a quem nem tem conta, então negar a leitura
+ * seria negar a própria página de preços. O que não pode é um cliente
+ * ESCREVER: política só de SELECT, sem WITH CHECK. INSERT, UPDATE e DELETE
+ * ficam sem política nenhuma e o papel do app é recusado neles — reprecificar
+ * passa obrigatoriamente pelo papel dono, que é por onde o painel entra.
+ */
+const CATALOGO_PUBLICO: Record<string, string> = {
+  Plan: "catálogo publicado em /precos",
+  PlanVersion: "preço publicado em /precos",
+};
+
 const SEM_DONO: Record<string, string> = {
   PasswordResetToken: "consultada por hash antes de haver sessão",
   EmailVerifyToken: "consultada por hash antes de haver sessão",
@@ -43,7 +81,13 @@ const temOrg = (m: (typeof models)[number]) =>
  */
 const coberto = new Set<string>();
 for (const m of models)
-  if (!SEM_DONO[m.name] && (temOrg(m) || m.name === "Organization")) coberto.add(m.name);
+  if (
+    !SEM_DONO[m.name] &&
+    !SO_PLATAFORMA[m.name] &&
+    !CATALOGO_PUBLICO[m.name] &&
+    (temOrg(m) || m.name === "Organization")
+  )
+    coberto.add(m.name);
 const paiDe = (m: (typeof models)[number]) =>
   m.fields.find(
     (f) =>
@@ -55,16 +99,50 @@ const paiDe = (m: (typeof models)[number]) =>
 for (let mudou = true; mudou; ) {
   mudou = false;
   for (const m of models) {
-    if (coberto.has(m.name) || SEM_DONO[m.name]) continue;
+    if (
+      coberto.has(m.name) ||
+      SEM_DONO[m.name] ||
+      SO_PLATAFORMA[m.name] ||
+      CATALOGO_PUBLICO[m.name]
+    )
+      continue;
     if (paiDe(m)) { coberto.add(m.name); mudou = true; }
   }
 }
 
 const linhas: string[] = [];
 const relato: string[] = [];
-let diretas = 0, viaPai = 0, fora = 0;
+let diretas = 0, viaPai = 0, fora = 0, plataforma = 0, publicas = 0;
 
 for (const m of models) {
+  if (SO_PLATAFORMA[m.name]) {
+    const t = `${SCHEMA}."${m.name}"`;
+    linhas.push(
+      `-- ${m.name}: ${SO_PLATAFORMA[m.name]}. Sem política de propósito.`,
+      `ALTER TABLE ${t} ENABLE ROW LEVEL SECURITY;`,
+      `ALTER TABLE ${t} FORCE ROW LEVEL SECURITY;`,
+      `DROP POLICY IF EXISTS org_isolation ON ${t};`,
+      ``,
+    );
+    relato.push(`  negada   ${m.name} :: ${SO_PLATAFORMA[m.name]}`);
+    plataforma++;
+    continue;
+  }
+  if (CATALOGO_PUBLICO[m.name]) {
+    const t = `${SCHEMA}."${m.name}"`;
+    linhas.push(
+      `-- ${m.name}: ${CATALOGO_PUBLICO[m.name]}. Leitura livre, escrita só do dono.`,
+      `ALTER TABLE ${t} ENABLE ROW LEVEL SECURITY;`,
+      `ALTER TABLE ${t} FORCE ROW LEVEL SECURITY;`,
+      `DROP POLICY IF EXISTS org_isolation ON ${t};`,
+      `DROP POLICY IF EXISTS catalogo_leitura ON ${t};`,
+      `CREATE POLICY catalogo_leitura ON ${t} FOR SELECT USING (true);`,
+      ``,
+    );
+    relato.push(`  pública  ${m.name} :: ${CATALOGO_PUBLICO[m.name]}`);
+    publicas++;
+    continue;
+  }
   if (SEM_DONO[m.name]) {
     relato.push(`  fora     ${m.name} :: ${SEM_DONO[m.name]}`);
     fora++;
@@ -139,5 +217,5 @@ ALTER DEFAULT PRIVILEGES IN SCHEMA ${SCHEMA}
 
 writeFileSync("prisma/rls/001-org-isolation.sql", sql);
 console.log(relato.join("\n"));
-console.log(`\ndiretas ${diretas} · via pai ${viaPai} · fora ${fora} · total ${models.length}`);
+console.log(`\ndiretas ${diretas} · via pai ${viaPai} · negadas ${plataforma} · públicas ${publicas} · fora ${fora} · total ${models.length}`);
 console.log("escrito: prisma/rls/001-org-isolation.sql");

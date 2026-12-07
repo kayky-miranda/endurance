@@ -18,14 +18,16 @@ import {
   alterarStatusDoPlano,
   type DadosDaVersao,
 } from "@/lib/endurance/plan-admin";
-import { logActivity } from "@/lib/endurance/activity-log";
+import { auditarPlataforma } from "@/lib/endurance/platform-audit";
 
 /**
- * A trilha de auditoria é por organização (`ActivityLog.organizationId`) e o
- * catálogo comercial é global. Registra-se na organização DO ADMINISTRADOR: é
- * onde `logActivity` sabe escrever, e responde a pergunta que importa — quem
- * mudou o preço, quando e para quanto. Uma trilha de plataforma separada é
- * trabalho de outra etapa; está em BLOCKERS como T2.
+ * A auditoria vai para `PlatformAuditLog`, não para `ActivityLog`.
+ *
+ * O catálogo comercial é global e não pertence a empresa nenhuma. A trilha
+ * por organização gravava na organização DO ADMINISTRADOR, o que fazia a
+ * auditoria comercial depender de alguém lembrar em qual tenant ele tinha
+ * conta — e deixava, na trilha de uma empresa cliente, entradas que não são
+ * dela. O ator é identificado por e-mail, que é o que autoriza aqui.
  */
 
 export interface EstadoDaAction {
@@ -165,7 +167,7 @@ export async function criarPlanoAction(
   });
   if (!r.ok) return { erro: r.error };
 
-  await logActivity(gate.session, "plan.create", `plano ${r.valor.id}`);
+  await auditarPlataforma(gate.session, "plan.create", `plano ${r.valor.id}`, r.valor.id);
   revalidatePath("/admin/planos");
   return { ok: `Plano ${r.valor.id} criado como rascunho.` };
 }
@@ -190,7 +192,7 @@ export async function editarPlanoAction(
   });
   if (!r.ok) return { erro: r.error };
 
-  await logActivity(gate.session, "plan.update", `plano ${planId}`);
+  await auditarPlataforma(gate.session, "plan.update", `plano ${planId}`, planId);
   revalidatePath("/admin/planos");
   return { ok: "Cadastro do plano salvo." };
 }
@@ -207,7 +209,7 @@ export async function statusDoPlanoAction(
   const r = await alterarStatusDoPlano(planId, status);
   if (!r.ok) return { erro: r.error };
 
-  await logActivity(gate.session, "plan.status", `plano ${planId} → ${status}`);
+  await auditarPlataforma(gate.session, "plan.status", `plano ${planId} → ${status}`, planId);
   revalidatePath("/admin/planos");
   return { ok: `Plano ${planId} agora está "${status}".`, avisos: r.avisos };
 }
@@ -228,8 +230,9 @@ export async function novaVersaoAction(
   const r = await novaVersao(planId, dados.dados, { aPartirDe: inicio.valor });
   if (!r.ok) return { erro: r.error };
 
-  await logActivity(gate.session, "plan.version.create", `${planId} v${r.valor.version} · mensalidade ` +
-      `${dados.dados.mensalidadeCents} cents · ${dados.dados.percentualBps} bps`);
+  await auditarPlataforma(gate.session, "plan.version.create", `${planId} v${r.valor.version} · mensalidade ` +
+      `${dados.dados.mensalidadeCents} cents · ${dados.dados.percentualBps} bps`,
+    r.valor.id);
   revalidatePath("/admin/planos");
   return {
     ok: `Versão ${r.valor.version} de ${planId} criada.`,
@@ -251,7 +254,7 @@ export async function editarVersaoAction(
   const r = await editarVersao(versionId, dados.dados);
   if (!r.ok) return { erro: r.error };
 
-  await logActivity(gate.session, "plan.version.update", `versão ${versionId} (rascunho)`);
+  await auditarPlataforma(gate.session, "plan.version.update", `versão ${versionId} (rascunho)`, versionId);
   revalidatePath("/admin/planos");
   return { ok: "Rascunho salvo.", avisos: r.avisos };
 }

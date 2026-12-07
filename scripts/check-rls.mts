@@ -161,6 +161,74 @@ try {
   }
   barrado(!ddl, "desligar o próprio RLS", ddl ? "CONSEGUIU DESLIGAR" : "");
 
+  h("ATAQUE 8: ler a trilha de auditoria da plataforma");
+  // Tabela sem organizationId e sem política: o papel do app deve ler zero,
+  // com ou sem escopo. É a negação por ausência de política — se algum dia
+  // alguém "consertar" isso criando uma política permissiva, este ataque passa.
+  await dono.$executeRawUnsafe(
+    `INSERT INTO endurance_main."PlatformAuditLog"
+       (id, "actorEmail", "actorName", action, detail, "createdAt")
+     VALUES (gen_random_uuid()::text, 'zzrls@endurance.app', 'ZZRLS', 'plan.version.create',
+             'ZZRLS mensalidade 14990 cents', now())`,
+  );
+  const trilhaComEscopo = await comoApp<{ n: bigint }[]>(
+    orgA,
+    `SELECT count(*) AS n FROM endurance_main."PlatformAuditLog"`,
+  );
+  const trilhaSemEscopo = await comoApp<{ n: bigint }[]>(
+    null,
+    `SELECT count(*) AS n FROM endurance_main."PlatformAuditLog"`,
+  );
+  barrado(
+    Number(trilhaComEscopo[0].n) === 0 && Number(trilhaSemEscopo[0].n) === 0,
+    "trilha de plataforma invisível ao papel do app",
+    `com escopo ${trilhaComEscopo[0].n} · sem escopo ${trilhaSemEscopo[0].n}`,
+  );
+
+  h("ATAQUE 9: ler o custo por documento do fornecedor");
+  // O piso da nossa margem. Negado pelo mesmo mecanismo.
+  const custo = await comoApp<{ n: bigint }[]>(
+    orgA,
+    `SELECT count(*) AS n FROM endurance_main."FiscalSupplierContract"`,
+  );
+  barrado(
+    Number(custo[0].n) === 0,
+    "contrato do fornecedor invisível ao papel do app",
+    `${custo[0].n} linha(s)`,
+  );
+
+  h("CONTROLE: o catálogo de preços CONTINUA legível (e não gravável)");
+  // /precos mostra isto a quem não tem conta. Negar aqui quebraria a página.
+  const catalogo = await comoApp<{ n: bigint }[]>(
+    null,
+    `SELECT count(*) AS n FROM endurance_main."Plan"`,
+  );
+  barrado(
+    Number(catalogo[0].n) > 0,
+    "o papel do app lê o catálogo publicado",
+    `${catalogo[0].n} plano(s)`,
+  );
+  let reprecificou = false;
+  try {
+    await comoApp(
+      orgA,
+      `UPDATE endurance_main."PlanVersion" SET "mensalidadeCents" = 1`,
+    );
+    reprecificou = true;
+  } catch (e) {
+    say(`     recusado: ${(e as Error).message.split("\n").pop()?.slice(0, 80)}`);
+  }
+  const reprecificadas = reprecificou
+    ? await dono.$queryRawUnsafe<{ n: bigint }[]>(
+        `SELECT count(*) AS n FROM endurance_main."PlanVersion" WHERE "mensalidadeCents" = 1`,
+      )
+    : [{ n: 0n }];
+  barrado(
+    Number(reprecificadas[0].n) === 0,
+    "UPDATE no preço do catálogo pelo papel do app",
+    reprecificou ? `REPRECIFICOU ${reprecificadas[0].n} versão(ões)` : "",
+  );
+
   h("COBERTURA: toda tabela com organizationId tem política");
   const descobertas = await dono.$queryRawUnsafe<{ relname: string }[]>(
     `SELECT c.relname FROM pg_class c
@@ -192,6 +260,11 @@ try {
       await dono.$executeRawUnsafe(`DELETE FROM endurance_main."Organization" WHERE id = $1`, id);
     } catch { /* */ }
   }
+  try {
+    await dono.$executeRawUnsafe(
+      `DELETE FROM endurance_main."PlatformAuditLog" WHERE "actorEmail" = 'zzrls@endurance.app'`,
+    );
+  } catch { /* */ }
   say("\n[limpeza] dados ZZRLS removidos");
   await dono.$disconnect();
   await app.$disconnect();

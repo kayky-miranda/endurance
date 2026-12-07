@@ -144,19 +144,21 @@ próprio, não cabe dentro do fechamento de ciclo.
 
 ---
 
-## T2 · Trilha de auditoria do painel fica na organização do administrador
+## T2 · Trilha de auditoria do painel fica na organização do administrador ✅ RESOLVIDO (07/12)
 
-`ActivityLog` é por organização e o catálogo comercial é global. As ações do
-painel (`plan.create`, `plan.version.create`, `plan.status`…) são gravadas na
-organização DO ADMINISTRADOR, via `logActivity`.
+**Resolvido** com `PlatformAuditLog`: tabela sem `organizationId`, ator
+identificado por E-MAIL (que é o que autoriza, via `PLATFORM_ADMIN_EMAILS`) e
+não por id de `User`. As cinco actions do painel escrevem nela; a tela é
+`/admin/auditoria`, só leitura e sem botão de apagar. Ver D31.
 
-**Por que fica assim por ora.** Responde a pergunta que importa — quem mudou o
-preço, quando e para quanto — e não exige tabela nova no mesmo passo em que o
-painel nasce.
+A trilha de `mercado-boa-compra` no staging tinha uma entrada
+`plan.version.create` classificada como "Outros" — o defeito, visível na tela
+do cliente. Removida.
 
-**O que falta.** Uma trilha de plataforma própria, sem `organizationId`, para
-que a auditoria comercial não dependa de alguém saber em qual tenant o
-administrador tinha conta. Trabalho de uma etapa posterior.
+**Descoberto no caminho**, e corrigido junto: `Plan`, `PlanVersion` e
+`FiscalSupplierContract`, criadas em 1.8 e 1.10, estavam **sem política de
+RLS nenhuma** — o gerador as listava como "SEM COBERTURA · precisa de decisão"
+e o verificador teria acusado na próxima execução. Ver D32.
 
 ---
 

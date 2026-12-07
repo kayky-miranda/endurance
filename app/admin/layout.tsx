@@ -38,6 +38,9 @@ export default async function AdminLayout({
             <Link href="/admin/faturas" className="hover:underline">
               Faturas
             </Link>
+            <Link href="/admin/auditoria" className="hover:underline">
+              Auditoria
+            </Link>
           </nav>
           <span className="ml-auto text-xs text-slate-500">
             {session.email}

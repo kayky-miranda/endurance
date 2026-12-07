@@ -13,9 +13,15 @@
  * pool global ainda tem saldo.
  *
  * Este módulo mede o pool e o custo. Ele NÃO cobra nada de ninguém.
+ *
+ * Lê com `prismaAdmin` porque `FiscalSupplierContract` é tabela de
+ * plataforma, negada ao papel restrito do app: o custo por documento é o
+ * piso da nossa margem, e um cliente que o lesse saberia exatamente quanto
+ * sobra para nós em cada nota dele. Quem consulta isto — painel de
+ * plataforma e conferências — já atravessa empresas por natureza.
  */
 
-import { prisma } from "@/lib/db";
+import { prismaAdmin as prisma } from "@/lib/db";
 import { custoFornecedorFiscal } from "./billing-engine";
 
 /** Fração de centavo cabe aqui: 12500 milésimos = 12,5 centavos = R$ 0,125. */

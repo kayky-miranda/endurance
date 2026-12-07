@@ -1453,6 +1453,34 @@ model EmailVerifyToken {
 
 // Trilha de auditoria: registra ações relevantes (criação/edição/bloqueio de
 // usuários, etc.) por organização, para o "Histórico de atividades".
+/// Trilha de auditoria da PLATAFORMA — sem organizationId, de propósito.
+///
+/// O catálogo comercial é global: quem edita um preço aqui decide quanto
+/// TODOS os clientes pagam. Registrar isso em `ActivityLog` gravava na
+/// organização do administrador, o que faz a auditoria comercial depender
+/// de alguém lembrar em qual tenant ele tinha conta — e enche a trilha de
+/// uma empresa cliente com ações que não são dela.
+///
+/// O ator é identificado por e-mail porque é o e-mail que autoriza
+/// (PLATFORM_ADMIN_EMAILS), não a linha de User. Administrador removido do
+/// banco não apaga o que ele fez.
+///
+/// Sem RLS por organização e sem política nenhuma: o papel restrito do app
+/// lê zero linhas, e só o papel dono (BYPASSRLS) enxerga a trilha.
+model PlatformAuditLog {
+  id         String   @id @default(cuid())
+  actorId    String? // id do User, quando havia um
+  actorEmail String // a credencial de verdade
+  actorName  String   @default("")
+  action     String // ex.: plan.create | plan.version.create | plan.status
+  detail     String   @default("")
+  targetId   String? // id do alvo (plano, versão)
+  createdAt  DateTime @default(now())
+
+  @@index([createdAt])
+  @@index([action, createdAt])
+}
+
 model ActivityLog {
   id             String   @id @default(cuid())
   organizationId String

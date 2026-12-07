@@ -18,7 +18,9 @@ const { prisma } = vi.hoisted(() => ({
   },
 }));
 
-vi.mock("@/lib/db", () => ({ prisma }));
+// `FiscalSupplierContract` é tabela de plataforma, negada ao papel do app:
+// o módulo lê com `prismaAdmin`. Os dois nomes apontam para o mesmo duplo.
+vi.mock("@/lib/db", () => ({ prisma, prismaAdmin: prisma }));
 
 import {
   LIMIAR_DE_ALERTA,

@@ -326,3 +326,32 @@ vitrine vindos do banco, 4 assinaturas com termos, excedente de R$ 0,25
 acima do custo de referência de R$ 0,13 da Focus NFe.
 
 É a conferência a rodar nos dois lados do deploy de produção (B1).
+
+### 07/12 · T2 Trilha de auditoria da plataforma ✅
+`PlatformAuditLog` · `/admin/auditoria` · 11 testes
+
+A auditoria do catálogo comercial saiu da organização do administrador e
+ganhou tabela própria, sem `organizationId`, com o ator identificado por
+e-mail. Migração aditiva `20261207040000_trilha_de_plataforma`, aplicada
+**só no staging**. Ver D31.
+
+**O defeito era visível na tela do cliente**: a trilha de
+`mercado-boa-compra`, no staging, mostrava "flex v2 · mensalidade 15990 cents
+· 50 bps" classificado como "Outros". Entrada removida; a nova criada pelo
+painel foi para a trilha de plataforma e **não** aparece mais na do cliente —
+conferido nas duas telas.
+
+**Descoberto no caminho.** `Plan`, `PlanVersion` e `FiscalSupplierContract`,
+criadas em 1.8 e 1.10, estavam **sem política de RLS nenhuma**: o gerador as
+imprimia como "SEM COBERTURA · precisa de decisão" e o verificador teria
+acusado na próxima execução. Catálogo virou leitura pública sem escrita;
+trilha e custo do fornecedor viraram negados ao papel do app (D32). Como
+consequência, `fiscal-supplier.ts` passou a ler com `prismaAdmin` — com RLS
+ligado, a conferência de excedente do painel teria respondido "sem contrato
+cadastrado" em silêncio.
+
+`check-rls.mts` contra o staging, com as políticas reaplicadas: **nenhum dos
+11 ataques passou**, trilha e custo invisíveis ao papel restrito, catálogo
+legível e não gravável.
+
+973 testes, typecheck limpo, build ok.

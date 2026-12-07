@@ -260,6 +260,11 @@ ALTER TABLE endurance_main."Invite" FORCE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS org_isolation ON endurance_main."Invite";
 CREATE POLICY org_isolation ON endurance_main."Invite" USING ("organizationId" = endurance_main.current_org()) WITH CHECK ("organizationId" = endurance_main.current_org());
 
+-- PlatformAuditLog: trilha de auditoria do catálogo comercial (T2). Sem política de propósito.
+ALTER TABLE endurance_main."PlatformAuditLog" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE endurance_main."PlatformAuditLog" FORCE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS org_isolation ON endurance_main."PlatformAuditLog";
+
 ALTER TABLE endurance_main."ActivityLog" ENABLE ROW LEVEL SECURITY;
 ALTER TABLE endurance_main."ActivityLog" FORCE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS org_isolation ON endurance_main."ActivityLog";
@@ -394,6 +399,30 @@ ALTER TABLE endurance_main."CompanyContact" ENABLE ROW LEVEL SECURITY;
 ALTER TABLE endurance_main."CompanyContact" FORCE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS org_isolation ON endurance_main."CompanyContact";
 CREATE POLICY org_isolation ON endurance_main."CompanyContact" USING ("organizationId" = endurance_main.current_org()) WITH CHECK ("organizationId" = endurance_main.current_org());
+
+-- Plan: catálogo publicado em /precos. Leitura livre, escrita só do dono.
+ALTER TABLE endurance_main."Plan" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE endurance_main."Plan" FORCE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS org_isolation ON endurance_main."Plan";
+DROP POLICY IF EXISTS catalogo_leitura ON endurance_main."Plan";
+CREATE POLICY catalogo_leitura ON endurance_main."Plan" FOR SELECT USING (true);
+
+-- PlanVersion: preço publicado em /precos. Leitura livre, escrita só do dono.
+ALTER TABLE endurance_main."PlanVersion" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE endurance_main."PlanVersion" FORCE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS org_isolation ON endurance_main."PlanVersion";
+DROP POLICY IF EXISTS catalogo_leitura ON endurance_main."PlanVersion";
+CREATE POLICY catalogo_leitura ON endurance_main."PlanVersion" FOR SELECT USING (true);
+
+ALTER TABLE endurance_main."InvoiceLine" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE endurance_main."InvoiceLine" FORCE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS org_isolation ON endurance_main."InvoiceLine";
+CREATE POLICY org_isolation ON endurance_main."InvoiceLine" USING (EXISTS (SELECT 1 FROM endurance_main."Invoice" p WHERE p."id" = "invoiceId")) WITH CHECK (EXISTS (SELECT 1 FROM endurance_main."Invoice" p WHERE p."id" = "invoiceId"));
+
+-- FiscalSupplierContract: custo por documento do fornecedor — é o piso da nossa margem, e um cliente que o lê sabe exatamente quanto sobra em cada nota dele. Sem política de propósito.
+ALTER TABLE endurance_main."FiscalSupplierContract" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE endurance_main."FiscalSupplierContract" FORCE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS org_isolation ON endurance_main."FiscalSupplierContract";
 
 -- Privilégios do papel restrito. Sem DDL, sem ownership: só o CRUD.
 GRANT USAGE ON SCHEMA endurance_main TO endurance_app;
