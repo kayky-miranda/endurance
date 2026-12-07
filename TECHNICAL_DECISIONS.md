@@ -1039,3 +1039,67 @@ cada carrossel tem custo de execução real, e o módulo cobra em créditos de I
 Habilitar sem conferir se o crédito cobre a geração seria vender abaixo do
 custo — a mesma conta de C1, e a mesma restrição do escopo: não habilitar
 módulo comercialmente antes de validar seu funcionamento.
+
+---
+
+## D49 · O sistema sabia o que a conta deixa de fora e guardava para si
+
+`vendasElegiveis` calcula, desde o início, as ressalvas da base do percentual —
+o que ela comprovadamente não desconta. As ressalvas atravessavam
+`previaDoCiclo` inteira, com teste de unidade cobrindo o campo, e **nunca
+chegavam à tela**. O cartão de prévia passou a exibi-las.
+
+**Por que isso não é detalhe de interface.** O plano Flex cobra 0,5% do
+faturamento. "Qual faturamento, e o que não entrou no desconto" é a primeira
+pergunta de quem recebe essa fatura. E a direção do erro é a pior possível: o
+que não é descontado faz o cliente pagar **mais**. Numa base de R$ 10.000 com
+R$ 1.000 devolvidos sem registro, são R$ 5,00 cobrados a mais — pouco em
+absoluto, muito em confiança, porque o cliente consegue fazer essa conta e nós
+não a tínhamos contado.
+
+As constantes `LIMITACAO_*` deixaram de ser privadas e viraram export com
+`LIMITACOES_DA_BASE` como única lista que a medição usa. Duas fontes para o
+mesmo texto é como a redação da tela e a do relatório se separam.
+
+**O teste que escrevi primeiro estava errado, e vale guardar o motivo.** Ele
+afirmava sobre um array literal escrito dentro do próprio arquivo de teste — e
+por isso não podia falhar quando o módulo mudasse. Teste que não pode falhar é
+pior que teste nenhum, porque ocupa o lugar de um. A versão correta importa as
+constantes reais e confere, por leitura de arquivo, que o cartão renderiza
+`p.limitacoes` sob a condição certa. Removi o bloco do cartão para confirmar
+que as duas asserções falham.
+
+**O que ficou sem verificação visual, e por quê.** Para ver o cartão na tela é
+preciso um tenant em plano HÍBRIDO: nenhum do staging está em Flex, e pôr um
+desfaria a fixação de versão que acabou de ser aplicada lá. Criei um tenant
+descartável em Flex, confirmei que `previaDoCiclo` devolve
+`temPercentual: true` com as 2 ressalvas, mas a página real não renderiza para
+ele — falta o estado de onboarding que o layout do espaço exige — e o apaguei.
+Então o que está provado é o dado chegando às props e o cartão consumindo-o;
+o visual do bloco âmbar não foi conferido em navegador. As classes seguem o
+padrão já usado no mesmo arquivo.
+
+---
+
+## D50 · C3 medido: exposição de R$ 0,00 hoje, e continua sendo decisão de produto
+
+Antes de mexer em C3 (devolução de venda não registra valor), medi. Produção e
+staging: **zero** movimentações `devolucao_cliente`. 41 vendas, R$ 1.907 de
+faturamento, e as únicas baixas são 2 de `perda`.
+
+Também testei a hipótese de que o valor seria reconstruível a partir do
+movimento de estoque — `StockMovement` tem produto e quantidade, e o produto
+tem preço. **Não é:** `devolucao_cliente` é razão MANUAL, lançada pelo
+operador, sem vínculo com a venda de origem. Não há item, não há preço
+praticado, não há `refId` apontando para `Sale`. A hipótese estava errada, e
+verificá-la custou menos que construir sobre ela.
+
+Então C3 permanece decisão de produto, como estava: registrar devolução com
+valor exige decidir o fluxo no PDV (estorno parcial? nota de devolução? crédito
+em conta?) e mexe em estoque e fiscal.
+
+**A ordem de grandeza, para a decisão ter número.** No Scale, um varejo com
+R$ 200.000/mês e 5% de devolução tem R$ 10.000 devolvidos; 0,5% disso é R$ 50
+por mês cobrados a mais, por cliente. Não é catastrófico — e no Flex o teto de
+R$ 599,90 limita o estrago —, mas é dinheiro do cliente, e por isso a ressalva
+na tela (D49) é o mínimo enquanto a decisão não existir.

@@ -69,10 +69,30 @@ export interface VendasElegiveis {
   limitacoes: string[];
 }
 
-const LIMITACAO_DEVOLUCAO =
+/**
+ * As ressalvas da base, exportadas porque deixaram de ser detalhe interno.
+ *
+ * Eram privadas, e o resultado era que atravessavam a prévia do ciclo inteira
+ * sem nunca chegar à tela: o sistema sabia o que a conta deixa de fora e
+ * guardava a informação para si. Num plano que cobra 0,5% do faturamento,
+ * "qual faturamento, e o que não entrou no desconto" é a primeira pergunta do
+ * cliente — e a direção do erro é a pior possível, porque o que não é
+ * descontado o faz pagar MAIS.
+ *
+ * Agora o texto é parte do produto: aparece no cartão de prévia da assinatura e
+ * é verificado em `tests/unit/metering-limitacoes.test.ts`. Mudar a redação
+ * aqui muda o que o cliente lê, então mude com isso em mente.
+ */
+export const LIMITACAO_DEVOLUCAO =
   "Devolução lançada só como movimentação de estoque não tem valor registrado e não é descontada.";
-const LIMITACAO_SEM_NOTA =
+export const LIMITACAO_SEM_NOTA =
   "Venda desfeita sem nota fiscal emitida não deixa registro de cancelamento e não é descontada.";
+
+/** Todas as ressalvas, na ordem em que a medição as devolve. */
+export const LIMITACOES_DA_BASE = [
+  LIMITACAO_DEVOLUCAO,
+  LIMITACAO_SEM_NOTA,
+] as const;
 
 /**
  * Vendas elegíveis de um período.
@@ -113,7 +133,7 @@ export async function vendasElegiveis(
     liquidoCents: brutoCents - canceladoCents,
     vendas: vendas._count,
     cancelamentos: cancelados._count,
-    limitacoes: [LIMITACAO_DEVOLUCAO, LIMITACAO_SEM_NOTA],
+    limitacoes: [...LIMITACOES_DA_BASE],
   };
 }
 

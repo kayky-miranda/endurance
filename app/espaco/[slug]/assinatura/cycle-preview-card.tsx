@@ -96,6 +96,40 @@ export default async function CyclePreviewCard({ org }: { org: string }) {
           </p>
         )}
 
+        {/*
+          O que a base NÃO desconta.
+
+          `vendasElegiveis` calcula estas ressalvas desde o início e elas
+          atravessavam a prévia inteira sem nunca aparecer na tela: o sistema
+          sabia exatamente o que a conta deixa de fora e guardava a informação
+          para si. Num plano que cobra 0,5% do faturamento, "qual faturamento, e
+          o que não entrou no desconto" é a primeira pergunta do cliente — e ele
+          tem direito à resposta antes de receber a fatura, não depois.
+
+          A direção do erro é a pior possível: o que não é descontado o faz
+          pagar MAIS. Esconder isso seria cobrar a diferença no silêncio.
+
+          Aparece só quando há percentual: em plano de preço fixo a base não
+          existe, e a ressalva viraria letra miúda sem assunto.
+        */}
+        {p.temPercentual && p.limitacoes.length > 0 && (
+          <div className="mt-2 rounded-lg border border-amber-200 bg-amber-50 p-3 dark:border-amber-900/50 dark:bg-amber-950/30">
+            <p className="text-xs font-medium text-amber-900 dark:text-amber-200">
+              O que esta base ainda não desconta
+            </p>
+            <ul className="mt-1.5 space-y-1">
+              {p.limitacoes.map((l) => (
+                <li
+                  key={l}
+                  className="text-xs leading-relaxed text-amber-800 dark:text-amber-300/90"
+                >
+                  {l}
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+
         {p.creditoDisponivelCents > 0 && (
           <p className="mt-2 text-xs text-emerald-700 dark:text-emerald-300">
             Você tem {brl(p.creditoDisponivelCents)} de crédito

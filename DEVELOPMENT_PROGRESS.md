@@ -647,3 +647,33 @@ Migração aplicada no **staging**; script rodado lá (7/7 com cópia, saída 0)
 Produção aguarda autorização para `migrate deploy` (aditiva). Ver B11, D46, D47.
 
 1051 testes, typecheck e lint limpos.
+
+### 07/12 · A base do percentual passou a dizer o que não desconta ✅
+`lib/endurance/usage-metering.ts` · `cycle-preview-card.tsx` · 9 testes novos
+
+Fui quantificar C3 e achei algo mais imediato: as ressalvas da base do
+percentual eram calculadas desde o início, atravessavam `previaDoCiclo` com
+teste cobrindo o campo, e **nunca chegavam à tela**. Num plano que cobra 0,5%
+do faturamento, e num erro que faz o cliente pagar MAIS, isso é o mínimo que
+ele precisa ler antes da fatura.
+
+As constantes viraram export, com `LIMITACOES_DA_BASE` como única lista que a
+medição usa, e o cartão de prévia exibe as ressalvas em bloco próprio quando há
+percentual.
+
+**C3 medido:** zero devoluções de cliente em produção e staging — exposição
+hoje de R$ 0,00. Testei a hipótese de reconstruir o valor pelo movimento de
+estoque e ela é falsa: `devolucao_cliente` é razão manual, sem vínculo com a
+venda. Segue decisão de produto, agora com ordem de grandeza registrada
+(~R$ 50/mês por cliente num varejo de R$ 200 mil com 5% de devolução).
+
+**Honestidade sobre a verificação:** o bloco não foi conferido em navegador.
+Nenhum tenant de staging está em plano híbrido, e pôr um desfaria a fixação de
+versão aplicada lá. Criei um tenant descartável em Flex, confirmei que a prévia
+devolve as 2 ressalvas, mas a página real não renderiza para ele (falta estado
+de onboarding) e o apaguei. Provado: o dado chega às props e o cartão o
+consome, com teste que falha se o bloco sair. Não provado: o visual.
+
+Ver D49, D50.
+
+1060 testes, typecheck e lint limpos.
