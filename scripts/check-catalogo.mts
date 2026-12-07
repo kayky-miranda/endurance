@@ -50,6 +50,20 @@ const avisar = (msg: string) => {
   console.log(`    ! ${msg}`);
 };
 
+if (!(await catalogoExiste())) {
+  console.log("");
+  console.log("O catálogo comercial NÃO EXISTE neste banco.");
+  console.log("  Plan e PlanVersion não estão no schema endurance_main.");
+  console.log("");
+  console.log("  É o estado esperado ANTES da subida. A vitrine funciona pelo");
+  console.log("  recuo ao catálogo TypeScript, então /precos segue de pé — mas");
+  console.log("  nada é editável e o painel não mostra plano nenhum.");
+  console.log("");
+  console.log("  Próximo passo: DEPLOY.md §6 (migrar, semear, conferir).");
+  await prisma.$disconnect();
+  process.exit(1);
+}
+
 console.log("\n1) Vitrine");
 const vitrine = await vitrineDePlanos();
 ok(vitrine.length > 0, `${vitrine.length} plano(s) à venda`);

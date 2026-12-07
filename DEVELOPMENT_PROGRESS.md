@@ -419,3 +419,27 @@ e-mail verificado. Falta `PLATFORM_ADMIN_EMAILS` **nas envs da Vercel** — o
 `.env` local não chega ao ambiente servido, e mudar a variável exige redeploy.
 
 Somente leitura: nada foi migrado, semeado ou alterado em produção.
+
+### 07/12 · Catálogo comercial no banco de produção ✅ (autorizado)
+`migrate deploy` · `seed-catalogo-comercial.mjs` · `check-catalogo.mts`
+
+Executados os quatro passos de `DEPLOY.md` §6 contra a produção, com o host
+impresso antes de cada um:
+
+1. **Pré-voo ANTES** — catálogo inexistente, como esperado.
+2. **7 migrações** aplicadas (47 → 54). Todas aditivas.
+3. **Seed** — 6 planos, 6 versões, contrato de referência do fornecedor.
+   *"Nenhuma assinatura foi alterada."*
+4. **Pré-voo DEPOIS** — **0 falhas, 0 avisos**: 3 planos à venda, nenhum
+   publicado sem versão vigente, nenhum excedente abaixo do custo, 5
+   assinaturas com termos, nenhuma sobreposição de versões.
+
+**O código ainda NÃO subiu.** A Vercel serve `endurance/main`; esta frente
+está em `cartao-antes-do-teste`, 23 commits à frente. As tabelas existem e
+estão povoadas, mas o app no ar é anterior a elas — seguro, porque migração
+aditiva é ignorada por código antigo, e é por isso que esta ordem (banco
+primeiro) é a certa. Mas o catálogo **está no banco e ainda não está no ar**.
+
+Corrigido no caminho: `check-catalogo.mts` estourava com "relation does not
+exist" quando rodado antes das migrações — justamente onde `DEPLOY.md` manda
+rodá-lo. Agora responde "ainda não subiu" e sai com 1.

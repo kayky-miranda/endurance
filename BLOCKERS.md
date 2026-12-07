@@ -5,47 +5,43 @@ que foi feito para contornar enquanto não destrava.
 
 ---
 
-## B1 · Deploy em produção — requer autorização 🚫
+## B1 · Deploy em produção — banco ✅ (07/12), CÓDIGO ainda não 🚫
 
-O escopo exige autorização explícita para deploy. Tudo foi aplicado e conferido
-apenas no **staging** (branch do Neon apontada por `.env.staging.local`).
+**Autorizado e executado em 07/12/2026: o catálogo comercial subiu para o
+banco de produção.** As 7 migrações pendentes foram aplicadas (54 de 54) e o
+catálogo foi semeado. Pré-voo final: **0 falhas, 0 avisos**.
 
-**Estado real da produção, conferido por leitura autorizada em 07/12/2026:**
-47 de 54 migrações aplicadas. As 7 que faltam:
+| Passo | Resultado |
+|---|---|
+| Pré-voo ANTES | catálogo não existia — `Plan`/`PlanVersion` ausentes |
+| `prisma migrate deploy` | 7 migrações aplicadas |
+| `seed-catalogo-comercial.mjs` | 6 planos, 6 versões, contrato do fornecedor |
+| Pré-voo DEPOIS | 0 falhas · 3 planos à venda · 5 assinaturas com termos |
 
-| Migração | Em staging | Em produção |
-|---|---|---|
-| `20261206210000_cota_de_documentos_fiscais` | ✅ | ❌ |
-| `20261206220000_catalogo_comercial_versionado` | ✅ | ❌ |
-| `20261206230000_indices_de_medicao` | ✅ | ❌ |
-| `20261206240000_fechamento_de_ciclo` | ✅ | ❌ |
-| `20261206250000_contrato_do_fornecedor_fiscal` | ✅ | ❌ |
-| `20261207030000_versao_pendente_no_checkout` | ✅ | ❌ |
-| `20261207040000_trilha_de_plataforma` | ✅ | ❌ |
+Nenhuma `Subscription` foi tocada — o seed não altera contrato existente.
 
-Consequência: **cinco tabelas não existem em produção** — `Plan`,
-`PlanVersion`, `InvoiceLine`, `FiscalSupplierContract`,
-`PlatformAuditLog`.
+**O que AINDA NÃO subiu: o código.** A Vercel serve `endurance/main`, e o
+trabalho desta frente está em `cartao-antes-do-teste`, **23 commits à
+frente**. Na prática: as tabelas existem e estão povoadas, mas o app no ar é
+anterior a elas e não as lê. Isso é seguro — as migrações são aditivas e
+código antigo ignora coluna nova — mas significa que **o catálogo está no
+banco e ainda não está no ar**.
 
-**Nenhuma das 7 é destrutiva.** Conferido statement a statement: só
-`CREATE TABLE`, `CREATE INDEX`, `ADD COLUMN` com default e
-`ADD CONSTRAINT` de chave estrangeira. Nenhum `DROP`, `DELETE`,
-`TRUNCATE` ou reescrita de dado existente.
+**O que falta, e cada um precisa de decisão sua:**
 
-**Por que a produção não está quebrada hoje.** A vitrine cai no recuo ao
-catálogo TypeScript quando o banco não responde pelo catálogo, então
-`/precos`, a home e a contratação seguem de pé cobrando como hoje. O que
-não existe em produção é o catálogo editável, o fechamento por linhas e o
-painel de plataforma.
-
-**A ordem da subida está escrita** em `DEPLOY.md` §6, com o pré-voo
-(`check-catalogo.mts`) antes e depois. O passo que mais se esquece é o seed:
-migrar sem semear deixa as tabelas vazias e o painel sem plano nenhum.
-
-**Conta de administrador:** `kayky.mm33@gmail.com` existe em produção, é
-OWNER de `m-miranda`, está ativa e com e-mail verificado — o painel abriria
-assim que `PLATFORM_ADMIN_EMAILS` for definida **nas envs da Vercel** (o
-`.env` local não chega ao ambiente servido) e houver redeploy.
+- `git push` da branch e deploy na Vercel — deploy de CÓDIGO em produção,
+  autorização separada da que foi dada para o banco.
+- `PLATFORM_ADMIN_EMAILS` nas envs da Vercel (exige redeploy).
+- RLS em produção (B7) — as tabelas novas subiram com RLS só onde a migração
+  o liga (`PlatformAuditLog`); as políticas do resto vêm de
+  `scripts/apply-rls.mts`, que ainda não rodou lá.
+- As 5 assinaturas de produção têm `planVersionId` nulo: resolvem termos
+  pelo recuo, corretamente, mas não estão fixadas numa versão. Fixá-las é
+  escrita em contrato existente — **não feito, e não deve ser feito sem
+  decisão**, ainda que os preços semeados sejam idênticos aos legados.
+- C1 segue aberto: os créditos de IA semeados em produção são os
+  **provisórios** (Flex 150 · Growth 500 · Scale 1.200). Mudá-los agora é
+  versão nova, não edição.
 
 ## B2 · Emissão fiscal real — bloqueada por configuração e credencial 🚫
 
