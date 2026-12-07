@@ -3,6 +3,7 @@
 import { useEffect } from "react";
 import Link from "next/link";
 import { AlertTriangle, RotateCw } from "lucide-react";
+import { reportarErro } from "@/lib/report-error";
 
 /** Boundary de erro da raiz (landing, onboarding, login). */
 export default function RootError({
@@ -13,7 +14,7 @@ export default function RootError({
   reset: () => void;
 }) {
   useEffect(() => {
-    console.error("[error-boundary:root]", error);
+    reportarErro("error-boundary:root", error);
   }, [error]);
 
   return (

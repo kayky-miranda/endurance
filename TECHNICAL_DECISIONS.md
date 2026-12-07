@@ -822,3 +822,115 @@ o que `check-rls.mts` já fazia. `INSERT` é o caso oposto: sem `WITH CHECK` ele
 é recusado com erro, e aí a exceção é o resultado esperado. As duas metades da
 mesma política se testam de maneiras diferentes, e confundi-las dá tanto falso
 positivo quanto falso negativo.
+
+---
+
+## D42 · Convenção de framework não é chamada por código nosso — então o teste abre o arquivo
+
+Quatro ligações da instrumentação do Sentry estavam ausentes, e as quatro
+falhavam em silêncio com a DSN configurada: `onRequestError`,
+`onRouterTransitionStart`, `app/global-error.tsx` e o `captureException` dentro
+dos boundaries. Resultado: um painel de erros que parecia saudável porque não
+recebia nada.
+
+**A raiz é um tipo de defeito, não um descuido.** Nenhuma dessas quatro coisas
+é chamada por código deste projeto. O Next chama `onRequestError` *se* o
+arquivo de instrumentação o exportar; carrega o config do navegador *se* o
+arquivo tiver aquele nome; usa `global-error.tsx` *se* ele estiver naquele
+caminho. Não há função para testar — há convenção para cumprir. Teste de
+comportamento não alcança isso.
+
+Por isso `tests/unit/instrumentacao.test.ts` abre os arquivos e confere as
+exportações, com o MESMO critério que o SDK usa (ele faz
+`instrumentationFile.includes("onRequestError")`). É feio. É também a única
+coisa que falha no CI em vez de falhar calado na produção.
+
+**O que mantinha o defeito vivo não era a ausência de teste — era um
+comentário.** `instrumentation.ts` afirmava que o SDK registrava o handler
+automaticamente na v10. O SDK dizia o contrário, em todo build:
+
+```
+[@sentry/nextjs] Could not find `onRequestError` hook in instrumentation file.
+```
+
+Entre o comentário e o aviso do fornecedor, quem lesse o arquivo acreditava no
+comentário. Comentário que afirma comportamento de biblioteca tem de citar
+onde foi verificado, ou não ser escrito.
+
+**Por que o boundary precisa reportar explicitamente.** O SDK captura erro NÃO
+TRATADO. Um boundary do React, por definição, TRATA: pega o erro, troca a
+árvore pela tela de falha, e o erro nunca chega ao `window.onerror`. Os três
+boundaries deste projeto faziam `console.error` e nada mais — que no navegador
+do cliente vai para lugar nenhum. `lib/report-error.ts` centraliza, e leva o
+`digest` como extra, porque é o único identificador que o cliente consegue
+repetir no suporte.
+
+---
+
+## D43 · Uma armadilha de export: o símbolo existe só num dos entries
+
+`Sentry.captureRouterTransitionStart` é `undefined` num `require` de Node — o
+package resolve para o entry do servidor, e lá ele não existe. Existe no entry
+do navegador, que é o que importa, porque `instrumentation-client.ts` é
+bundlado para o cliente.
+
+Consequência prática: o teste óbvio
+
+```ts
+expect(typeof Sentry.captureRouterTransitionStart).toBe("function")
+```
+
+**reprova a configuração correta** e convida alguém a "consertar" removendo a
+linha que faz o Next instrumentar navegação. O teste afirma o que dá para
+afirmar de fora — que o SDK declara o símbolo no lado do cliente — e deixa a
+prova de que ele chega ao bundle para o build, onde a ausência reimprime
+"ACTION REQUIRED".
+
+---
+
+## D44 · O app responde em qual modo degradado está
+
+`/api/health` passou a expor `storage`, `cache` e `observabilidade`, e
+`lib/health.ts` ganhou os três checks.
+
+**Por quê.** Storage, Redis e Sentry são opcionais de propósito: sem eles o app
+funciona pior, não para. Essa escolha é certa para o cliente e traiçoeira para
+quem opera — `BLOCKERS.md` passou **148 dias** afirmando que as três
+credenciais faltavam, e as três estavam no Vercel. Ninguém mentiu: a única
+forma de saber era abrir o painel de variáveis e ler linha por linha. É a mesma
+classe de falha silenciosa que D35 resolveu para o catálogo comercial, e a
+resposta é a mesma — o app diz de onde veio o que está usando.
+
+Nível `info`, nunca `down`: a ausência não derruba nada, e um monitor de uptime
+não pode acordar alguém por causa de um bucket ausente num app que está no ar e
+vendendo. Testado em `tests/unit/health-dependencias.test.ts`, inclusive a
+regra do nível e a de nunca exibir credencial — só o host do bucket.
+
+Credencial pela metade conta como ausente, não como presente: é o pior estado,
+porque o código cai no disco local enquanto quem vê "bucket definido" no painel
+acha que está salvo.
+
+---
+
+## D45 · `s3Request`: um assinador, três métodos
+
+A assinatura SigV4 estava embutida dentro de `putS3`. Saiu para
+`s3Request(method, key, body?, contentType?)` porque o projeto passou a
+precisar de LER e APAGAR — o diagnóstico de ida e volta precisa dos três para
+provar que o bucket funciona, e a migração de XML precisa conferir o que subiu
+antes de considerar o arquivo migrado.
+
+**Por que não assinar nos chamadores.** Duas implementações de SigV4 divergem,
+e assinatura divergente falha com `SignatureDoesNotMatch` — que não diz qual
+das duas está errada. Por isso `scripts/check-storage.mts` usa o assinador da
+aplicação em vez do próprio: um diagnóstico que assina por conta própria pode
+aprovar uma assinatura que a aplicação não produz, ou reprovar um bucket que a
+aplicação consegue usar.
+
+**O que a extração podia quebrar, e está travado em teste:** o método entrando
+no canonical request (sem isso a assinatura de um GET valeria para um DELETE),
+GET e DELETE sem corpo (o `fetch` recusa `body` nesses métodos, e um
+`Uint8Array` vazio ainda é um corpo), o hash do payload vazio não vazando de um
+PUT anterior, e a URL pública devolvida pelo `putObject` — que antes vinha de
+uma variável local do `putS3` e era o ponto mais fácil de quebrar sem que nada
+reclamasse: a gravação continuaria funcionando e a URL viraria lixo.

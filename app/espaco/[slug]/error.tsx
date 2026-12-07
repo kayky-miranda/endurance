@@ -4,6 +4,7 @@ import { useEffect } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { AlertTriangle, RotateCw } from "lucide-react";
+import { reportarErro } from "@/lib/report-error";
 
 /** Boundary de erro do espaço — renderiza dentro do shell (sidebar preservada). */
 export default function EspacoError({
@@ -16,7 +17,7 @@ export default function EspacoError({
   const params = useParams<{ slug: string }>();
 
   useEffect(() => {
-    console.error("[error-boundary:espaco]", error);
+    reportarErro("error-boundary:espaco", error);
   }, [error]);
 
   return (

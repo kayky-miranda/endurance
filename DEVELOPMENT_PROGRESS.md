@@ -570,3 +570,49 @@ Production).
 `corrigir-espelho-legado.mts`. Ver D38–D41.
 
 1003 testes, typecheck e lint limpos.
+
+### 07/12 · O painel de erros parecia saudável porque não recebia nada ✅
+`instrumentation.ts` · `instrumentation-client.ts` · `app/global-error.tsx`
+`lib/report-error.ts` · `lib/health.ts` · `lib/storage.ts` · 3 testes novos (37 casos)
+
+Apareceu por acaso: ao acompanhar o deploy, li o log de build de produção e
+havia três avisos do Sentry rolando ali — provavelmente há meses. Puxando o
+fio, o impedimento B6 dizia que faltava credencial de Sentry e de Redis, e
+`vercel env ls` mostrou as duas no ar **havia 148 dias**. Junto com elas, as
+cinco de storage, que B5 também dava como ausentes.
+
+**O erro foi meu, e vale registrar como se deu.** Eu havia rodado
+`vercel env ls | grep DATABASE_URL` e li o resultado do filtro como se fosse a
+lista inteira — daí a afirmação, que escrevi em B7 e repeti ao usuário, de que
+"o Vercel de produção tem só `DATABASE_URL`". Tem 23 variáveis. As duas de RLS,
+essas sim, realmente não estão lá.
+
+**O que estava quebrado era pior que faltar credencial.** Com DSN configurada,
+quatro ligações ausentes, todas falhando em silêncio: `onRequestError` (erro de
+Server Component, que é onde vive quase toda a lógica de servidor, não era
+reportado), `onRouterTransitionStart`, `app/global-error.tsx` (erro no layout
+raiz: tela crua do Next) e o `captureException` nos boundaries — um boundary
+TRATA o erro, então ele nunca chega ao `window.onerror`, e o cliente via "algo
+deu errado" enquanto o painel não registrava nada.
+
+O SDK avisava sobre três delas em todo build. O que mantinha o defeito vivo era
+um comentário em `instrumentation.ts` afirmando o contrário do que o SDK dizia.
+
+**Build de produção com DSN: zero avisos do Sentry.**
+
+**A defesa permanente.** `/api/health` passou a responder `storage`, `cache` e
+`observabilidade` — em vez de alguém ter de abrir o painel de variáveis para
+saber em qual modo degradado o app está. Mesma classe de conserto do campo
+`catalogo` (D35).
+
+**E a disciplina que isso não dispensa:** variável definida não é bucket
+funcionando. `scripts/check-storage.mts` grava, lê de volta byte a byte e apaga
+o que criou, pelo mesmo assinador que a aplicação usa. Não consigo rodá-lo —
+`vercel env pull` devolve vazio para variável sensível. B5 segue aberto por
+isso, não por falta de credencial.
+
+`lib/storage.ts` ganhou `s3Request`, extraído de dentro do `putS3`: o projeto
+sabia gravar e não sabia ler nem apagar, e a migração de XML (1.11) precisa dos
+três. Ver D42, D43, D44, D45.
+
+1027 testes, typecheck limpo, lint sem regressão, build de produção limpo.

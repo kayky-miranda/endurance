@@ -106,11 +106,97 @@ function checkEmail(): HealthCheck {
   };
 }
 
+/**
+ * As três dependências que o app aceita não ter — e por isso ninguém percebe
+ * quando passa a ter.
+ *
+ * Cada uma degrada de propósito: sem bucket os arquivos vão para `public/`, sem
+ * Redis o rate limit é por processo, sem DSN o Sentry fica inerte. Degradar em
+ * silêncio é a decisão certa para o cliente e a errada para quem opera: o
+ * registro de impedimentos deste projeto dizia que as três faltavam, e as
+ * credenciais estavam no Vercel havia **148 dias**. Ninguém mentiu — é que a
+ * única forma de saber era abrir o painel de variáveis e ler linha por linha.
+ *
+ * Agora o app diz. Nível `info`, nunca `down`: a ausência não derruba nada, e
+ * um monitor de uptime não deve acordar alguém por isso.
+ */
+function checkStorage(): HealthCheck {
+  const partes = {
+    endpoint: process.env.STORAGE_S3_ENDPOINT,
+    bucket: process.env.STORAGE_S3_BUCKET,
+    chave: process.env.STORAGE_S3_ACCESS_KEY_ID,
+    segredo: process.env.STORAGE_S3_SECRET_ACCESS_KEY,
+  };
+  const faltando = Object.entries(partes)
+    .filter(([, v]) => !v)
+    .map(([k]) => k);
+  const completo = faltando.length === 0;
+  // Nunca o valor: só o host, que é o que distingue um bucket do outro sem
+  // revelar conta nem credencial.
+  let host = "";
+  if (partes.endpoint) {
+    try {
+      host = new URL(partes.endpoint).hostname;
+    } catch {
+      host = "endpoint inválido";
+    }
+  }
+  return {
+    key: "storage",
+    label: "Storage durável",
+    level: completo ? "ok" : "info",
+    detail: completo
+      ? `Bucket remoto${host ? ` em ${host}` : ""} — arquivos sobrevivem ao deploy`
+      : `Disco local (efêmero no serverless): falta ${faltando.join(", ")}`,
+  };
+}
+
+function checkCache(): HealthCheck {
+  const configurado = Boolean(
+    process.env.UPSTASH_REDIS_REST_URL && process.env.UPSTASH_REDIS_REST_TOKEN,
+  );
+  return {
+    key: "cache",
+    label: "Rate limit compartilhado",
+    level: configurado ? "ok" : "info",
+    detail: configurado
+      ? "Redis (Upstash) — limite vale para todas as instâncias"
+      : "Por processo — cada instância serverless conta sozinha, o limite real é múltiplo",
+  };
+}
+
+function checkObservabilidade(): HealthCheck {
+  const servidor = Boolean(process.env.SENTRY_DSN);
+  const navegador = Boolean(process.env.NEXT_PUBLIC_SENTRY_DSN);
+  if (!servidor && !navegador)
+    return {
+      key: "observabilidade",
+      label: "Relato de erros",
+      level: "info",
+      detail: "Inerte — sem DSN, erro nenhum sai desta máquina",
+    };
+  const lados = [servidor && "servidor", navegador && "navegador"]
+    .filter(Boolean)
+    .join(" e ");
+  return {
+    key: "observabilidade",
+    label: "Relato de erros",
+    level: "ok",
+    detail:
+      servidor && navegador
+        ? "Sentry ativo no servidor e no navegador"
+        : `Sentry ativo só no ${lados} — o outro lado falha sem registro`,
+  };
+}
+
 export async function getHealthReport(): Promise<HealthReport> {
   const checks: HealthCheck[] = [
     await checkDatabase(),
     await checkCatalogo(),
     checkEmail(),
+    checkStorage(),
+    checkCache(),
+    checkObservabilidade(),
   ];
 
   return {

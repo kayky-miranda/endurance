@@ -79,7 +79,10 @@ if (process.env.SENTRY_DSN) {
     silent: true,
     widenClientFileUpload: true,
     hideSourceMaps: true,
-    disableLogger: true,
+    // `disableLogger: true` fazia o mesmo e está depreciado — o SDK avisava em
+    // todo build. A opção nova vive sob `webpack.treeshake` porque é o que ela
+    // realmente é: remoção de código do bundle, não um interruptor de runtime.
+    webpack: { treeshake: { removeDebugLogging: true } },
   });
 }
 

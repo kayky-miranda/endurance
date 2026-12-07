@@ -41,8 +41,8 @@ consumia crédito sem entregar). Refund de crédito no caminho de falha.
 | 1.8 | Painel administrativo (planos, versões, faturas) | ✅ | 1.2, 1.4 |
 | 1.9 | Homologação Asaas (cobrança da fatura detalhada) | ⛔ | 1.4 · credencial |
 | 1.10 | Landing e onboarding com os planos novos | ✅ | 1.2 |
-| 1.11 | Migração de XML para R2 + storage durável | ⛔ | credencial |
-| 1.12 | Redis (rate limit global) e Sentry | ⬜ | credencial |
+| 1.11 | Migração de XML para R2 + storage durável | 🔄 | credencial EXISTE; falta conferir o bucket (B5) |
+| 1.12 | Redis (rate limit global) e Sentry | ✅ | credenciais já no Vercel; instrumentação corrigida (B6) |
 | 1.13 | Backup diário + ensaio de restore | 🔄 | autorização para RODAR |
 
 Legenda: ✅ concluído · 🔄 em andamento · ⬜ pendente · 🚫 bloqueado
@@ -57,8 +57,13 @@ Scale estão à venda. Ver B1.
 
 ## Dependências externas
 
-Registradas em `BLOCKERS.md`. Resumo: tudo que exige credencial de terceiro
-(Asaas produção, Focus NFe produção, Cloudflare R2, Upstash, Sentry) e tudo que
+Registradas em `BLOCKERS.md`. **Atenção ao ler este resumo:** ele afirmou por
+meses que faltavam Cloudflare R2, Upstash e Sentry, e as três credenciais
+estavam no Vercel de produção desde o início. Agora `/api/health` responde em
+qual modo o app está, em vez de alguém ter de abrir o painel de variáveis.
+
+Resumo: tudo que exige credencial de terceiro (Asaas produção, Focus NFe
+produção) e tudo que
 exige autorização explícita (deploy em produção, cobrança real, emissão fiscal
 real, migração destrutiva).
 

@@ -55,16 +55,35 @@ export function sigV4Signature(opts: {
   return createHmac("sha256", kSigning).update(opts.stringToSign).digest("hex");
 }
 
-async function putS3(
+/**
+ * Uma requisição assinada ao bucket — a parte que PUT, GET e DELETE têm igual.
+ *
+ * Nasceu de dentro de `putS3`, onde a assinatura SigV4 estava embutida junto
+ * com a gravação. Separar foi necessário porque o projeto passou a precisar de
+ * LER e APAGAR, e não só gravar: o diagnóstico de ida e volta
+ * (`scripts/check-storage.mts`) precisa dos três para provar que o bucket
+ * funciona de verdade, e a migração de XML precisa conferir o que subiu antes
+ * de considerar o arquivo migrado.
+ *
+ * Reimplementar SigV4 em cada chamador seria pedir para uma das cópias
+ * divergir — e assinatura que divirja falha com `SignatureDoesNotMatch`, que
+ * não diz qual das duas está errada.
+ */
+export async function s3Request(
+  method: "PUT" | "GET" | "DELETE" | "HEAD",
   key: string,
-  body: Buffer,
-  contentType: string,
-): Promise<PutResult> {
+  body?: Buffer,
+  contentType?: string,
+): Promise<Response> {
+  if (!S3_ENDPOINT || !S3_BUCKET || !S3_KEY || !S3_SECRET)
+    throw new Error("storage_s3_nao_configurado");
+
+  const corpo = body ?? Buffer.alloc(0);
   const url = new URL(`${S3_ENDPOINT}/${S3_BUCKET}/${key}`);
   const amzDate = new Date().toISOString().replace(/[:-]|\.\d{3}/g, ""); // YYYYMMDDTHHMMSSZ
   const dateStamp = amzDate.slice(0, 8);
   const service = "s3";
-  const payloadHash = sha256hex(body);
+  const payloadHash = sha256hex(corpo);
 
   const canonicalUri = url.pathname
     .split("/")
@@ -76,7 +95,7 @@ async function putS3(
     `x-amz-date:${amzDate}\n`;
   const signedHeaders = "host;x-amz-content-sha256;x-amz-date";
   const canonicalRequest = [
-    "PUT",
+    method,
     canonicalUri,
     "",
     canonicalHeaders,
@@ -92,7 +111,7 @@ async function putS3(
     sha256hex(canonicalRequest),
   ].join("\n");
   const signature = sigV4Signature({
-    secretKey: S3_SECRET!,
+    secretKey: S3_SECRET,
     dateStamp,
     region: S3_REGION,
     service,
@@ -102,18 +121,36 @@ async function putS3(
     `AWS4-HMAC-SHA256 Credential=${S3_KEY}/${scope}, ` +
     `SignedHeaders=${signedHeaders}, Signature=${signature}`;
 
-  const res = await fetch(url, {
-    method: "PUT",
-    headers: {
-      Authorization: authorization,
-      "x-amz-date": amzDate,
-      "x-amz-content-sha256": payloadHash,
-      "Content-Type": contentType,
-    },
-    // Buffer é um Uint8Array (BodyInit válido); cast evita o atrito de tipos
-    // entre @types/node e a lib DOM do fetch.
-    body: new Uint8Array(body),
+  const headers: Record<string, string> = {
+    Authorization: authorization,
+    "x-amz-date": amzDate,
+    "x-amz-content-sha256": payloadHash,
+  };
+  if (contentType) headers["Content-Type"] = contentType;
+
+  return fetch(url, {
+    method,
+    headers,
+    // Buffer é um Uint8Array (BodyInit válido); o cast evita o atrito de tipos
+    // entre @types/node e a lib DOM do fetch. GET e DELETE vão sem corpo:
+    // mandar um Uint8Array vazio faz o fetch recusar nesses métodos.
+    body: method === "PUT" ? new Uint8Array(corpo) : undefined,
   });
+}
+
+/** URL pública do objeto, se houver domínio público configurado. */
+function urlPublica(key: string): string {
+  return S3_PUBLIC_BASE
+    ? `${S3_PUBLIC_BASE.replace(/\/$/, "")}/${key}`
+    : `${S3_ENDPOINT}/${S3_BUCKET}/${key}`;
+}
+
+async function putS3(
+  key: string,
+  body: Buffer,
+  contentType: string,
+): Promise<PutResult> {
+  const res = await s3Request("PUT", key, body, contentType);
   if (!res.ok) {
     const detail = await res.text().catch(() => "");
     logger.error("Storage S3 PUT falhou", {
@@ -124,10 +161,7 @@ async function putS3(
     throw new Error(`storage_s3_${res.status}`);
   }
 
-  const publicUrl = S3_PUBLIC_BASE
-    ? `${S3_PUBLIC_BASE.replace(/\/$/, "")}/${key}`
-    : url.toString();
-  return { key, url: publicUrl };
+  return { key, url: urlPublica(key) };
 }
 
 async function putLocal(key: string, body: Buffer): Promise<PutResult> {

@@ -14,6 +14,8 @@ export async function GET() {
   const report = await getHealthReport();
   const db = report.checks.find((c) => c.key === "database");
   const catalogo = report.checks.find((c) => c.key === "catalogo");
+  const detalhe = (k: string) =>
+    report.checks.find((c) => c.key === k)?.detail ?? "desconhecido";
 
   return NextResponse.json(
     {
@@ -22,6 +24,13 @@ export async function GET() {
       // De fora, catálogo do banco e recuo ao TypeScript são indistinguíveis:
       // /precos responde 200 nos dois. Aqui não.
       catalogo: catalogo?.detail ?? "desconhecido",
+      // As dependências que degradam em silêncio. Sem isto, a única forma de
+      // saber se o bucket, o Redis e o Sentry estão configurados era abrir o
+      // painel de variáveis do Vercel — e o registro de impedimentos ficou
+      // 148 dias dizendo que faltavam credenciais que já estavam lá.
+      storage: detalhe("storage"),
+      cache: detalhe("cache"),
+      observabilidade: detalhe("observabilidade"),
       uptimeSec: report.uptimeSec,
       version: report.version,
       responseMs: Date.now() - start,

@@ -78,19 +78,74 @@ equivalente) ou renderização fora da Vercel. Decisão de arquitetura pendente.
 
 ---
 
-## B5 · Storage durável (R2/S3) — requer credencial 🚫
+## B5 · Storage durável — credencial EXISTE, funcionamento NÃO VERIFICADO ⚠️ 🔄
 
-Sem `STORAGE_S3_*`, arquivos gravam em `public/`, que é **efêmero no
-serverless**: somem no deploy seguinte. Afeta XML fiscal, carrosséis e logos.
+**O registro anterior estava errado.** Dizia que faltava bucket, token e
+domínio público. As cinco variáveis estão no Vercel de produção **desde o
+início** — `STORAGE_S3_ENDPOINT`, `STORAGE_S3_BUCKET`, `STORAGE_S3_REGION`,
+`STORAGE_S3_ACCESS_KEY_ID`, `STORAGE_S3_SECRET_ACCESS_KEY` e
+`STORAGE_PUBLIC_BASE_URL`, criadas há 148 dias.
 
-**O que destrava:** bucket Cloudflare R2 + token de API + domínio público.
+**E ainda assim não dá para declarar resolvido.** Variável definida não é
+bucket funcionando: chave revogada, bucket renomeado, endpoint de outra conta,
+política sem permissão de escrita — nenhuma dessas aparece numa lista de nomes
+de variáveis, e todas se parecem exatamente com "configurado".
+
+**O que falta:** rodar `scripts/check-storage.mts` com as credenciais reais.
+Ele grava um objeto pequeno sob `diagnostico/`, lê de volta comparando byte a
+byte, e apaga o que criou — só o objeto da própria execução, com nome
+carimbado por data e aleatório. Passa pelo mesmo assinador que a aplicação
+usa, de propósito: um diagnóstico que assine por conta própria pode aprovar
+uma assinatura que a aplicação não produz.
+
+Não consigo rodá-lo: `vercel env pull` devolve vazio para variável sensível, e
+os valores não estão no `.env` local.
+
+```powershell
+npx tsx --env-file=.env scripts/check-storage.mts
+```
+
+Esperado: `OK: o bucket grava, devolve e apaga.`
 
 ---
 
-## B6 · Redis (Upstash) e Sentry — requerem credencial ⚠️
+## B6 · Redis e Sentry — credenciais EXISTEM; a instrumentação estava quebrada ✅ 🔄 (07/12)
 
-Sem Upstash, o rate limit é por processo (fraco em serverless). Sem Sentry DSN,
-a instrumentação é no-op. O código degrada graciosamente nos dois casos.
+**O registro anterior estava errado** aqui também. Dizia "sem Upstash o rate
+limit é por processo; sem DSN a instrumentação é no-op". `UPSTASH_REDIS_REST_URL`,
+`UPSTASH_REDIS_REST_TOKEN`, `SENTRY_DSN` e `SENTRY_ENV` estão no Vercel de
+produção há 148 dias. O rate limit é global e o Sentry está ativo.
+
+**O que estava de fato quebrado, e era pior que faltar credencial.** Com DSN
+configurada, quatro ligações da instrumentação estavam ausentes — e as quatro
+falham em SILÊNCIO, entregando um painel de erros que parece saudável porque
+não recebe nada:
+
+| Faltava | Consequência |
+|---|---|
+| `onRequestError` em `instrumentation.ts` | erro de **Server Component** não era reportado — é onde vive quase toda a lógica de servidor |
+| `onRouterTransitionStart` no config do cliente | navegação do App Router sem transação nenhuma |
+| `app/global-error.tsx` | erro que derruba o layout raiz: tela crua do Next, nada reportado |
+| `captureException` nos boundaries | boundary TRATA o erro, então ele nunca chega ao `window.onerror`: o cliente via "algo deu errado" e o painel não registrava nada |
+
+O SDK avisava sobre as três primeiras **em todo build de produção**. Os avisos
+rolavam no log e ninguém os lia. O comentário em `instrumentation.ts` afirmava
+o contrário do que o SDK dizia — que o handler era registrado
+automaticamente —, e era essa afirmação que mantinha o defeito vivo.
+
+Corrigido, mais `disableLogger` (depreciado) → `webpack.treeshake.removeDebugLogging`,
+e `sentry.client.config.ts` → `instrumentation-client.ts`, que o SDK avisa que
+para de funcionar com Turbopack. **Build de produção com DSN: zero avisos do
+Sentry.** Ver D42.
+
+Guardado por `tests/unit/instrumentacao.test.ts` (14 casos), que confere as
+exportações como ARQUIVO — convenção de framework não é chamada por código
+nosso, então nenhum teste de comportamento pegaria.
+
+**Falta:** `NEXT_PUBLIC_SENTRY_DSN` não existe em produção. Só a DSN do
+servidor está lá, então erro de navegador continua sem registro. É a mesma DSN
+do projeto no Sentry, exposta ao cliente de propósito — adicioná-la no Vercel
+é decisão sua.
 
 ---
 
@@ -129,8 +184,13 @@ em produção fica lá para sempre.
 ### O que ainda falta — e é só você que pode fazer
 
 O banco está protegido; **a aplicação ainda não usa essa proteção.** O Vercel
-de produção tem só `DATABASE_URL`, do papel `neondb_owner`, que tem
-**BYPASSRLS**. Ou seja: as políticas existem e são ignoradas pelo processo que
+de produção não tem `DATABASE_URL_RLS` nem `DB_RLS` — só `DATABASE_URL`, do
+papel `neondb_owner`, que tem **BYPASSRLS**.
+
+(Eu havia escrito aqui que o Vercel "tem só `DATABASE_URL`". Errado: tem 23
+variáveis. Eu filtrei a saída de `vercel env ls` por `DATABASE_URL` e li o
+resultado do filtro como se fosse a lista inteira — foi o que também manteve
+B5 e B6 errados. As duas variáveis de RLS, essas sim, realmente não estão lá.) Ou seja: as políticas existem e são ignoradas pelo processo que
 atende o cliente.
 
 Para valer de verdade, no Vercel (Production):
