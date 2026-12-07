@@ -43,9 +43,13 @@ consumia crédito sem entregar). Refund de crédito no caminho de falha.
 | 1.10 | Landing e onboarding com os planos novos | ✅ | 1.2 |
 | 1.11 | Migração de XML para R2 + storage durável | ⛔ | credencial |
 | 1.12 | Redis (rate limit global) e Sentry | ⬜ | credencial |
-| 1.13 | Backup diário + ensaio de restore | ⬜ | autorização |
+| 1.13 | Backup diário + ensaio de restore | 🔄 | autorização para RODAR |
 
 Legenda: ✅ concluído · 🔄 em andamento · ⬜ pendente · 🚫 bloqueado
+
+1.13: o ensaio (`scripts/ensaio-restore.mts`) está escrito e testado; rodá-lo
+contra um branch de restore real consome recurso no Neon e depende de
+autorização. Ver B8.
 
 ## Dependências externas
 
