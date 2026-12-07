@@ -5,6 +5,7 @@ import { getSession } from "@/lib/auth";
 import {
   NICHES,
   allModuleIds,
+  modulesAtivaveis,
   coreModules,
   nicheLabel,
   type NicheId,
@@ -49,13 +50,16 @@ export async function applyOnboardingAction(input: {
   //
   // A validação que importa continua de pé: id tem que existir no catálogo,
   // então nada que venha do cliente liga coisa inventada.
+  // E a situação COMERCIAL também: o id vem do cliente, e sem este filtro
+  // um pedido forjado ligaria módulo em obra ou suspenso. Esconder a opção
+  // na tela não impede um POST.
   const existentes = new Set(allModuleIds());
-  const moduleIds = [
+  const moduleIds = modulesAtivaveis([
     ...new Set([
       ...coreModules().map((m) => m.id),
       ...(input.moduleIds ?? []).filter((id) => existentes.has(id)),
     ]),
-  ];
+  ]);
 
   try {
     await orgTx(session.org, async (tx) => {

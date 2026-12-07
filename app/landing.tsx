@@ -288,7 +288,9 @@ function Navbar() {
           <span className="grid h-8 w-8 place-items-center rounded-lg bg-brand-500/15 text-brand-300 ring-1 ring-brand-500/30">
             <BrandMark className="h-7 w-7" />
           </span>
-          <span className="text-lg font-semibold tracking-tight">ENDURANCE</span>
+          <span className="text-lg font-semibold tracking-tight">
+            ENDURANCE
+          </span>
           <span className="ml-1 hidden rounded-full border border-ink-600 px-2 py-0.5 text-[10px] uppercase tracking-wider text-slate-400 sm:inline">
             ERP
           </span>
@@ -388,7 +390,10 @@ function Navbar() {
 function Hero() {
   return (
     <header id="topo" className="relative">
-      <div className="grid-bg pointer-events-none absolute inset-0 -z-10" aria-hidden />
+      <div
+        className="grid-bg pointer-events-none absolute inset-0 -z-10"
+        aria-hidden
+      />
       <div className="mx-auto max-w-7xl px-5 pb-10 pt-16 sm:pt-24">
         <div className="mx-auto max-w-3xl text-center">
           <Reveal>
@@ -511,9 +516,7 @@ function DashboardMock() {
               <div
                 key={r.t}
                 className={`flex items-center gap-2.5 rounded-lg px-3 py-2 text-xs ${
-                  r.on
-                    ? "bg-brand-500/15 text-brand-200"
-                    : "text-slate-500"
+                  r.on ? "bg-brand-500/15 text-brand-200" : "text-slate-500"
                 }`}
               >
                 <r.i className="h-4 w-4" /> {r.t}
@@ -541,9 +544,30 @@ function DashboardMock() {
 
             <div className="grid grid-cols-3 gap-3">
               {[
-                { l: "Faturamento", to: 248.7, prefix: "R$ ", suffix: "k", decimals: 1, d: "+12,4%" },
-                { l: "Margem", to: 34.2, prefix: "", suffix: "%", decimals: 1, d: "+2,1%" },
-                { l: "Ticket médio", to: 86.4, prefix: "R$ ", suffix: "", decimals: 2, d: "+5,7%" },
+                {
+                  l: "Faturamento",
+                  to: 248.7,
+                  prefix: "R$ ",
+                  suffix: "k",
+                  decimals: 1,
+                  d: "+12,4%",
+                },
+                {
+                  l: "Margem",
+                  to: 34.2,
+                  prefix: "",
+                  suffix: "%",
+                  decimals: 1,
+                  d: "+2,1%",
+                },
+                {
+                  l: "Ticket médio",
+                  to: 86.4,
+                  prefix: "R$ ",
+                  suffix: "",
+                  decimals: 2,
+                  d: "+5,7%",
+                },
               ].map((k) => (
                 <div
                   key={k.l}
@@ -577,7 +601,10 @@ function DashboardMock() {
                   <div
                     key={i}
                     className="bar-grow flex-1 rounded-t bg-gradient-to-t from-brand-600/40 to-brand-400 transition-colors hover:to-brand-300"
-                    style={{ height: `${h}%`, animationDelay: `${300 + i * 70}ms` }}
+                    style={{
+                      height: `${h}%`,
+                      animationDelay: `${300 + i * 70}ms`,
+                    }}
                   />
                 ))}
               </div>
@@ -594,7 +621,9 @@ function DashboardMock() {
           </span>
           <p className="text-[11px] text-slate-400">Previsão de demanda</p>
         </div>
-        <p className="mt-2 text-sm font-semibold text-slate-100">+18% em julho</p>
+        <p className="mt-2 text-sm font-semibold text-slate-100">
+          +18% em julho
+        </p>
       </div>
       <div
         className="float absolute -right-4 bottom-16 hidden w-48 rounded-xl border border-ink-700 bg-ink-900/90 p-3 shadow-xl shadow-black/40 backdrop-blur lg:block"
@@ -689,10 +718,10 @@ function About() {
               Um ERP que resiste — e que pensa com você
             </h2>
             <p className="mx-auto mt-4 max-w-2xl text-slate-400">
-              Inspirado no navio que sobreviveu ao gelo da Antártida, o ENDURANCE
-              é a base sólida que mantém sua empresa firme: organiza a operação,
-              elimina retrabalho e usa inteligência artificial para antecipar
-              problemas antes que eles custem caro.
+              Inspirado no navio que sobreviveu ao gelo da Antártida, o
+              ENDURANCE é a base sólida que mantém sua empresa firme: organiza a
+              operação, elimina retrabalho e usa inteligência artificial para
+              antecipar problemas antes que eles custem caro.
             </p>
           </Reveal>
         </div>
@@ -723,24 +752,79 @@ function About() {
  * Funcionalidades
  * ------------------------------------------------------------------ */
 const MODULES: { icon: LucideIcon; title: string; text: string }[] = [
-  { icon: Gauge, title: "Dashboard Executivo", text: "KPIs do negócio reunidos em tempo real para decidir num relance." },
-  { icon: Wallet, title: "Financeiro", text: "Contas a pagar e receber, fluxo de caixa, conciliação e DRE." },
-  { icon: ShoppingCart, title: "Compras", text: "Pedidos de compra, cotações e reposição automática de estoque." },
-  { icon: Tags, title: "Vendas", text: "PDV, orçamentos e pedidos com precificação inteligente." },
-  { icon: Users, title: "CRM", text: "Funil, histórico e relacionamento centralizado com o cliente." },
-  { icon: Boxes, title: "Estoque", text: "Entradas, saídas, inventário e alertas de nível crítico." },
-  { icon: Factory, title: "Produção", text: "Ordens de produção, insumos e custos por etapa." },
-  { icon: Truck, title: "Logística", text: "Expedição, rastreio e integração com transportadoras." },
-  { icon: FileText, title: "Fiscal", text: "Emissão de NF-e e NFC-e com apuração e SPED." },
-  { icon: BarChart3, title: "Relatórios Gerenciais", text: "Análises e relatórios prontos, exportáveis e agendáveis." },
-  { icon: Building2, title: "Gestão de Fornecedores", text: "Cadastro, contratos e desempenho de cada parceiro." },
-  { icon: Store, title: "Gestão de Clientes", text: "Base unificada, segmentação e visão 360º de cada conta." },
-  { icon: UserCog, title: "Usuários e Permissões", text: "Controle de acesso por papel, auditoria e segurança." },
+  {
+    icon: Gauge,
+    title: "Dashboard Executivo",
+    text: "KPIs do negócio reunidos em tempo real para decidir num relance.",
+  },
+  {
+    icon: Wallet,
+    title: "Financeiro",
+    text: "Contas a pagar e receber, fluxo de caixa, conciliação e DRE.",
+  },
+  {
+    icon: ShoppingCart,
+    title: "Compras",
+    text: "Pedidos de compra, cotações e reposição automática de estoque.",
+  },
+  {
+    icon: Tags,
+    title: "Vendas",
+    text: "PDV, orçamentos e pedidos com precificação inteligente.",
+  },
+  {
+    icon: Users,
+    title: "CRM",
+    text: "Funil, histórico e relacionamento centralizado com o cliente.",
+  },
+  {
+    icon: Boxes,
+    title: "Estoque",
+    text: "Entradas, saídas, inventário e alertas de nível crítico.",
+  },
+  {
+    icon: Factory,
+    title: "Produção",
+    text: "Em breve: ordens de produção, insumos e custos por etapa.",
+  },
+  {
+    icon: Truck,
+    title: "Logística",
+    text: "Em breve: expedição, rastreio e integração com transportadoras.",
+  },
+  {
+    icon: FileText,
+    title: "Fiscal",
+    text: "Emissão de NF-e e NFC-e com apuração e SPED.",
+  },
+  {
+    icon: BarChart3,
+    title: "Relatórios Gerenciais",
+    text: "Análises e relatórios prontos, exportáveis e agendáveis.",
+  },
+  {
+    icon: Building2,
+    title: "Gestão de Fornecedores",
+    text: "Cadastro, contratos e desempenho de cada parceiro.",
+  },
+  {
+    icon: Store,
+    title: "Gestão de Clientes",
+    text: "Base unificada, segmentação e visão 360º de cada conta.",
+  },
+  {
+    icon: UserCog,
+    title: "Usuários e Permissões",
+    text: "Controle de acesso por papel, auditoria e segurança.",
+  },
 ];
 
 function Features() {
   return (
-    <section id="recursos" className="scroll-mt-20 border-t border-ink-800 py-24">
+    <section
+      id="recursos"
+      className="scroll-mt-20 border-t border-ink-800 py-24"
+    >
       <div className="mx-auto max-w-7xl px-5">
         <div className="mx-auto max-w-3xl text-center">
           <Reveal>
@@ -784,14 +868,46 @@ function Features() {
  * IA
  * ------------------------------------------------------------------ */
 const AI_FEATURES: { icon: LucideIcon; title: string; text: string }[] = [
-  { icon: Bot, title: "Assistente virtual", text: "Pergunte em linguagem natural e receba respostas sobre o seu negócio." },
-  { icon: BarChart3, title: "Análise de indicadores", text: "A IA lê seus números e destaca o que mudou e por quê." },
-  { icon: Workflow, title: "Ações corretivas", text: "Sugestões práticas para corrigir desvios de margem e caixa." },
-  { icon: TrendingUp, title: "Previsão de demanda", text: "Antecipe vendas e compras com base no histórico e sazonalidade." },
-  { icon: AlertTriangle, title: "Riscos operacionais", text: "Identifica rupturas, inadimplência e gargalos antes da hora." },
-  { icon: Coins, title: "Insights financeiros", text: "Onde você ganha, onde perde e onde dá para economizar." },
-  { icon: Zap, title: "Automação de processos", text: "Tarefas repetitivas rodando sozinhas, sem erro humano." },
-  { icon: FileText, title: "Relatórios inteligentes", text: "Relatórios gerados e resumidos automaticamente em segundos." },
+  {
+    icon: Bot,
+    title: "Assistente virtual",
+    text: "Pergunte em linguagem natural e receba respostas sobre o seu negócio.",
+  },
+  {
+    icon: BarChart3,
+    title: "Análise de indicadores",
+    text: "A IA lê seus números e destaca o que mudou e por quê.",
+  },
+  {
+    icon: Workflow,
+    title: "Ações corretivas",
+    text: "Sugestões práticas para corrigir desvios de margem e caixa.",
+  },
+  {
+    icon: TrendingUp,
+    title: "Previsão de demanda",
+    text: "Antecipe vendas e compras com base no histórico e sazonalidade.",
+  },
+  {
+    icon: AlertTriangle,
+    title: "Riscos operacionais",
+    text: "Identifica rupturas, inadimplência e gargalos antes da hora.",
+  },
+  {
+    icon: Coins,
+    title: "Insights financeiros",
+    text: "Onde você ganha, onde perde e onde dá para economizar.",
+  },
+  {
+    icon: Zap,
+    title: "Automação de processos",
+    text: "Tarefas repetitivas rodando sozinhas, sem erro humano.",
+  },
+  {
+    icon: FileText,
+    title: "Relatórios inteligentes",
+    text: "Relatórios gerados e resumidos automaticamente em segundos.",
+  },
 ];
 
 function AISection() {
@@ -894,13 +1010,41 @@ function AIVisual() {
  * Benefícios
  * ------------------------------------------------------------------ */
 const BENEFITS: { icon: LucideIcon; title: string; text: string }[] = [
-  { icon: Coins, title: "Redução de custos", text: "Menos retrabalho, menos perdas e mais eficiência em cada processo." },
-  { icon: Rocket, title: "Mais produtividade", text: "Automação tira a equipe das tarefas manuais e devolve tempo." },
-  { icon: Layers, title: "Informação centralizada", text: "Uma única fonte de verdade para toda a empresa." },
-  { icon: BarChart3, title: "Decisão por dados", text: "Indicadores claros para escolher com confiança, não no achismo." },
-  { icon: Workflow, title: "Tarefas no automático", text: "Fluxos repetitivos rodando sozinhos, 24 horas por dia." },
-  { icon: ShieldCheck, title: "Controle operacional", text: "Visibilidade e governança de ponta a ponta da operação." },
-  { icon: TrendingUp, title: "Pronto para escalar", text: "Cresça em volume e filiais sem trocar de sistema." },
+  {
+    icon: Coins,
+    title: "Redução de custos",
+    text: "Menos retrabalho, menos perdas e mais eficiência em cada processo.",
+  },
+  {
+    icon: Rocket,
+    title: "Mais produtividade",
+    text: "Automação tira a equipe das tarefas manuais e devolve tempo.",
+  },
+  {
+    icon: Layers,
+    title: "Informação centralizada",
+    text: "Uma única fonte de verdade para toda a empresa.",
+  },
+  {
+    icon: BarChart3,
+    title: "Decisão por dados",
+    text: "Indicadores claros para escolher com confiança, não no achismo.",
+  },
+  {
+    icon: Workflow,
+    title: "Tarefas no automático",
+    text: "Fluxos repetitivos rodando sozinhos, 24 horas por dia.",
+  },
+  {
+    icon: ShieldCheck,
+    title: "Controle operacional",
+    text: "Visibilidade e governança de ponta a ponta da operação.",
+  },
+  {
+    icon: TrendingUp,
+    title: "Pronto para escalar",
+    text: "Cresça em volume e filiais sem trocar de sistema.",
+  },
 ];
 
 function Benefits() {
@@ -973,8 +1117,8 @@ function Integrations() {
               Integra com as ferramentas que você já usa
             </h2>
             <p className="mx-auto mt-4 max-w-2xl text-slate-400">
-              O ENDURANCE conversa com os canais e plataformas do seu dia a dia —
-              os dados fluem automaticamente, sem digitação dupla.
+              O ENDURANCE conversa com os canais e plataformas do seu dia a dia
+              — os dados fluem automaticamente, sem digitação dupla.
             </p>
           </Reveal>
         </div>
@@ -1020,11 +1164,27 @@ function Integrations() {
  * Demonstração visual
  * ------------------------------------------------------------------ */
 const SHOW_ITEMS: { icon: LucideIcon; title: string; text: string }[] = [
-  { icon: Gauge, title: "Dashboard principal", text: "Tudo o que importa numa tela só." },
-  { icon: LineChart, title: "KPIs e gráficos", text: "Tendências e metas visualizadas." },
-  { icon: FileText, title: "Relatórios", text: "Prontos para apresentar e exportar." },
+  {
+    icon: Gauge,
+    title: "Dashboard principal",
+    text: "Tudo o que importa numa tela só.",
+  },
+  {
+    icon: LineChart,
+    title: "KPIs e gráficos",
+    text: "Tendências e metas visualizadas.",
+  },
+  {
+    icon: FileText,
+    title: "Relatórios",
+    text: "Prontos para apresentar e exportar.",
+  },
   { icon: Bell, title: "Alertas", text: "Avisos no momento certo." },
-  { icon: Workflow, title: "Fluxos automatizados", text: "Processos rodando sem você." },
+  {
+    icon: Workflow,
+    title: "Fluxos automatizados",
+    text: "Processos rodando sem você.",
+  },
 ];
 
 function Showcase() {
@@ -1173,13 +1333,13 @@ const PLATFORM: {
   {
     icon: Factory,
     title: "Produção",
-    text: "Planejamento e acompanhamento dos processos produtivos.",
+    text: "Em breve: planejamento e acompanhamento dos processos produtivos.",
     group: "Operação",
   },
   {
     icon: Truck,
     title: "Logística",
-    text: "Movimentações entre unidades, entregas e operações logísticas.",
+    text: "Em breve: movimentações entre unidades, entregas e operações logísticas.",
     group: "Operação",
   },
   {

@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { activeModuleIds, coreModules, modulesForNiche } from "@/lib/endurance/catalog";
+import { modulePodeSerAtivado } from "@/lib/endurance/catalog";
 
 /**
  * Regra central do provisionamento: ausência de linha em OrgModule significa
@@ -7,12 +8,17 @@ import { activeModuleIds, coreModules, modulesForNiche } from "@/lib/endurance/c
  * módulos novos — como o Cadastro de pacientes — sumirem para empresas antigas.
  */
 describe("activeModuleIds", () => {
-  const CORE = coreModules().map((m) => m.id);
+  // Só o núcleo ATIVÁVEL: módulo suspenso (hoje o Marketing) não deve
+  // aparecer na navegação nem quando é core — ver module-availability.test.
+  const CORE = coreModules()
+    .map((m) => m.id)
+    .filter(modulePodeSerAtivado);
 
   it("espaço sem nenhuma configuração recebe os core + os do ramo", () => {
     const active = activeModuleIds("nutricionista", new Map());
     for (const id of CORE) expect(active.has(id)).toBe(true);
     for (const m of modulesForNiche("nutricionista")) {
+      if (!modulePodeSerAtivado(m.id)) continue;
       expect(active.has(m.id)).toBe(true);
     }
     // O Cadastro de pacientes é do nicho de saúde — o caso do bug.

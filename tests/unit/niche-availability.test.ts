@@ -8,6 +8,7 @@ import {
   activeModuleIds,
   coreModules,
 } from "@/lib/endurance/catalog";
+import { modulePodeSerAtivado } from "@/lib/endurance/catalog";
 
 /**
  * Academia e Cabeleireiro saíram da OFERTA, não do catálogo.
@@ -54,14 +55,16 @@ describe("ramos fora da oferta", () => {
     const ativos = activeModuleIds("academia", new Map());
     expect(ativos.has("alunos")).toBe(true);
     expect(ativos.has("treinos")).toBe(true);
-    for (const m of coreModules()) expect(ativos.has(m.id)).toBe(true);
+    for (const m of coreModules())
+      if (modulePodeSerAtivado(m.id)) expect(ativos.has(m.id)).toBe(true);
   });
 
   it("ramo desconhecido segue caindo só no núcleo", () => {
     const ativos = activeModuleIds("ramo_que_nao_existe", new Map());
     expect(ativos.has("alunos")).toBe(false);
     expect(ativos.has("pdv")).toBe(false);
-    for (const m of coreModules()) expect(ativos.has(m.id)).toBe(true);
+    for (const m of coreModules())
+      if (modulePodeSerAtivado(m.id)) expect(ativos.has(m.id)).toBe(true);
   });
 
   it("a oferta nunca fica vazia", () => {

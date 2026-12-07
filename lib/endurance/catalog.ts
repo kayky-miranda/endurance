@@ -157,12 +157,47 @@ export const NICHES: Niche[] = [
   },
 ];
 
+/**
+ * Situação COMERCIAL de um módulo — se pode ser vendido e ligado hoje.
+ *
+ * Existe porque o catálogo listava os 48 módulos como se todos estivessem
+ * prontos, e a tela de Configurações deixava o cliente ligar qualquer um.
+ * Treze deles abriam um aviso de "Em construção": o cliente contratava um
+ * plano, ligava a funcionalidade e encontrava uma obra.
+ *
+ * Isto NÃO é controle de plano. Plano decide quem pode usar o que está
+ * pronto (`PlanFeature`); isto decide o que está pronto. São eixos
+ * diferentes e um não substitui o outro.
+ */
+export type ModuleAvailability =
+  /** Pronto e vendável. */
+  | "disponivel"
+  /** Funciona, mas em avaliação. Visível com aviso; pode ser ligado. */
+  | "beta"
+  /** Existe no código, sem tela utilizável. Não pode ser ligado. */
+  | "em_desenvolvimento"
+  /** Esteve disponível e foi suspenso — por defeito ou por custo. */
+  | "indisponivel"
+  /** Saiu do produto. Mantido para quem já tinha. */
+  | "descontinuado";
+
+/** Estados em que o cliente pode LIGAR o módulo. */
+const ATIVAVEIS: ReadonlySet<ModuleAvailability> = new Set([
+  "disponivel",
+  "beta",
+]);
+
 export interface ModuleDef {
   id: string;
   label: string;
   description: string;
   /** "core" = todos os nichos. Caso contrário, lista os nichos onde aparece. */
   scope: "core" | NicheId[];
+  /**
+   * Ausente = "disponivel". O padrão é o caso comum, e marcar só a exceção
+   * evita que um módulo novo nasça bloqueado por esquecimento.
+   */
+  availability?: ModuleAvailability;
 }
 
 export const MODULES: ModuleDef[] = [
@@ -173,6 +208,14 @@ export const MODULES: ModuleDef[] = [
     description:
       "Crie carrosséis profissionais para Instagram em segundos com IA.",
     scope: "core",
+    /**
+     * Suspenso: a renderização usa Playwright, que não é dependência de
+     * produção, e o Chromium não existe no ambiente serverless. O texto dos
+     * slides é gerado, a imagem nunca sai, a campanha termina em erro e o
+     * crédito não voltava. Volta a "disponivel" quando a renderização for
+     * comprovada em produção.
+     */
+    availability: "indisponivel",
   },
   {
     id: "acesso",
@@ -338,18 +381,21 @@ export const MODULES: ModuleDef[] = [
     label: "Controle de mensalidades",
     description: "Planos, vencimentos e inadimplência.",
     scope: ["academia"],
+    availability: "em_desenvolvimento",
   },
   {
     id: "planos",
     label: "Planos e modalidades",
     description: "Modalidades oferecidas e preços por plano.",
     scope: ["academia"],
+    availability: "em_desenvolvimento",
   },
   {
     id: "equipamentos",
     label: "Inventário de equipamentos",
     description: "Controle e manutenção de aparelhos.",
     scope: ["academia"],
+    availability: "em_desenvolvimento",
   },
   {
     id: "treinos",
@@ -368,12 +414,14 @@ export const MODULES: ModuleDef[] = [
     label: "Acesso via QR code",
     description: "Entrada na catraca por QR code do aluno.",
     scope: ["academia"],
+    availability: "em_desenvolvimento",
   },
   {
     id: "chatbot_cobranca",
     label: "Chatbot de cobrança",
     description: "Lembretes e cobrança automática de mensalidade.",
     scope: ["academia"],
+    availability: "em_desenvolvimento",
   },
 
   // ---- Cabeleireiro / Salão ----
@@ -382,36 +430,42 @@ export const MODULES: ModuleDef[] = [
     label: "Agenda online",
     description: "Agendamento de horários por profissional.",
     scope: ["cabelereiro"],
+    availability: "em_desenvolvimento",
   },
   {
     id: "comandas",
     label: "Comandas & serviços",
     description: "Comanda por cliente com serviços e produtos.",
     scope: ["cabelereiro"],
+    availability: "em_desenvolvimento",
   },
   {
     id: "comissoes",
     label: "Controle de comissões",
     description: "Comissão por profissional e por serviço.",
     scope: ["cabelereiro"],
+    availability: "em_desenvolvimento",
   },
   {
     id: "estoque_produtos",
     label: "Estoque de produtos",
     description: "Produtos de revenda e uso interno.",
     scope: ["cabelereiro"],
+    availability: "em_desenvolvimento",
   },
   {
     id: "fidelidade",
     label: "Programa de fidelidade",
     description: "Pontos e recompensas para clientes.",
     scope: ["cabelereiro"],
+    availability: "em_desenvolvimento",
   },
   {
     id: "lembrete_whatsapp",
     label: "Lembrete via WhatsApp",
     description: "Confirmação e lembrete de horário automático.",
     scope: ["cabelereiro"],
+    availability: "em_desenvolvimento",
   },
 
   // ---- Nutricionista ----
@@ -456,12 +510,14 @@ export const MODULES: ModuleDef[] = [
     label: "Confirmação automática",
     description: "Confirmação de consulta por mensagem.",
     scope: ["nutricionista", "psicologia", "clinica"],
+    availability: "em_desenvolvimento",
   },
   {
     id: "recibo",
     label: "Emissão de recibo",
     description: "Recibo de atendimento para o paciente.",
     scope: ["nutricionista", "psicologia", "clinica"],
+    availability: "em_desenvolvimento",
   },
   {
     id: "relatorios_clinica",
@@ -572,6 +628,26 @@ export function allModuleIds(): string[] {
   return MODULES.map((m) => m.id);
 }
 
+/** Situação comercial do módulo. Ausente no catálogo = disponível. */
+export function moduleAvailability(id: string): ModuleAvailability {
+  return moduleById(id)?.availability ?? "disponivel";
+}
+
+/**
+ * O cliente pode LIGAR este módulo?
+ *
+ * Fonte única da resposta, para o backend e a interface concordarem. A
+ * verificação que vale é a do servidor: esconder o botão não impede um POST.
+ */
+export function modulePodeSerAtivado(id: string): boolean {
+  return ATIVAVEIS.has(moduleAvailability(id));
+}
+
+/** Módulos que um espaço novo deve receber ligados. */
+export function modulesAtivaveis(ids: readonly string[]): string[] {
+  return ids.filter((id) => modulePodeSerAtivado(id));
+}
+
 /**
  * Módulos ativos de um espaço — FONTE DA VERDADE única, usada tanto pela
  * navegação (`getWorkspace`) quanto pela tela de Configurações
@@ -597,6 +673,15 @@ export function activeModuleIds(
 
   const active = new Set<string>();
   for (const def of MODULES) {
+    // Situação comercial vence a configuração da empresa, inclusive quando
+    // ela já tinha o módulo ligado. É o caso do Marketing: ficou ligado em
+    // todas as contas enquanto a renderização não funcionava, e cada uso
+    // gastava crédito sem entregar imagem. Manter visível seria manter o
+    // prejuízo do cliente.
+    //
+    // Nada é apagado: a linha em OrgModule continua lá, e o módulo volta
+    // sozinho ao mudar a situação no catálogo.
+    if (!modulePodeSerAtivado(def.id)) continue;
     const row = configured.get(def.id);
     if (row === undefined ? byDefault.has(def.id) : row) active.add(def.id);
   }

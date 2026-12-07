@@ -13,6 +13,8 @@ import {
   nicheLabel,
   type ModuleCategory,
   type NicheId,
+  moduleAvailability,
+  modulePodeSerAtivado,
 } from "./catalog";
 
 /**
@@ -129,6 +131,21 @@ export async function setModuleEnabled(
     return {
       ok: false,
       error: "Este módulo não está disponível para ativação.",
+    };
+  // Situação COMERCIAL, que é outro eixo: `assignableIds` diz se o módulo
+  // pertence ao ramo da empresa; isto diz se ele existe de verdade. Treze
+  // módulos do catálogo abriam só um aviso de obra, e a tela de
+  // Configurações os oferecia como se estivessem prontos.
+  //
+  // A checagem fica aqui, e não só na tela, porque esconder o botão não
+  // impede um POST.
+  if (enabled && !modulePodeSerAtivado(moduleId))
+    return {
+      ok: false,
+      error:
+        moduleAvailability(moduleId) === "indisponivel"
+          ? `${def.label} está temporariamente suspenso e não pode ser ativado agora.`
+          : `${def.label} ainda está em desenvolvimento e não pode ser ativado.`,
     };
 
   await prisma.orgModule.upsert({

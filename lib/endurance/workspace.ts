@@ -7,6 +7,8 @@ import {
   type NicheId,
   activeModuleIds,
   coreModules,
+  modulePodeSerAtivado,
+  modulesAtivaveis,
   modulesForNiche,
   nicheLabel,
 } from "./catalog";
@@ -72,12 +74,13 @@ export async function createWorkspace(
     ...coreModules().map((m) => m.id),
     ...(niche !== "outro" ? modulesForNiche(niche).map((m) => m.id) : []),
   ]);
-  const moduleIds = Array.from(
-    new Set((input.moduleIds ?? []).filter((id) => allowed.has(id))),
+  const moduleIds = modulesAtivaveis(
+    Array.from(new Set((input.moduleIds ?? []).filter((id) => allowed.has(id)))),
   );
   if (moduleIds.length === 0) {
     // Garante ao menos o núcleo.
-    for (const m of coreModules()) moduleIds.push(m.id);
+    for (const m of coreModules())
+      if (modulePodeSerAtivado(m.id)) moduleIds.push(m.id);
   }
 
   const name =

@@ -80,6 +80,24 @@ entregar de verdade:
 > O tier grátis do Resend cobre 100 e-mails/dia (3.000/mês), suficiente para
 > começar. A verificação de domínio costuma propagar em minutos.
 
+## 4.1 Variáveis que NÃO pertencem ao produto
+
+`REMOTION_API_KEY` e `ELEVENLABS_API_KEY` são resíduo da produção de vídeo de
+setembro/2026. Não há nenhuma referência a elas em `lib/`, `app/`, `prisma/`
+ou `scripts/` — o produto não as lê.
+
+Se estiverem definidas na Vercel:
+
+1. **Remova** em Project → Settings → Environment Variables (Production,
+   Preview e Development) e faça um redeploy.
+2. **Rotacione as chaves nos próprios provedores** (Remotion e ElevenLabs).
+   Variável removida continua válida no provedor: quem tiver copiado o valor
+   antes segue conseguindo usar — e a cobrança é sua.
+3. Confira a fatura dos dois serviços depois da rotação, para detectar uso
+   que não seja seu.
+
+A ordem importa: remover sem rotacionar não revoga nada.
+
 ## 5. Checklist final de produção (ops)
 
 Passos manuais, um por serviço — o código já degrada graciosamente sem eles,
