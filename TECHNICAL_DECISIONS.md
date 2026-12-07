@@ -1002,3 +1002,40 @@ credencial em mão, e a migração dos corpos de XML entra quando houver volume 
 com a ordem obrigatória de **subir, conferir byte a byte, e só então limpar a
 coluna**, em passo separado e autorizado, conforme a restrição "não excluir XMLs
 antes da validação da migração".
+
+---
+
+## D48 · Chromium serverless: a decisão é `@sparticuz/chromium`, e a implementação espera um deploy
+
+B4 pede renderização de carrossel em serverless. Números verificados na
+documentação do Vercel e em relatos recentes, não presumidos — a restrição do
+escopo é explícita sobre não presumir capacidades de plataforma:
+
+- limite de função: **250 MB** descomprimido (não os 50 MB de material antigo),
+  com "large functions" até 5 GB em beta;
+- `@sparticuz/chromium` ≈ **70 MB** — cabe com folga;
+- memória recomendada: **≥ 1.600 MB**;
+- a documentação do Vercel pareia sparticuz com `puppeteer-core`; o par com
+  `playwright-core` é documentado pela comunidade, **não verificado para 2026**.
+
+**`chromium-min` descartada.** Ela tira o binário do pacote e baixa um arquivo
+hospedado por você a cada instância nova: troca 70 MB de pacote por latência de
+cold start e por mais um artefato para manter no ar. Faria sentido se os 250 MB
+não cabessem. Cabem.
+
+**Por que a implementação não foi feita junto com a decisão.** B4 existe
+exatamente porque código de renderização foi escrito sem nunca rodar no
+ambiente de destino — `playwright` como devDependency, importado em runtime,
+consumindo crédito de IA sem entregar. A troca por `playwright-core` + Chromium
+serverless envolve cold start, memória e timeout que só um deploy revela, e o
+par com playwright não está confirmado nas fontes. Escrever isso sem poder
+provar repetiria o defeito original com um pacote diferente.
+
+A sequência de verificação está em B4, e termina em Preview antes de tirar o
+módulo de `indisponivel`.
+
+**O que a decisão revela e é comercial, não técnico.** 1.600 MB por ~15 s a
+cada carrossel tem custo de execução real, e o módulo cobra em créditos de IA.
+Habilitar sem conferir se o crédito cobre a geração seria vender abaixo do
+custo — a mesma conta de C1, e a mesma restrição do escopo: não habilitar
+módulo comercialmente antes de validar seu funcionamento.

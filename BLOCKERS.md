@@ -64,20 +64,61 @@ recusa ponta a ponta sem ambiente de produção.
 
 ---
 
-## B4 · Marketing: renderização de carrossel não funciona em produção 🚫
+## B4 · Carrossel de marketing: decisão TOMADA, implementação aguarda push ⚠️
 
-`playwright` é importado em runtime pelo renderizador, mas é **devDependency** —
-nunca funcionou em serverless, e cada uso **consumia crédito de IA sem
-entregar**.
+`playwright` é importado em runtime pelo renderizador e é **devDependency** —
+nunca funcionou em serverless, e cada uso consumia crédito de IA sem entregar.
 
-**Contorno aplicado (Fase 0).** Módulo marcado `indisponivel`, rota devolve 503
-antes de debitar, e o caminho de falha agora estorna o crédito.
+**Contorno aplicado (Fase 0), continua valendo.** Módulo `indisponivel`, rota
+devolve 503 antes de debitar, caminho de falha estorna o crédito.
 
-**O que destrava:** Chromium compatível com serverless (`@sparticuz/chromium` ou
-equivalente) ou renderização fora da Vercel. Decisão de arquitetura pendente.
+**A dependência de storage caiu.** B5 mostrou que as credenciais de bucket
+estão em produção, e `lib/storage.ts` ganhou `s3Request` (D45). O caminho
+servidor pode guardar os slides de forma durável.
+
+### Decisão: `@sparticuz/chromium` + `playwright-core`
+
+Verificado na documentação do Vercel e em relatos recentes, não presumido:
+
+| Restrição | Valor | Cabe? |
+|---|---|---|
+| Tamanho da função | 250 MB descomprimido | `@sparticuz/chromium` ≈ 70 MB — **sim** |
+| Memória recomendada | ≥ 1.600 MB | exige configurar a função |
+| Duração | 7 screenshots + espera de fontes ≈ 5–10 s, mais o cold start do Chromium | exige `maxDuration` folgado |
+
+A variante `chromium-min` **foi descartada**: ela tira o binário do pacote e
+baixa um arquivo que você mesmo hospeda a cada instância nova — troca 70 MB de
+pacote por latência de cold start e por mais uma coisa para manter no ar. Só
+valeria se os 250 MB não cabessem, e cabem.
+
+### Por que NÃO implementei agora
+
+Porque B4 nasceu exatamente disto: código de renderização escrito sem nunca
+rodar no ambiente de destino. Trocar `playwright` por `playwright-core` +
+Chromium serverless é uma dependência nova dentro de uma função serverless,
+com cold start, memória e timeout próprios — não dá para afirmar que funciona
+sem um deploy que prove. E o `git push` está bloqueado pelo classificador.
+
+Escrever isso às cegas repetiria o defeito original com um pacote diferente.
+
+### Sequência quando o push estiver liberado
+
+1. `npm i @sparticuz/chromium playwright-core` e remover o import de `playwright`
+2. `carousel-renderer.ts`: `executablePath: await chromium.executablePath()`,
+   `args: chromium.args`, `headless: true`
+3. memória ≥ 1.600 MB e `maxDuration` na rota `/api/marketing/generate`
+4. deploy em **Preview**, gerar um carrossel, conferir os 7 PNGs no bucket
+5. só então tirar o módulo de `indisponivel`
+
+### Decisão comercial que isso levanta (para você)
+
+1.600 MB por ~15 s a cada carrossel tem custo real de execução, e o módulo
+cobra em créditos de IA. Antes de habilitar comercialmente, vale conferir se
+o preço do crédito cobre a geração — é o mesmo tipo de conta de C1, e a
+restrição do escopo é explícita: não habilitar módulo comercialmente antes de
+validar seu funcionamento.
 
 ---
-
 ## B5 · Storage durável — credencial EXISTE, funcionamento NÃO VERIFICADO ⚠️ 🔄
 
 **O registro anterior estava errado.** Dizia que faltava bucket, token e
