@@ -309,6 +309,15 @@ const TRIAL_CARD: PlanDef = {
 export const PLAN_CATALOG: PlanDef[] = [TRIAL_CARD, ...PAID_PLANS];
 
 /** Visão de uma fatura para as telas (datas em ISO, valor em number). */
+/** Linha de uma fatura, para a tela. */
+export interface InvoiceLineView {
+  kind: string;
+  descricao: string;
+  quantidade: number;
+  unitarioCents: number;
+  totalCents: number;
+}
+
 export interface InvoiceView {
   id: string;
   number: string;
@@ -318,6 +327,16 @@ export interface InvoiceView {
   periodStart: string;
   periodEnd: string;
   issuedAt: string;
+  /**
+   * Linhas que explicam o valor. Vazio nas faturas anteriores ao fechamento de
+   * ciclo (troca de plano, histórico antigo) — a tela mostra o total, que para
+   * essas é a verdade, e não finge detalhe que não existe.
+   */
+  lines: InvoiceLineView[];
+  /** Crédito de ciclo anterior consumido por esta fatura, em centavos. */
+  creditoAplicadoCents: number;
+  /** Base do percentual, em centavos. Zero em plano fixo. */
+  vendasElegiveisCents: number;
 }
 
 /** Visão da assinatura para as telas (datas em ISO). */

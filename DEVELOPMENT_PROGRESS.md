@@ -154,6 +154,26 @@ Conferido no staging com `scripts/check-entitlements.mts`, que aponta a
 assinatura para cada uma das seis versões vigentes e compara cota com versão:
 todas concordam, incluindo o `-1` (sem teto) do Enterprise.
 
-### 06/12 · 1.7 Portal do cliente 🔄
+### 06/12 · 1.7 Portal do cliente 🔄 PARCIAL
 
-Em andamento.
+Feito e verificado por typecheck/testes/build, **não verificado no navegador**:
+
+- `lib/endurance/cycle-preview.ts` — projeta a fatura do ciclo em andamento
+  reaproveitando `montarLinhas` do fechamento. Deliberado: prévia com cálculo
+  próprio divergiria da fatura na primeira mudança de regra, e a divergência
+  apareceria como "o sistema mostrou um valor e cobrou outro".
+- `cycle-preview-card.tsx` — mostra as linhas, a base do percentual, o crédito
+  disponível, e diz que é projeção.
+- `InvoiceView` ganhou `lines`, `creditoAplicadoCents` e
+  `vendasElegiveisCents`; `loadBilling` carrega as linhas.
+- Fatura na tabela de histórico abre nas linhas ao clicar. Faturas anteriores ao
+  fechamento (troca de plano) não têm linhas e não abrem — a seta não aparece
+  nelas, e a tela não finge detalhe que não existe.
+
+**Pendente nesta tarefa:** verificação no navegador (preview + screenshot), que
+é o que confirma layout e estado vazio. O build passa e os tipos fecham, mas
+isso não é a mesma coisa.
+
+Sem testes unitários novos: a lógica de cálculo é a do fechamento, já coberta
+por 29 testes. `previaDoCiclo` merece teste próprio para o caso de crédito
+parcial e plano sem percentual.

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { Fragment, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import {
   CreditCard,
@@ -15,6 +15,7 @@ import {
   RefreshCw,
   XCircle,
   Receipt,
+  ChevronRight,
 } from "lucide-react";
 import {
   formatPlanPrice,
@@ -85,6 +86,9 @@ export default function BillingClient({
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [busyPlan, setBusyPlan] = useState<string | null>(null);
+  // Fatura expandida nas linhas. Só faturas de fechamento de ciclo têm linhas;
+  // as antigas (troca de plano) não abrem, e a seta não aparece nelas.
+  const [aberta, setFaturaAberta] = useState<string | null>(null);
   const [msg, setMsg] = useState<{ tone: "ok" | "err"; text: string } | null>(
     null,
   );
@@ -420,6 +424,7 @@ export default function BillingClient({
             <table className="w-full text-sm">
               <thead>
                 <tr className="text-left text-xs uppercase tracking-wider text-slate-400">
+                  <th className="w-8 px-2 py-3" />
                   <th className="px-6 py-3 font-medium">Fatura</th>
                   <th className="px-6 py-3 font-medium">Plano</th>
                   <th className="px-6 py-3 font-medium">Período</th>
@@ -430,7 +435,27 @@ export default function BillingClient({
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-ink-800">
                 {invoices.map((inv) => (
-                  <tr key={inv.id}>
+                  <Fragment key={inv.id}>
+                  <tr
+                    className={
+                      inv.lines.length > 0
+                        ? "cursor-pointer hover:bg-slate-50 dark:hover:bg-ink-800/50"
+                        : ""
+                    }
+                    onClick={() =>
+                      inv.lines.length > 0 &&
+                      setFaturaAberta(aberta === inv.id ? null : inv.id)
+                    }
+                  >
+                    <td className="px-2 py-3 text-slate-400">
+                      {inv.lines.length > 0 && (
+                        <ChevronRight
+                          className={`h-4 w-4 transition-transform ${
+                            aberta === inv.id ? "rotate-90" : ""
+                          }`}
+                        />
+                      )}
+                    </td>
                     <td className="px-6 py-3 font-medium text-slate-700 dark:text-slate-200">
                       {inv.number}
                     </td>
@@ -457,6 +482,40 @@ export default function BillingClient({
                       </span>
                     </td>
                   </tr>
+                  {aberta === inv.id && (
+                    <tr className="bg-slate-50/70 dark:bg-ink-800/30">
+                      <td />
+                      <td colSpan={5} className="px-6 py-4">
+                        <table className="w-full max-w-xl text-sm">
+                          <tbody className="divide-y divide-slate-200 dark:divide-ink-700">
+                            {inv.lines.map((l, i) => (
+                              <tr key={i}>
+                                <td className="py-1.5 pr-4 text-slate-600 dark:text-slate-300">
+                                  {l.descricao}
+                                  {l.quantidade > 1 && (
+                                    <span className="ml-2 text-xs text-slate-400">
+                                      {l.quantidade} ×{" "}
+                                      {BRL.format(l.unitarioCents / 100)}
+                                    </span>
+                                  )}
+                                </td>
+                                <td className="py-1.5 text-right tabular-nums text-slate-700 dark:text-slate-200">
+                                  {BRL.format(l.totalCents / 100)}
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                        {inv.vendasElegiveisCents > 0 && (
+                          <p className="mt-3 text-xs text-slate-500 dark:text-slate-400">
+                            Base do percentual neste ciclo:{" "}
+                            {BRL.format(inv.vendasElegiveisCents / 100)}.
+                          </p>
+                        )}
+                      </td>
+                    </tr>
+                  )}
+                  </Fragment>
                 ))}
               </tbody>
             </table>

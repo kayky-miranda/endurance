@@ -52,6 +52,7 @@ export async function loadBilling(
       where: { organizationId: org },
       orderBy: { issuedAt: "desc" },
       take: 24,
+      include: { lines: { orderBy: { ordem: "asc" } } },
     }),
   ]);
 
@@ -86,6 +87,15 @@ export async function loadBilling(
       periodStart: i.periodStart.toISOString(),
       periodEnd: i.periodEnd.toISOString(),
       issuedAt: i.issuedAt.toISOString(),
+      lines: i.lines.map((l) => ({
+        kind: l.kind,
+        descricao: l.descricao,
+        quantidade: l.quantidade,
+        unitarioCents: l.unitarioCents,
+        totalCents: l.totalCents,
+      })),
+      creditoAplicadoCents: i.creditoAplicadoCents,
+      vendasElegiveisCents: i.vendasElegiveisCents,
     })),
   };
 }
