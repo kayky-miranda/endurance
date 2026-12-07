@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import { precoEmTexto } from "@/lib/endurance/plan-price-text";
 import Link from "next/link";
 import { ArrowLeft, Check, CreditCard, Loader2, Lock } from "lucide-react";
 import { BrandMark } from "@/app/components/BrandMark";
@@ -31,7 +32,16 @@ export default function PagamentoClient({
   emailDoTitular,
   documento,
 }: {
-  plano: { id: string; name: string; priceMonthly: number };
+  plano: {
+    id: string;
+    name: string;
+    /** Parte fixa, em centavos. */
+    mensalidadeCents: number;
+    /** Base points sobre o faturamento. 0 = plano sem parte variável. */
+    percentualBps: number;
+    /** Teto da assinatura, em centavos. 0 = sem teto. */
+    tetoCents: number;
+  };
   diasDeTeste: number;
   emailDoTitular: string;
   documento: string;
@@ -65,10 +75,16 @@ export default function PagamentoClient({
     month: "2-digit",
     year: "numeric",
   });
-  const valor = plano.priceMonthly.toLocaleString("pt-BR", {
-    style: "currency",
-    currency: "BRL",
+  // Formatação pela MESMA função da vitrine e do onboarding. Escrever o
+  // percentual à mão aqui já rendeu "0,%" em vez de "0,5%" — um texto que o
+  // cliente lê no instante anterior a digitar o cartão.
+  const preco = precoEmTexto({
+    forma: plano.percentualBps > 0 ? "hibrido" : "fixo",
+    mensalidadeCents: plano.mensalidadeCents,
+    percentualBps: plano.percentualBps,
+    tetoCents: plano.tetoCents,
   });
+  const valor = preco.principal;
 
   const set =
     (k: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement>) =>
@@ -183,7 +199,24 @@ export default function PagamentoClient({
         </li>
         <li>
           Valor a partir dessa data:{" "}
-          <strong className="text-slate-100">{valor} por mês</strong>.
+          <strong className="text-slate-100">{valor} por mês</strong>
+          {preco.variavel && (
+            <>
+              {" "}
+              <strong className="text-slate-100">
+                {preco.variavel.replace("+ ", "mais ")} do período
+              </strong>
+              {preco.teto && (
+                <>
+                  , com a assinatura limitada a{" "}
+                  <strong className="text-slate-100">
+                    {preco.teto.replace("até ", "")}
+                  </strong>
+                </>
+              )}
+            </>
+          )}
+          .
         </li>
         <li className="text-slate-500">
           Cancele antes de {data} e você não paga nada.

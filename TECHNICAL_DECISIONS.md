@@ -344,3 +344,74 @@ lugar de uma frase num comentário.
 Entre o custo e os 2× é aviso, não erro: pode ser decisão comercial
 deliberada, e o painel não decide no lugar de quem vende. Sem contrato
 cadastrado, não há com o que comparar e não se inventa piso.
+
+---
+
+## D23 · Uma vitrine só, lida do banco, com recuo ao catálogo
+
+`plan-showcase.ts` alimenta `/precos`, o JSON-LD e o onboarding. `plan-store`
+é a mesma fonte que precifica a fatura.
+
+**Por quê.** A vitrine é a OFERTA — a parte com valor jurídico. Enquanto ela
+lia o catálogo TypeScript e a cobrança lia o banco, o visitante via
+"Professional, R$ 149,00", assinava, e era faturado em Flex a R$ 149,90 mais
+0,5% do faturamento.
+
+**O recuo.** Banco vazio *ou indisponível* → catálogo TypeScript. Página de
+preços em branco perde o visitante; desatualizada ainda converte. Hoje o recuo
+é concreto: as migrações do catálogo não estão em produção (B1), `Plan` não
+existe lá, e sem o recuo o build do Next caía ao pré-renderizar a home. A
+origem fica em `PlanoVitrine.origem`, então não é silencioso.
+
+**Plano publicado sem versão vigente é excluído, não recuado:** um card sem
+preço é uma oferta sem preço.
+
+---
+
+## D24 · O percentual aparece ao lado do número grande, nunca em rodapé
+
+Em `/precos`, no onboarding e na tela de confirmação do cartão, a parte
+variável tem o mesmo peso visual da fixa, e o teto vem junto.
+
+**Por quê.** Quem lê "R$ 149,90/mês" e recebe R$ 249,90 porque vendeu
+R$ 20.000 tem razão em reclamar. E o teto acompanha o percentual porque é o
+que torna o percentual aceitável — sem ele o cliente não sabe o pior caso.
+
+Um texto só (`precoEmTexto`) escreve o preço nos três lugares. Escrever à mão
+na tela de pagamento já rendeu **"0,%"** em vez de "0,5%", no instante
+anterior a digitar o cartão.
+
+---
+
+## D25 · A assinatura nasce amarrada à versão vendida
+
+`termosParaContratar` devolve a `PlanVersion` vigente, e `contratarComCartao`
+grava `planVersionId`.
+
+**Por quê.** Sem isso o contrato aponta para lugar nenhum e a cobrança recai
+no catálogo TypeScript, onde Flex não existe — o cliente pagaria R$ 149,90 e o
+portal diria "Plano atual: Teste, grátis" (D16). É também o que faz um
+reajuste futuro não alcançar quem já assinou.
+
+`termosParaContratarComRecuo` existe para ambiente sem catálogo no banco
+(instalação nova, teste, janela entre deploy e seed) e devolve
+`planVersionId` nulo — quem grava precisa aceitar isso.
+
+---
+
+## D26 · Promessas públicas corrigidas para o que o produto faz
+
+`/precos` e `/termos` diziam **"7 dias gratuitos, sem cartão de crédito"** e
+**"cobrança mensal ou anual com 2 meses de bonificação"**.
+
+Nenhuma das duas é verdade: o cadastro exige cartão no passo 5, e não existe
+cobrança anual em lugar nenhum do código. A primeira contradiz o fluxo que o
+visitante encontra minutos depois; a segunda estava nos **Termos de Uso**.
+
+Reescritas para o que o sistema faz: cartão no cadastro, nada cobrado nos 7
+dias, cancelamento até o 7º dia sem cobrança, mensal apenas, e menção
+explícita à participação no faturamento com teto.
+
+**Para o dono do produto:** a correção foi de FATO, para parar de prometer o
+que não se entrega. Se a intenção comercial era mesmo trial sem cartão ou
+plano anual, o conserto é no produto, não no texto.

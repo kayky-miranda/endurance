@@ -20,12 +20,12 @@ export default async function PlanoPage() {
   if (estado.pendente === null) redirect(`/espaco/${session.slug}`);
   if (estado.pendente === "pagamento") redirect(ROTA_DA_ETAPA.pagamento);
 
-  const planos = planosContrataveis().map((p) => ({
+  const planos = (await planosContrataveis()).map((p) => ({
     id: p.id,
     name: p.name,
-    priceMonthly: p.priceMonthly as number,
     description: p.description,
-    features: p.features,
+    preco: p.preco,
+    destaques: p.destaques,
     seats: p.seats,
     featured: p.featured,
   }));

@@ -2,20 +2,26 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Check, Sparkles, MessageCircle } from "lucide-react";
 import { BrandMark } from "@/app/components/BrandMark";
-import { PLAN_CATALOG } from "@/lib/endurance/billing";
+import { vitrineDePlanos } from "@/lib/endurance/plan-showcase";
+import {
+  precoEmTexto,
+  usuariosEmTexto,
+} from "@/lib/endurance/plan-price-text";
 import { SoftwareJsonLd } from "../json-ld";
+
+// Os preços vêm do banco: um build estático serviria a tabela do dia do
+// deploy, que é exatamente o que a etapa 1.8 passou a permitir mudar sem
+// deploy.
+export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
   title: "Planos e preços — ENDURANCE",
   description:
-    "Escolha o plano que cabe na sua operação. Trial de 7 dias, sem cartão de crédito. Cancele quando quiser.",
+    "Escolha o plano que cabe na sua operação. 7 dias grátis, nada cobrado até o fim do teste. Cancele quando quiser.",
 };
 
-function formatBRL(n: number): string {
-  return n.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
-}
-
-export default function PrecosPage() {
+export default async function PrecosPage() {
+  const planos = await vitrineDePlanos();
   return (
     <div className="min-h-screen bg-ink-950 text-slate-200">
       <SoftwareJsonLd />
@@ -49,19 +55,25 @@ export default function PrecosPage() {
 
       <section className="mx-auto max-w-6xl px-5 pt-16 pb-10 text-center">
         <span className="inline-flex items-center gap-1.5 rounded-full border border-brand-500/30 bg-brand-500/10 px-3 py-1 text-xs font-semibold text-brand-300">
-          <Sparkles className="h-3 w-3" />7 dias grátis · sem cartão
+          <Sparkles className="h-3 w-3" />7 dias grátis · nada cobrado hoje
         </span>
         <h1 className="mt-5 text-4xl font-bold tracking-tight text-white sm:text-5xl">
           Planos que crescem com a sua empresa
         </h1>
         <p className="mx-auto mt-3 max-w-2xl text-base text-slate-400">
-          Comece sem custo. Pague mensal ou anual com 2 meses de bonificação.
-          Troque de plano a qualquer momento e cancele quando quiser.
+          Comece sem custo. Cobrança mensal, trocável a qualquer momento, e
+          você cancela quando quiser.
         </p>
       </section>
 
-      <section className="mx-auto grid max-w-6xl gap-5 px-5 pb-16 sm:grid-cols-2 lg:grid-cols-4">
-        {PLAN_CATALOG.map((plan) => (
+      <section
+        className={`mx-auto grid max-w-6xl gap-5 px-5 pb-16 sm:grid-cols-2 ${
+          planos.length >= 4 ? "lg:grid-cols-4" : "lg:grid-cols-3"
+        }`}
+      >
+        {planos.map((plan) => {
+          const preco = precoEmTexto(plan.preco);
+          return (
           <div
             key={plan.id}
             className={`relative flex flex-col rounded-2xl border p-6 ${
@@ -80,32 +92,34 @@ export default function PrecosPage() {
               {plan.description}
             </p>
             <div className="mt-4">
-              {plan.priceMonthly === null ? (
-                <p className="text-2xl font-bold text-white">Sob consulta</p>
-              ) : plan.priceMonthly === 0 ? (
-                <p className="text-2xl font-bold text-white">
-                  Grátis
+              <p className="text-2xl font-bold text-white">
+                {preco.principal}
+                {preco.sufixo && (
                   <span className="ml-1 text-sm font-normal text-slate-500">
-                    por 7 dias
+                    {preco.sufixo}
                   </span>
+                )}
+              </p>
+              {/* O percentual fica AO LADO do número grande, nunca em nota de
+                  rodapé: quem lê "R$ 149,90/mês" e recebe R$ 249,90 porque
+                  vendeu R$ 20.000 tem razão em reclamar. */}
+              {preco.variavel && (
+                <p className="mt-1 text-sm font-semibold text-brand-300">
+                  {preco.variavel}
                 </p>
-              ) : (
-                <p className="text-2xl font-bold text-white">
-                  {formatBRL(plan.priceMonthly)}
-                  <span className="ml-1 text-sm font-normal text-slate-500">
-                    /mês
-                  </span>
+              )}
+              {preco.teto && (
+                <p className="mt-1 text-xs text-slate-400">
+                  Assinatura limitada a {preco.teto.replace("até ", "")}
                 </p>
               )}
             </div>
             <p className="mt-2 text-xs text-slate-500">
-              {plan.seats === 0
-                ? "Usuários ilimitados"
-                : `Até ${plan.seats} usuários`}
+              {usuariosEmTexto(plan.seats)}
             </p>
 
             <ul className="mt-5 flex-1 space-y-2 text-xs text-slate-300">
-              {plan.features.map((f) => (
+              {plan.destaques.map((f) => (
                 <li key={f} className="flex items-start gap-2">
                   <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-brand-400" />
                   <span>{f}</span>
@@ -138,7 +152,8 @@ export default function PrecosPage() {
               )}
             </div>
           </div>
-        ))}
+          );
+        })}
       </section>
 
       <section className="border-t border-ink-800 bg-ink-900/30 py-12">
@@ -152,8 +167,12 @@ export default function PrecosPage() {
                 Preciso de cartão pra começar?
               </h3>
               <p className="mt-1 text-slate-400">
-                Não. O trial de 7 dias é totalmente gratuito e não pede cartão.
-                Você só decide pagar se quiser continuar depois.
+                Sim, o cartão é informado no cadastro — mas{" "}
+                <strong className="text-slate-200">
+                  nada é cobrado nos 7 primeiros dias
+                </strong>
+                . A primeira cobrança só acontece no 8º dia. Cancele antes e
+                você não paga nada.
               </p>
             </div>
             <div>

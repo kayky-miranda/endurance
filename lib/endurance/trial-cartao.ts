@@ -1,7 +1,8 @@
 import "server-only";
 import { prisma } from "@/lib/db";
 import { logger } from "@/lib/logger";
-import { TRIAL_DAYS, planById, primeiraCobrancaEm } from "./billing";
+import { TRIAL_DAYS, primeiraCobrancaEm } from "./billing";
+import { termosParaContratarComRecuo } from "./plan-contract";
 import { resolveBillingProvider, type CardInput } from "./billing-provider";
 import { isValidBillingDocument, onlyDigits } from "./billing-document";
 
@@ -65,9 +66,12 @@ export async function contratarComCartao(
   // O plano vem do que foi escolhido na etapa anterior, nunca do cliente nesta
   // chamada: aceitar o id aqui deixaria alguém contratar o plano caro pagando
   // o barato.
-  const plano = sub?.pendingPlan ? planById(sub.pendingPlan) : undefined;
-  if (!plano?.priceMonthly || plano.contactSales)
+  const contrato = sub?.pendingPlan
+    ? await termosParaContratarComRecuo(sub.pendingPlan)
+    : null;
+  if (!contrato || contrato.recorrenteCents <= 0)
     return { ok: false, error: "Escolha um plano antes de informar o cartão." };
+  const plano = contrato.termos;
 
   const doc = cartao.holderCpfCnpj || sub?.billingDocument || fiscal?.cnpj || "";
   if (!isValidBillingDocument(doc))
@@ -93,10 +97,14 @@ export async function contratarComCartao(
       });
   }
 
+  // O gateway recebe só a parte FIXA. Num plano híbrido o percentual sobre o
+  // faturamento é calculado no fechamento e aparece na fatura do cliente, mas
+  // ainda não tem caminho de cobrança automática — depende da etapa 1.9,
+  // parada por credencial. Ver BLOCKERS B9.
   const criada = await provider.createSubscription({
     orgId,
-    planId: plano.id,
-    valueMonthly: plano.priceMonthly,
+    planId: plano.planId,
+    valueMonthly: contrato.recorrenteCents / 100,
     customer: {
       name: org?.name ?? "Cliente ENDURANCE",
       email: contatoEmail,
@@ -136,9 +144,14 @@ export async function contratarComCartao(
   await prisma.subscription.update({
     where: { organizationId: orgId },
     data: {
-      plan: plano.id,
+      plan: plano.planId,
+      // A assinatura nasce amarrada à VERSÃO vendida. Sem isto o contrato
+      // aponta para lugar nenhum e a cobrança recai no catálogo TypeScript,
+      // onde Flex não existe — o cliente pagaria R$ 149,90 e o portal diria
+      // "Plano atual: Teste, grátis" (D16).
+      planVersionId: plano.planVersionId,
       status: "trialing",
-      seats: plano.seats,
+      seats: plano.entitlements.seats,
       trialEndsAt: fimDoTeste,
       currentPeriodStart: agora,
       currentPeriodEnd: fimDoTeste,
@@ -159,7 +172,9 @@ export async function contratarComCartao(
 
   logger.info("Cadastro concluído com cartão", {
     orgId,
-    plano: plano.id,
+    plano: plano.planId,
+    versao: plano.versao,
+    parteVariavel: contrato.temParteVariavel,
     trialEndsAt: fimDoTeste.toISOString(),
   });
 
@@ -168,7 +183,7 @@ export async function contratarComCartao(
     slug: org?.slug,
     trialEndsAt: fimDoTeste,
     primeiraCobrancaEm: fimDoTeste,
-    valorMensal: plano.priceMonthly,
+    valorMensal: contrato.recorrenteCents / 100,
     cardBrand: criada.cardBrand,
     cardLast4: criada.cardLast4,
   };

@@ -1,4 +1,4 @@
-import { PLAN_CATALOG } from "@/lib/endurance/billing";
+import { vitrineDePlanos } from "@/lib/endurance/plan-showcase";
 
 const BASE = process.env.APP_URL || "https://endurance.com.br";
 
@@ -7,7 +7,12 @@ const BASE = process.env.APP_URL || "https://endurance.com.br";
  * ENDURANCE é um SaaS empresarial pago em BRL. Vai no <head> da landing
  * e da /precos via <script>. Não é exibido para o usuário.
  */
-export function SoftwareJsonLd() {
+export async function SoftwareJsonLd() {
+  // Mesma fonte da tabela de preços e da fatura. O JSON-LD é a oferta que o
+  // Google indexa e mostra no resultado de busca: deixá-lo no catálogo
+  // TypeScript faria o buscador anunciar um preço que o site não pratica
+  // mais — e ninguém perceberia, porque nada no app renderiza isto.
+  const planos = await vitrineDePlanos();
   const data = {
     "@context": "https://schema.org",
     "@type": "SoftwareApplication",
@@ -23,23 +28,32 @@ export function SoftwareJsonLd() {
       name: "ENDURANCE",
       url: BASE,
     },
-    offers: PLAN_CATALOG.filter(
-      (p) => p.priceMonthly !== null && p.priceMonthly > 0,
-    ).map((p) => ({
-      "@type": "Offer",
-      name: p.name,
-      price: p.priceMonthly,
-      priceCurrency: "BRL",
-      priceSpecification: {
-        "@type": "UnitPriceSpecification",
-        price: p.priceMonthly,
-        priceCurrency: "BRL",
-        unitText: "MES",
-        billingIncrement: 1,
-      },
-      url: `${BASE}/precos`,
-      availability: "https://schema.org/InStock",
-    })),
+    // Só planos com mensalidade fixa e sem "fale com vendas". Um plano
+    // híbrido anunciado como "R$ 149,90" num resultado de busca seria uma
+    // oferta incompleta: o schema.org não tem como expressar "mais 0,5% do
+    // faturamento", e metade do preço é pior que preço nenhum.
+    offers: planos
+      .filter(
+        (p) => p.preco.forma === "fixo" && p.preco.mensalidadeCents > 0,
+      )
+      .map((p) => {
+        const reais = p.preco.mensalidadeCents / 100;
+        return {
+          "@type": "Offer",
+          name: p.name,
+          price: reais,
+          priceCurrency: "BRL",
+          priceSpecification: {
+            "@type": "UnitPriceSpecification",
+            price: reais,
+            priceCurrency: "BRL",
+            unitText: "MES",
+            billingIncrement: 1,
+          },
+          url: `${BASE}/precos`,
+          availability: "https://schema.org/InStock",
+        };
+      }),
     aggregateRating: undefined, // ative quando tiver avaliações reais
   };
 

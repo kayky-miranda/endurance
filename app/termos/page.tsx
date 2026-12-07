@@ -51,12 +51,16 @@ export default function TermosPage() {
       <h2>3. Planos e cobrança</h2>
       <ul>
         <li>
-          <strong>Trial</strong>: 7 dias gratuitos, sem cartão de crédito.
-          Acesso completo aos módulos contratados.
+          <strong>Trial</strong>: 7 dias gratuitos, com acesso completo aos
+          módulos contratados. O cartão é informado no cadastro e nada é
+          cobrado durante o período de teste; o cancelamento até o 7º dia não
+          gera cobrança alguma.
         </li>
         <li>
-          <strong>Planos pagos</strong>: cobrança recorrente mensal ou anual,
-          conforme escolhido no cadastro.
+          <strong>Planos pagos</strong>: cobrança recorrente mensal. Planos
+          com participação no faturamento cobram, além da mensalidade, o
+          percentual informado na página de preços sobre as vendas do ciclo,
+          respeitado o teto do plano.
         </li>
         <li>
           Faturas são emitidas pelo ciclo contratado. Atrasos podem suspender o

@@ -1,6 +1,6 @@
 import "server-only";
 import { prisma } from "@/lib/db";
-import { planById, type PlanId } from "./billing";
+import { termosParaContratarComRecuo } from "./plan-contract";
 
 /**
  * Onde o cadastro parou.
@@ -26,8 +26,16 @@ export type EtapaPendente = "plano" | "pagamento";
 export interface EstadoDoCadastro {
   /** Null quando não falta nada: a conta pode entrar. */
   pendente: EtapaPendente | null;
-  /** Plano escolhido na etapa 2, quando já houve escolha. */
-  planoEscolhido: PlanId | null;
+  /**
+   * Plano escolhido na etapa 2, quando já houve escolha.
+   *
+   * Passou de `PlanId` (a união fechada do catálogo TypeScript) para
+   * `string`: os planos agora vêm do banco e "flex" não é um `PlanId`.
+   * Manter o tipo fechado obrigaria a converter com `asPlanId`, que
+   * normaliza desconhecido para "starter" — o defeito da D5/D16, aqui no
+   * meio do cadastro.
+   */
+  planoEscolhido: string | null;
 }
 
 /** Para onde mandar quem ainda não terminou. */
@@ -49,27 +57,33 @@ export async function estadoDoCadastro(
   if (sub.status !== "incomplete")
     return { pendente: null, planoEscolhido: null };
 
-  // Plano precisa continuar existindo e sendo contratável. Se o catálogo
-  // mudar entre a escolha e o pagamento, o cliente volta a escolher em vez de
-  // pagar por algo que saiu do ar.
-  const plano = sub.pendingPlan ? planById(sub.pendingPlan) : undefined;
-  const valido = Boolean(plano && plano.priceMonthly && !plano.contactSales);
+  // Plano precisa continuar existindo e sendo contratável AGORA. Com o
+  // catálogo no banco isto deixou de ser hipotético: um administrador pode
+  // aposentar um plano entre a escolha e o pagamento, e o cliente tem de
+  // voltar a escolher em vez de pagar por uma oferta que saiu do ar.
+  const contrato = sub.pendingPlan
+    ? await termosParaContratarComRecuo(sub.pendingPlan)
+    : null;
 
   return {
-    pendente: valido ? "pagamento" : "plano",
-    planoEscolhido: valido ? (plano!.id as PlanId) : null,
+    pendente: contrato ? "pagamento" : "plano",
+    planoEscolhido: contrato ? contrato.termos.planId : null,
   };
 }
 
-/** Planos que o cliente pode contratar sozinho na etapa de escolha. */
-export function planosContrataveis() {
-  // O card "Teste" não entra: os 7 dias grátis não são um plano, são uma
-  // condição do plano escolhido. Oferecê-lo como opção faria o cliente
-  // escolher "Teste" e depois descobrir que precisa escolher de novo.
-  return ["professional", "business", "enterprise"]
-    .map((id) => planById(id))
-    .filter(
-      (p): p is NonNullable<typeof p> =>
-        Boolean(p && p.priceMonthly && !p.contactSales),
-    );
+/**
+ * Planos que o cliente pode contratar sozinho na etapa de escolha.
+ *
+ * Vem da vitrine, não de uma lista fixa de ids. A lista fixa
+ * (`["professional", "business", "enterprise"]`) era o motivo de um plano
+ * novo no banco não aparecer no cadastro por mais que estivesse publicado.
+ *
+ * O "Teste" não entra, e isso continua valendo: os 7 dias grátis são
+ * condição do plano escolhido, não um plano — oferecê-lo como quarta opção
+ * faria o cliente escolher e depois descobrir que precisa escolher de novo.
+ * A vitrine já o exclui.
+ */
+export async function planosContrataveis() {
+  const { planosAutoContrataveis } = await import("./plan-showcase");
+  return planosAutoContrataveis();
 }

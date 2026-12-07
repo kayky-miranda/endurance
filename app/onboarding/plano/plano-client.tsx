@@ -6,13 +6,15 @@ import { ArrowRight, Check, Loader2 } from "lucide-react";
 import { BrandMark } from "@/app/components/BrandMark";
 import { Progress } from "../signup-client";
 import { escolherPlanoAction } from "../contratacao-actions";
+import { precoEmTexto } from "@/lib/endurance/plan-price-text";
+import type { PrecoVitrine } from "@/lib/endurance/plan-showcase-types";
 
 interface PlanoView {
   id: string;
   name: string;
-  priceMonthly: number;
   description: string;
-  features: string[];
+  preco: PrecoVitrine;
+  destaques: string[];
   seats: number;
   featured: boolean;
 }
@@ -89,6 +91,7 @@ export default function PlanoClient({
       <div className="mt-8 grid gap-4 md:grid-cols-3">
         {planos.map((p) => {
           const carregando = pendente && escolhido === p.id;
+          const preco = precoEmTexto(p.preco);
           return (
             <article
               key={p.id}
@@ -110,19 +113,33 @@ export default function PlanoClient({
 
               <p className="mt-4 flex items-baseline gap-1">
                 <span className="text-3xl font-bold tracking-tight text-slate-100">
-                  {p.priceMonthly.toLocaleString("pt-BR", {
-                    style: "currency",
-                    currency: "BRL",
-                  })}
+                  {preco.principal}
                 </span>
-                <span className="text-sm text-slate-500">/mês</span>
+                {preco.sufixo && (
+                  <span className="text-sm text-slate-500">
+                    {preco.sufixo}
+                  </span>
+                )}
               </p>
+              {/* A parte variável fica no card, do mesmo tamanho da fixa.
+                  Enterrá-la num rodapé é como o cliente assina achando que
+                  paga R$ 149,90 e recebe R$ 249,90 no primeiro mês bom. */}
+              {preco.variavel && (
+                <p className="mt-1 text-sm font-semibold text-brand-300">
+                  {preco.variavel}
+                </p>
+              )}
+              {preco.teto && (
+                <p className="mt-0.5 text-[11px] text-slate-400">
+                  Assinatura limitada a {preco.teto.replace("até ", "")}
+                </p>
+              )}
               <p className="mt-1 text-[11px] text-slate-500">
                 a partir de {data}
               </p>
 
               <ul className="mt-4 flex-1 space-y-2">
-                {p.features.map((f) => (
+                {p.destaques.map((f) => (
                   <li key={f} className="flex gap-2 text-xs text-slate-300">
                     <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-brand-400" />
                     <span>{f}</span>

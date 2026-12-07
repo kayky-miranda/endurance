@@ -1,6 +1,7 @@
 "use server";
 
 import { prisma } from "@/lib/db";
+import { termosParaContratarComRecuo } from "@/lib/endurance/plan-contract";
 import { getSession } from "@/lib/auth";
 import { logger } from "@/lib/logger";
 import { hit, clientIp } from "@/lib/rate-limit";
@@ -25,10 +26,11 @@ export async function escolherPlanoAction(planId: string): Promise<R> {
   const session = await getSession();
   if (!session) return { ok: false, error: "Sessão expirada. Entre de novo." };
 
-  // Valida contra o catálogo do servidor: o id vem do cliente, e sem isto
-  // daria para mandar um plano que não existe — ou um de preço zero.
-  const plano = planById(planId);
-  if (!plano?.priceMonthly || plano.contactSales)
+  // Valida contra a VITRINE do servidor, que é a oferta pública: o id vem do
+  // cliente, e sem isto daria para mandar um plano que não existe, um em
+  // rascunho, um aposentado ou um de preço zero.
+  const contrato = await termosParaContratarComRecuo(planId);
+  if (!contrato)
     return { ok: false, error: "Plano indisponível para contratação." };
 
   const sub = await prisma.subscription.findUnique({
@@ -45,7 +47,7 @@ export async function escolherPlanoAction(planId: string): Promise<R> {
 
   await prisma.subscription.update({
     where: { organizationId: session.org },
-    data: { pendingPlan: plano.id },
+    data: { pendingPlan: contrato.termos.planId },
   });
 
   return { ok: true };

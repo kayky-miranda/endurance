@@ -40,7 +40,7 @@ consumia crédito sem entregar). Refund de crédito no caminho de falha.
 | 1.7 | Portal do cliente (fatura, consumo, plano) | ✅ | 1.4 |
 | 1.8 | Painel administrativo (planos, versões, faturas) | ✅ | 1.2, 1.4 |
 | 1.9 | Homologação Asaas (cobrança da fatura detalhada) | ⛔ | 1.4 · credencial |
-| 1.10 | Landing e onboarding com os planos novos | 🔄 | 1.2 |
+| 1.10 | Landing e onboarding com os planos novos | 🔶 | 1.2 |
 | 1.11 | Migração de XML para R2 + storage durável | ⬜ | credencial |
 | 1.12 | Redis (rate limit global) e Sentry | ⬜ | credencial |
 | 1.13 | Backup diário + ensaio de restore | ⬜ | autorização |

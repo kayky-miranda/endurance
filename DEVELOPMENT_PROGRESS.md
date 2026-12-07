@@ -7,8 +7,8 @@ linha ⬜ de `DEVELOPMENT_PLAN.md`.
 
 - **Branch:** `cartao-antes-do-teste`
 - **Último commit:** ver `git log -1`
-- **Baseline verde:** 909 testes, 90 arquivos, typecheck limpo, build ok
-- **Em andamento:** 1.10 — landing e onboarding com os planos novos
+- **Baseline verde:** 940 testes, 92 arquivos, typecheck limpo, build ok
+- **Em andamento:** 1.10 parcial — falta a troca de plano DENTRO do app (T4)
 - **Parada por falta de credencial:** 1.9 (Asaas), 1.11 (R2), 1.12 (Redis/Sentry)
 - **Ambiente usado:** apenas staging. Produção não foi tocada (ver `BLOCKERS.md` B1)
 
@@ -238,9 +238,44 @@ Depende de credencial de homologação do Asaas, que não está no ambiente. Nã
 é trabalho que se adiante sem ela: o ponto da etapa é justamente provar o
 comportamento contra o provedor. Seguindo para 1.10, que é independente.
 
-### 06/12 · 1.10 Landing e onboarding com os planos novos 🔄
+### 07/12 · 1.10 Funil de aquisição no catálogo do banco ✅ parcial
+`plan-showcase.ts` · `plan-price-text.ts` · `plan-contract.ts`
+31 testes · verificado no navegador contra o staging
 
-Em andamento. A pendência conhecida vem de 1.7: o comparativo "Escolha seu
-plano" (e a página /precos, e o onboarding) ainda listam o catálogo
-TypeScript — Teste, Professional, Business, Enterprise — enquanto a cobrança
-já roda por Flex, Growth e Scale vindos do banco.
+Convertido: `/precos`, o JSON-LD (landing e /precos), a escolha de plano no
+onboarding, a tela de confirmação do cartão e a contratação
+(`escolherPlanoAction`, `estadoDoCadastro`, `contratarComCartao`).
+
+**A assinatura passa a nascer com `planVersionId`** (D25). Sem isso o
+contrato apontava para lugar nenhum e a cobrança recaía no catálogo
+TypeScript, onde Flex não existe.
+
+**Não convertido, de propósito:** a troca de plano dentro do app (T4). Ela
+mexe no caminho de promoção de contrato de quem já paga — `pendingPlan`,
+`applyGatewayEvent`, cancelamento da assinatura anterior no gateway. Meter
+metade disso no mesmo passo era o jeito de quebrar cobrança de cliente ativo.
+
+**Verificação no navegador** encontrou **três problemas**:
+
+1. **A tela de pagamento quebrava com "Algo deu errado"** logo depois de o
+   cliente escolher o plano: `planById("flex")!` é `undefined`, e o `!`
+   escondia. Aconteceria com todo cliente novo.
+2. **"0,%" em vez de "0,5%"** na última tela antes do cartão — eu havia
+   reescrito a formatação à mão em vez de usar `precoEmTexto`. Agora usa.
+3. **Duas promessas públicas falsas**, uma delas nos Termos de Uso: "7 dias
+   gratuitos, sem cartão de crédito" (o cadastro exige cartão no passo 5) e
+   "cobrança mensal ou anual com 2 meses de bonificação" (não existe cobrança
+   anual em lugar nenhum do código). Corrigidas para o que o produto faz — ver
+   D26, que registra isto como decisão para o dono revisar.
+
+**Conferido na tela.** `/precos` com Flex, Growth e Scale do banco, o
+híbrido escrito por inteiro: "R$ 149,90/mês · + 0,5% do faturamento ·
+Assinatura limitada a R$ 599,90/mês". JSON-LD oferecendo só Growth e Scale —
+o schema.org não expressa "mais 0,5% do faturamento", e meio preço é pior que
+preço nenhum. Onboarding com os três cards e o percentual no mesmo peso do
+fixo. Escolher Flex avança para o pagamento, que mostra "R$ 149,90 por mês
+mais 0,5% do faturamento do período, com a assinatura limitada a R$ 599,90".
+Assinatura do staging restaurada ao estado original.
+
+**A home continua estática**, com `revalidate = 300`: o JSON-LD anuncia
+preço, e preço agora muda sem deploy.

@@ -1,7 +1,8 @@
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/db";
 import { getSession } from "@/lib/auth";
-import { TRIAL_DAYS, planById } from "@/lib/endurance/billing";
+import { TRIAL_DAYS } from "@/lib/endurance/billing";
+import { termosParaContratarComRecuo } from "@/lib/endurance/plan-contract";
 import {
   estadoDoCadastro,
   ROTA_DA_ETAPA,
@@ -19,7 +20,12 @@ export default async function PagamentoPage() {
   // Sem plano escolhido não há preço para mostrar nem o que contratar.
   if (estado.pendente === "plano") redirect(ROTA_DA_ETAPA.plano);
 
-  const plano = planById(estado.planoEscolhido!)!;
+  // Pelos termos contratados, não por `planById`: o catálogo TypeScript não
+  // conhece "flex", e o `!` escondia isso — a tela quebrava com "Algo deu
+  // errado" logo depois de o cliente escolher o plano. Pego na verificação
+  // no navegador.
+  const contrato = await termosParaContratarComRecuo(estado.planoEscolhido!);
+  if (!contrato) redirect(ROTA_DA_ETAPA.plano);
 
   // O documento pode já ter sido informado no cadastro fiscal; quando existe,
   // o campo vem preenchido em vez de pedir de novo.
@@ -37,9 +43,13 @@ export default async function PagamentoPage() {
   return (
     <PagamentoClient
       plano={{
-        id: plano.id,
-        name: plano.name,
-        priceMonthly: plano.priceMonthly as number,
+        id: contrato.termos.planId,
+        name: contrato.termos.planName,
+        mensalidadeCents: contrato.recorrenteCents,
+        // A última tela antes do cartão é onde o percentual MAIS precisa
+        // aparecer: depois dela o cliente já contratou.
+        percentualBps: contrato.termos.condicoes.percentualBps,
+        tetoCents: contrato.termos.condicoes.tetoCents,
       }}
       diasDeTeste={TRIAL_DAYS}
       emailDoTitular={session.email}

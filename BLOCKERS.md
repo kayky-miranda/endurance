@@ -176,3 +176,43 @@ contratação, troca de plano e seed gravam só `Subscription.plan` (o slug).
 troca — e então a relação vira verdade —, ou removê-lo do schema para não
 oferecer um caminho que mente. Enquanto nenhuma das duas for feita, qualquer
 código novo que use `Plan.subscriptions` vai repetir o mesmo erro.
+
+---
+
+## B9 · Plano híbrido: a parte variável não é cobrada automaticamente ⚠️
+
+A assinatura recorrente do gateway carrega **um valor fixo**
+(`createSubscription({ valueMonthly })`). No Flex, a mensalidade de R$ 149,90
+vai para o Asaas; os 0,5% sobre o faturamento são calculados no fechamento,
+entram na fatura e aparecem para o cliente — **mas ninguém cobra**.
+
+**Efeito.** Todo cliente no Flex é subcobrado na parte variável. O cliente não
+é prejudicado; a receita é. E é invisível: a fatura existe e está certa, só
+não vira cobrança.
+
+**Está exposto no código** em `TermosContratacao.temParteVariavel`, para que
+nenhum caminho novo de contratação possa ignorá-lo por descuido.
+
+**O que destrava.** A etapa 1.9 (homologação Asaas da fatura detalhada), que
+depende da credencial de homologação. Enquanto isso, vender Flex é uma
+decisão comercial consciente: a diferença fica a receber.
+
+---
+
+## T4 · O comparativo DENTRO do app ainda lê o catálogo TypeScript
+
+`/espaco/[slug]/assinatura` → "Escolha seu plano" continua montado sobre
+`PLAN_CATALOG`, e a troca de plano (`changePlanAction` →
+`createExternalSubscription`) valida com `planById`.
+
+**Por que não foi junto.** A etapa 1.10 converteu o funil de AQUISIÇÃO
+(`/precos`, JSON-LD, onboarding), onde a divergência entre vitrine e cobrança
+custa credibilidade e dinheiro na entrada. A troca de plano mexe no caminho de
+promoção de contrato de quem JÁ PAGA (`applyGatewayEvent`, `pendingPlan`,
+cancelamento da assinatura anterior no gateway) — é uma unidade de trabalho
+própria, e meter metade dela no mesmo passo era o jeito de quebrar cobrança de
+cliente ativo.
+
+**Efeito hoje.** Um cliente no Flex abre a tela de assinatura e vê
+Teste/Professional/Business/Enterprise como opções de troca. O cartão "Plano
+atual" e a prévia já mostram o plano certo (D16); o comparativo, não.

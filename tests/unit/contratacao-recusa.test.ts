@@ -18,6 +18,10 @@ const { prisma, provider } = vi.hoisted(() => ({
     organization: { findUnique: vi.fn() },
     subscription: { findUnique: vi.fn(), update: vi.fn() },
     fiscalConfig: { findUnique: vi.fn() },
+    // A contratação passa pela vitrine (`planosPublicados`). Banco sem
+    // catálogo = recuo ao catálogo TypeScript, que é o caminho que estes
+    // testes exercitam: eles contratam "professional".
+    plan: { findMany: vi.fn().mockResolvedValue([]) },
   },
   provider: {
     id: "asaas",
