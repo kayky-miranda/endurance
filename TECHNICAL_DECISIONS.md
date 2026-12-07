@@ -625,3 +625,26 @@ faria o ensaio conferir a origem contra ela mesma, o que passa sempre.
 `DATABASE_URL` para isso: o Prisma carrega o `.env` sozinho, e num repositório
 cujo `.env` é o de produção a comparação sairia contra produção sem ninguém
 ter pedido. São só `count(*)` — mas "sem ninguém ter pedido" é o que importa.
+
+
+---
+
+## D35 · O health check diz de ONDE vem o catálogo
+
+`/api/health` passou a responder, além de `db`, um campo `catalogo`.
+
+**Por que existe.** A vitrine cai no catálogo TypeScript quando o banco não
+responde pelo catálogo, e cai **em silêncio** — isso é deliberado (D23: a
+página de preços no ar vale mais que um erro). O efeito colateral é que, de
+fora, "catálogo do banco" e "recuo ao código" são indistinguíveis: `/precos`
+responde 200 nos dois casos, com preços diferentes.
+
+**Não é hipótese.** Em 07/12/2026, com as 7 migrações aplicadas em produção,
+o seed confirmado e `check-catalogo.mts` dando 0 falhas contra o banco de
+produção, a produção serviu os planos **legados** em `/precos` — sem um único
+erro visível em lugar nenhum. A investigação levou meia hora e passou por
+cache, commit errado, branch errada e RLS antes de chegar perto.
+
+**Nível `info`, nunca `down`.** Recuo é degradação, não queda; marcar como
+`down` faria o monitor de uptime externo acusar incidente de um site que está
+de pé e vendendo.

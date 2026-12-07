@@ -13,11 +13,15 @@ export async function GET() {
   const start = Date.now();
   const report = await getHealthReport();
   const db = report.checks.find((c) => c.key === "database");
+  const catalogo = report.checks.find((c) => c.key === "catalogo");
 
   return NextResponse.json(
     {
       status: report.ok ? "ok" : "degraded",
       db: { ok: db?.level === "ok", latencyMs: db?.latencyMs ?? -1 },
+      // De fora, catálogo do banco e recuo ao TypeScript são indistinguíveis:
+      // /precos responde 200 nos dois. Aqui não.
+      catalogo: catalogo?.detail ?? "desconhecido",
       uptimeSec: report.uptimeSec,
       version: report.version,
       responseMs: Date.now() - start,

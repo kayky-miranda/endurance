@@ -50,6 +50,50 @@ async function checkDatabase(): Promise<HealthCheck> {
   }
 }
 
+/**
+ * O catálogo comercial está vindo do BANCO ou do recuo em TypeScript?
+ *
+ * A vitrine cai no catálogo TypeScript quando o banco não responde pelo
+ * catálogo, e cai **em silêncio**, de propósito: a página de preços no ar
+ * vale mais que um erro. O preço que o visitante vê, porém, passa a ser o do
+ * código, não o que o painel publica — e de fora as duas situações são
+ * indistinguíveis, porque `/precos` responde 200 nas duas.
+ *
+ * Isto aconteceu de verdade: migração e seed aplicados, catálogo correto no
+ * banco conferido por script, e a produção servindo os planos antigos sem
+ * um único erro visível. Levou meia hora de investigação às cegas para
+ * suspeitar da coisa certa. Daqui em diante a resposta é uma requisição.
+ *
+ * Nível `info`, nunca `down`: o recuo é degradação, não queda, e marcar
+ * como `down` faria o monitor de uptime acusar incidente de um site que
+ * está de pé.
+ */
+async function checkCatalogo(): Promise<HealthCheck> {
+  try {
+    const n = await prisma.plan.count({ where: { status: "active" } });
+    return {
+      key: "catalogo",
+      label: "Catálogo comercial",
+      level: n > 0 ? "ok" : "info",
+      detail:
+        n > 0
+          ? `Do banco · ${n} plano(s) publicado(s)`
+          : "Banco sem plano publicado — a vitrine usa o catálogo do código",
+    };
+  } catch (e) {
+    return {
+      key: "catalogo",
+      label: "Catálogo comercial",
+      level: "info",
+      detail:
+        "Indisponível no banco — a vitrine usa o catálogo do código. " +
+        (e instanceof Error && e.message.includes("does not exist")
+          ? "As tabelas não existem: falta migrar."
+          : "Ver DEPLOY.md §6."),
+    };
+  }
+}
+
 function checkEmail(): HealthCheck {
   const configured = Boolean(process.env.RESEND_API_KEY);
   return {
@@ -63,7 +107,11 @@ function checkEmail(): HealthCheck {
 }
 
 export async function getHealthReport(): Promise<HealthReport> {
-  const checks: HealthCheck[] = [await checkDatabase(), checkEmail()];
+  const checks: HealthCheck[] = [
+    await checkDatabase(),
+    await checkCatalogo(),
+    checkEmail(),
+  ];
 
   return {
     ok: checks.every((c) => c.level !== "down"),
