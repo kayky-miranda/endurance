@@ -10,23 +10,42 @@ que foi feito para contornar enquanto não destrava.
 O escopo exige autorização explícita para deploy. Tudo foi aplicado e conferido
 apenas no **staging** (branch do Neon apontada por `.env.staging.local`).
 
-**Migrações pendentes em produção:**
+**Estado real da produção, conferido por leitura autorizada em 07/12/2026:**
+47 de 54 migrações aplicadas. As 7 que faltam:
 
-| Migração | Aplicada em staging | Em produção |
+| Migração | Em staging | Em produção |
 |---|---|---|
 | `20261206210000_cota_de_documentos_fiscais` | ✅ | ❌ |
 | `20261206220000_catalogo_comercial_versionado` | ✅ | ❌ |
 | `20261206230000_indices_de_medicao` | ✅ | ❌ |
 | `20261206240000_fechamento_de_ciclo` | ✅ | ❌ |
+| `20261206250000_contrato_do_fornecedor_fiscal` | ✅ | ❌ |
+| `20261207030000_versao_pendente_no_checkout` | ✅ | ❌ |
+| `20261207040000_trilha_de_plataforma` | ✅ | ❌ |
 
-Todas são **aditivas**: tabelas e colunas nuláveis, nenhuma alteração de dado
-existente. Nenhuma é destrutiva.
+Consequência: **cinco tabelas não existem em produção** — `Plan`,
+`PlanVersion`, `InvoiceLine`, `FiscalSupplierContract`,
+`PlatformAuditLog`.
 
-**Contorno.** O código funciona sem elas enquanto não rodarem? Não para o
-catálogo no banco — mas o fallback TypeScript cobre, então o app em produção
-continua cobrando como hoje.
+**Nenhuma das 7 é destrutiva.** Conferido statement a statement: só
+`CREATE TABLE`, `CREATE INDEX`, `ADD COLUMN` com default e
+`ADD CONSTRAINT` de chave estrangeira. Nenhum `DROP`, `DELETE`,
+`TRUNCATE` ou reescrita de dado existente.
 
----
+**Por que a produção não está quebrada hoje.** A vitrine cai no recuo ao
+catálogo TypeScript quando o banco não responde pelo catálogo, então
+`/precos`, a home e a contratação seguem de pé cobrando como hoje. O que
+não existe em produção é o catálogo editável, o fechamento por linhas e o
+painel de plataforma.
+
+**A ordem da subida está escrita** em `DEPLOY.md` §6, com o pré-voo
+(`check-catalogo.mts`) antes e depois. O passo que mais se esquece é o seed:
+migrar sem semear deixa as tabelas vazias e o painel sem plano nenhum.
+
+**Conta de administrador:** `kayky.mm33@gmail.com` existe em produção, é
+OWNER de `m-miranda`, está ativa e com e-mail verificado — o painel abriria
+assim que `PLATFORM_ADMIN_EMAILS` for definida **nas envs da Vercel** (o
+`.env` local não chega ao ambiente servido) e houver redeploy.
 
 ## B2 · Emissão fiscal real — bloqueada por configuração e credencial 🚫
 

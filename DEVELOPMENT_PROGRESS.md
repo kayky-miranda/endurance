@@ -395,3 +395,27 @@ migrações, 8 tabelas críticas povoadas, catálogo resolvendo, e o aviso de RP
 disparando corretamente (567h de defasagem, porque o staging não é um restore
 recente). A recusa também foi exercitada, com pooler contra endpoint direto
 do mesmo branch.
+
+### 07/12 · Inventário da produção (leitura autorizada) ✅
+`DEPLOY.md` §6 · B1 atualizado
+
+Com autorização explícita para ler a produção, levantado o estado real em vez
+do presumido: **47 de 54 migrações aplicadas**, 7 faltando, e **cinco tabelas
+inexistentes** lá — `Plan`, `PlanVersion`, `InvoiceLine`,
+`FiscalSupplierContract`, `PlatformAuditLog`. A tabela de B1 listava 4
+migrações; eram 7.
+
+Conferido statement a statement que **nenhuma das 7 é destrutiva**: só
+`CREATE TABLE`, `CREATE INDEX`, `ADD COLUMN` com default e `ADD CONSTRAINT`
+de FK. Nenhum `DROP`, `DELETE`, `TRUNCATE` ou reescrita de dado.
+
+`DEPLOY.md` ganhou a §6 com a ordem da subida — pré-voo, migrar, **semear**,
+pré-voo de novo. O passo que mais se esquece é o seed: migrar sem semear
+deixa as tabelas vazias, a vitrine no recuo ao catálogo TypeScript e o painel
+sem plano nenhum.
+
+Conta de administrador conferida em produção: existe, é OWNER, ativa e com
+e-mail verificado. Falta `PLATFORM_ADMIN_EMAILS` **nas envs da Vercel** — o
+`.env` local não chega ao ambiente servido, e mudar a variável exige redeploy.
+
+Somente leitura: nada foi migrado, semeado ou alterado em produção.
