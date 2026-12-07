@@ -248,3 +248,45 @@ via Teste/Professional/Business/Enterprise como opções de troca.
 **Resolvido** no passo seguinte: o comparativo, `changePlan`,
 `createExternalSubscription` e `applyGatewayEvent` passaram todos para a
 vitrine, e a versão é capturada no checkout (D27). Ver o progresso de 07/12.
+
+---
+
+## B10 · Produção: o espelho legado está errado e as assinaturas não podem ser fixadas 🚫 AGUARDA AUTORIZAÇÃO
+
+**Estado:** corrigido e verificado em **staging**; **produção intocada**.
+
+O catálogo semeado em produção contradiz o contrato publicado em seis campos
+dos três planos legados (tabela em D38). Ninguém é cobrado errado hoje — as
+cinco assinaturas resolvem pelo catálogo TypeScript — mas:
+
+- fixar assinatura em versão está **impossível**: a guarda de
+  `fixar-assinaturas-na-versao.mts` recusou todas as cinco, porque fixar
+  gravaria o número errado;
+- o painel exibe termos legados errados para quem abre esses planos;
+- enquanto não houver fixação, qualquer mudança futura de catálogo reprecifica
+  silenciosamente contrato antigo — é o que a fixação existe para impedir.
+
+**O que falta, e por que depende de autorização.** A correção edita uma
+`PlanVersion` **vigente**, operação que o projeto proíbe por desenho e que o
+painel não oferece. A exceção está justificada e cercada em D39, e as versões
+de produção têm **zero contrato e zero fatura** — mas é escrita irreversível
+em produção, então pede autorização explícita.
+
+**Sequência pronta para rodar, nesta ordem:**
+
+```
+npx tsx --env-file=.env scripts/corrigir-espelho-legado.mts
+npx tsx --env-file=.env scripts/corrigir-espelho-legado.mts --aplicar --ator=<e-mail>
+npx tsx --env-file=.env scripts/check-catalogo.mts
+npx tsx --env-file=.env scripts/fixar-assinaturas-na-versao.mts
+npx tsx --env-file=.env scripts/fixar-assinaturas-na-versao.mts --aplicar
+npx tsx --env-file=.env scripts/check-catalogo.mts
+```
+
+Esperado ao fim: 3 versões corrigidas, 4 assinaturas fixadas, 1 pulada
+(`m-miranda`, plano de teste — ver D40), pré-voo com 0 falhas.
+
+**Ensaio no staging, já feito:** 3 versões corrigidas → pré-voo 0 falhas →
+3 assinaturas fixadas, 1 pulada → pré-voo 0 falhas. Depois disso o script de
+correção passou a **recusar** os mesmos planos ("JÁ PRECIFICOU"), o que
+confirma que a janela fecha sozinha.

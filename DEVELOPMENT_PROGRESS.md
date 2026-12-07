@@ -508,3 +508,33 @@ quando eles são zero — a mesma regra que o painel de administração já usav
 Painel e portal não podem discordar sobre quanto uma fatura vale. Ver D37.
 
 996 testes, typecheck limpo, build ok.
+
+### 07/12 · O espelho legado estava errado — encontrado pela guarda da fixação ✅
+`scripts/catalogo-comercial.data.mjs` (novo) · `scripts/corrigir-espelho-legado.mts` (novo)
+`tests/unit/seed-catalogo.test.ts` (novo, 7 testes)
+
+Ao fixar as assinaturas na versão contratada, a guarda do script recusou
+**todas as cinco** de produção: fixar mudaria o preço. Não era defeito da
+guarda — era o banco. As três entradas legadas do seed se declaram "espelho do
+catálogo TypeScript" e divergiam em seis campos, incluindo o assento adicional
+dos três planos (R$ 39,00 / R$ 39,00 / nenhum, contra R$ 45,00 / R$ 35,00 /
+R$ 25,00 do contrato publicado) e `api.access`, trocado de plano.
+
+Ninguém foi cobrado errado: sem fixação, todas resolviam pelo catálogo
+TypeScript. Mas o defeito era silencioso por sorte, e bloqueava exatamente a
+operação que existe para impedir reprecificação futura.
+
+O catálogo do seed virou módulo próprio para poder ser conferido sem abrir
+banco, e o teste novo compara os dois lados campo a campo — inclusive contra o
+bullet que o cliente leu antes de assinar (`"3 usuários (+R$45 por usuário
+extra)"`). Rodado contra os valores antigos, falha em três asserções.
+
+**Staging:** 3 versões corrigidas → pré-voo 0 falhas → 3 assinaturas fixadas,
+1 pulada (`starter`, plano de teste) → pré-voo 0 falhas. Em seguida o script
+de correção passou a recusar os mesmos planos, porque agora há contrato neles:
+a janela fecha sozinha.
+
+**Produção:** não tocada. Escrita em `PlanVersion` vigente — ver B10. Ver D38,
+D39, D40.
+
+1003 testes, typecheck limpo, lint limpo.

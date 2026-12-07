@@ -714,3 +714,85 @@ no navegador.
 
 A ordem é a mesma nos dois lugares, de propósito: painel e portal não podem
 divergir sobre quanto uma fatura vale.
+
+---
+
+## D38 · Um espelho só é espelho se alguém comparar os dois lados
+
+As três entradas legadas de `scripts/seed-catalogo-comercial.mjs` se declaram
+"espelho do catálogo TypeScript". Não eram. O catálogo do seed saiu para um
+módulo próprio, `scripts/catalogo-comercial.data.mjs`, e
+`tests/unit/seed-catalogo.test.ts` passou a comparar as duas fontes campo a
+campo.
+
+**O que estava errado no banco** — semeado em staging e em produção:
+
+| Plano | Campo | Banco | Contrato publicado |
+|---|---|---|---|
+| Professional | assento adicional | R$ 39,00 | **R$ 45,00** |
+| Business | assento adicional | R$ 39,00 | **R$ 35,00** |
+| Business | `adds` | sem `api.access` | **com** — é bullet anunciado |
+| Enterprise | assento adicional | não vende | **R$ 25,00** |
+| Enterprise | `adds` | com `api.access` | é do Business, por rank |
+| Enterprise | `contactSales` | `true` | **`false`** |
+
+**Por que ninguém foi cobrado errado.** Nenhuma dessas assinaturas estava
+fixada em versão, então todas resolviam pelo catálogo TypeScript — o lado
+certo. O defeito era silencioso por sorte, não por desenho.
+
+**Por que ainda assim era grave.** Enquanto o banco contradiz o contrato,
+FIXAR é impossível: fixar gravaria o número errado e repreciaria um contrato
+existente pelas costas do cliente. A guarda de
+`scripts/fixar-assinaturas-na-versao.mts` recusou todas as cinco assinaturas
+de produção, e foi assim que o defeito apareceu. O painel também já exibia
+termos legados errados.
+
+**Por que o dado saiu para um módulo.** O seed abre conexão com o banco no
+topo do arquivo: importá-lo de um teste rodaria o seed. Com o dado separado, a
+conferência não toca em banco nenhum.
+
+**O que o teste prova.** Rodando contra os valores antigos, ele falha em três
+asserções — inclusive a que compara o número com o bullet que o cliente leu
+antes de assinar (`"3 usuários (+R$45 por usuário extra)"`). A feature list é
+o que tem valor contratual; o banco tem de concordar com ela, não o contrário.
+
+---
+
+## D39 · Corrigir erro de transcrição não é reajuste — e a janela fecha sozinha
+
+`scripts/corrigir-espelho-legado.mts` edita versão **vigente**, que é
+precisamente o que a regra do projeto proíbe ("versão vigente não se edita:
+reajuste se faz criando a seguinte"). A exceção é estreita e o script a
+impõe, em vez de confiar em quem o roda:
+
+1. nenhuma `Subscription` aponta para a versão (nada fixado);
+2. nenhuma `Invoice` aponta para a versão (nada faturado);
+3. o valor novo vem de `PLAN_CATALOG`, não digitado no script;
+4. só versão **vigente** de plano `legacy`;
+5. ensaio por padrão; `--aplicar` exige `--ator=<e-mail>` e grava na trilha
+   de plataforma, dentro da mesma transação que a correção.
+
+Falhando qualquer uma, aquele plano é **pulado** com o motivo — e a saída
+certa passa a ser a outra: criar a versão seguinte.
+
+**A propriedade que torna isto seguro.** Uma versão que nunca precificou nada
+não tem passado para reescrever: corrigi-la faz a versão dizer o que o
+contrato sempre disse. E a janela **fecha por conta própria** — depois de
+fixar as assinaturas no staging, o mesmo script passou a recusar Professional
+e Business ("JÁ PRECIFICOU — 2 assinatura(s)"), sem que nada no código
+mudasse. A guarda foi verificada nesse estado, não só no estado conveniente.
+
+---
+
+## D40 · "starter" não se fixa em versão, e isso não é lacuna
+
+`starter` é o **card de teste**: derivado do Professional em
+`lib/endurance/billing.ts` (`TRIAL_CARD`), mensalidade zero, `adds` vazio de
+propósito. Não é plano vendido, não está no seed e não deve estar.
+
+`fixar-assinaturas-na-versao.mts` pula toda assinatura em `starter` dizendo
+isso com estas palavras, em vez do genérico "nenhuma versão vigente" — que
+convidava o operador seguinte a "consertar" semeando um plano de R$ 0,00 no
+catálogo comercial. Durante o teste as capacidades vêm da assinatura no plano
+do teste; repetir isso numa versão criaria duas verdades sobre o mesmo
+período gratuito.
