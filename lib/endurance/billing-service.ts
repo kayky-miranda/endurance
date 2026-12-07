@@ -208,6 +208,7 @@ export async function changePlan(
       organizationId: org,
       plan: plan.planId,
       planVersionId: plan.planVersionId,
+      planRefId: contrato.planRefId,
       status: "active",
       seats,
       currentPeriodStart: now,
@@ -217,6 +218,7 @@ export async function changePlan(
     update: {
       plan: plan.planId,
       planVersionId: plan.planVersionId,
+      planRefId: contrato.planRefId,
       status: "active",
       seats,
       currentPeriodStart: now,
@@ -434,6 +436,9 @@ export async function applyGatewayEvent(
         data: {
           plan: pending.planId,
           planVersionId: pending.planVersionId,
+          // Só quando os termos vieram do banco: a FK exige a linha `Plan`,
+          // que não existe para plano do catálogo TypeScript.
+          planRefId: pending.origem === "banco" ? pending.planId : null,
           status: "active",
           seats,
           currentPeriodStart: now,

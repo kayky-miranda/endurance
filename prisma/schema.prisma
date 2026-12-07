@@ -434,6 +434,15 @@ model Subscription {
   /// `plan` (string) é deliberado: ele é a verdade dos contratos antigos e de
   /// todo o código que já o lê, e migrar os dois de uma vez quebraria a
   /// cobrança de quem está pagando hoje.
+  /// FK para `Plan`, preenchida SOMENTE quando os termos vieram do banco.
+  ///
+  /// Fica nula em contrato precificado pelo catálogo TypeScript, porque o
+  /// `Plan` correspondente pode não existir — em produção a tabela nem
+  /// existe ainda (B1), e gravar aqui violaria a chave estrangeira.
+  ///
+  /// Por isso a contagem de assinaturas por plano continua saindo de
+  /// `Subscription.plan` (o slug): contratos antigos nunca terão esta FK, e
+  /// contar pela relação mostraria zero para eles. Ver D19.
   planRefId     String?
 
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)

@@ -84,6 +84,13 @@ describe("termosParaContratar", () => {
     expect(c?.termos.versao).toBe(1);
   });
 
+  it("devolve planRefId quando os termos vieram do banco", async () => {
+    // A FK exige a linha `Plan`. Preenchê-la sem essa garantia derrubaria a
+    // contratação com violação de chave estrangeira — em produção a tabela
+    // `Plan` nem existe ainda (B1).
+    expect((await termosParaContratar("flex"))?.planRefId).toBe("flex");
+  });
+
   it("o gateway recebe SÓ a parte fixa do híbrido", async () => {
     const c = await termosParaContratar("flex");
     expect(c?.recorrenteCents).toBe(14_990);
@@ -202,6 +209,8 @@ describe("termosParaContratarComRecuo", () => {
     expect(c?.termos.planVersionId).toBeNull();
     expect(c?.recorrenteCents).toBe(14_900);
     expect(c?.temParteVariavel).toBe(false);
+    // Sem linha `Plan` garantida, a FK fica nula.
+    expect(c?.planRefId).toBeNull();
   });
 
   it("não recua para plano de preço zero", async () => {

@@ -150,6 +150,7 @@ export async function contratarComCartao(
       // onde Flex não existe — o cliente pagaria R$ 149,90 e o portal diria
       // "Plano atual: Teste, grátis" (D16).
       planVersionId: plano.planVersionId,
+      planRefId: contrato.planRefId,
       status: "trialing",
       seats: plano.entitlements.seats,
       trialEndsAt: fimDoTeste,

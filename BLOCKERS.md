@@ -170,7 +170,7 @@ administrador tinha conta. Trabalho de uma etapa posterior.
 
 ---
 
-## T3 · `Subscription.planRefId` não é preenchido por ninguém
+## T3 · `Subscription.planRefId` não é preenchido por ninguém ✅ RESOLVIDO (07/12)
 
 A FK existe no schema e a relação `Plan.subscriptions` depende dela, mas
 contratação, troca de plano e seed gravam só `Subscription.plan` (o slug).
@@ -178,10 +178,17 @@ contratação, troca de plano e seed gravam só `Subscription.plan` (o slug).
 **Efeito já observado.** O painel contava assinaturas pela relação e mostrava
 "0 assinatura(s)" em todos os planos (ver D19). Corrigido contando pelo slug.
 
-**O que falta decidir.** Ou passar a preencher `planRefId` na contratação e na
-troca — e então a relação vira verdade —, ou removê-lo do schema para não
-oferecer um caminho que mente. Enquanto nenhuma das duas for feita, qualquer
-código novo que use `Plan.subscriptions` vai repetir o mesmo erro.
+**Resolvido preenchendo**, e não removendo: tirar a coluna seria migração
+destrutiva, e a FK é útil — dá integridade referencial de graça.
+
+Preenchida **somente quando os termos vieram do banco**. Em contrato
+precificado pelo catálogo TypeScript fica nula, porque a linha `Plan` pode
+não existir — em produção a tabela ainda nem existe (B1) e gravar a FK
+derrubaria a contratação com violação de chave estrangeira.
+
+**A contagem do painel continua saindo do slug**, de propósito: contratos
+anteriores a esta mudança nunca terão a FK, e contar pela relação mostraria
+zero para eles. A regra está escrita no schema, ao lado do campo.
 
 ---
 

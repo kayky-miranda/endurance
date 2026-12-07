@@ -40,6 +40,14 @@ export interface TermosContratacao {
    * contratação possa ignorá-lo por descuido. Ver BLOCKERS B9.
    */
   temParteVariavel: boolean;
+  /**
+   * Valor para `Subscription.planRefId` — o id do `Plan`, ou nulo.
+   *
+   * Nulo quando os termos vieram do catálogo TypeScript: a linha `Plan`
+   * pode não existir (em produção a tabela ainda nem existe, B1), e gravar
+   * a FK violaria a restrição e derrubaria a contratação.
+   */
+  planRefId: string | null;
 }
 
 /**
@@ -81,6 +89,7 @@ export async function termosParaContratar(
         ? 0
         : termos.condicoes.mensalidadeCents,
     temParteVariavel: termos.condicoes.percentualBps > 0,
+    planRefId: termos.planId,
   };
 }
 
@@ -111,5 +120,7 @@ export async function termosParaContratarComRecuo(
     termos,
     recorrenteCents: termos.condicoes.mensalidadeCents,
     temParteVariavel: false,
+    // Catálogo TypeScript: a linha `Plan` pode não existir.
+    planRefId: null,
   };
 }
