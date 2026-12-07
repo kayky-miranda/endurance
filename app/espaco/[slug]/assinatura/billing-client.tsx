@@ -1,6 +1,8 @@
 "use client";
 
 import { Fragment, useState, useTransition, type ReactNode } from "react";
+import { precoEmTexto } from "@/lib/endurance/plan-price-text";
+import type { PlanoVitrine } from "@/lib/endurance/plan-showcase-types";
 import { useRouter } from "next/navigation";
 import {
   CreditCard,
@@ -22,7 +24,7 @@ import {
   seatsLabel,
   statusLabel,
   planLabel,
-  type PlanDef,
+
   type PlanId,
   type BillingView,
   type InvoiceView,
@@ -79,7 +81,7 @@ export default function BillingClient({
   previa,
 }: {
   slug: string;
-  plans: PlanDef[];
+  plans: PlanoVitrine[];
   billing: BillingView;
   invoices: InvoiceView[];
   seatsUsed: number;
@@ -146,8 +148,25 @@ export default function BillingClient({
     });
   }
 
-  function rank(id: PlanId): number {
-    return PLAN_ORDER.indexOf(id);
+  /**
+   * Subida ou descida — comparando PREÇO, não posição na lista.
+   *
+   * A posição não serve porque o plano ATUAL pode não estar na vitrine: quem
+   * está num plano `legacy` (Business, Professional) não o vê entre as
+   * opções, `indexOf` devolve -1, e toda troca vira "fazer upgrade". Visto
+   * na tela: um cliente do Business (R$ 349,00) recebia "Fazer upgrade" no
+   * Flex de R$ 149,90, que é uma DESCIDA — e o botão o empurrava para ela
+   * chamando-a de melhoria.
+   *
+   * Compara-se a parte fixa, que é o compromisso mensal garantido. O
+   * percentual de um plano híbrido depende do faturamento e não é comparável
+   * de antemão; quem precisa dessa conta tem a prévia do ciclo logo acima.
+   */
+  function sentidoDaTroca(p: PlanoVitrine): number {
+    const atual = billing.planPriceCents;
+    const destino =
+      p.preco.forma === "sob-consulta" ? atual : p.preco.mensalidadeCents;
+    return destino - atual;
   }
 
   return (
@@ -328,11 +347,16 @@ export default function BillingClient({
       {/* Comparativo de planos */}
       <section>
         <h2 className="mb-4 text-lg font-semibold">Escolha seu plano</h2>
-        <div className="grid gap-4 lg:grid-cols-4">
+        <div
+          className={`grid gap-4 ${
+            plans.length >= 4 ? "lg:grid-cols-4" : "lg:grid-cols-3"
+          }`}
+        >
           {plans.map((p) => {
             const isCurrent = p.id === billing.planIdReal && !billing.virtual;
-            const direction = rank(p.id) - rank(billing.plan);
+            const direction = sentidoDaTroca(p);
             const busy = pending && busyPlan === p.id;
+            const preco = precoEmTexto(p.preco);
             return (
               <div
                 key={p.id}
@@ -359,19 +383,30 @@ export default function BillingClient({
                   {p.name}
                 </p>
                 <div className="mt-1.5 flex items-baseline gap-1">
-                  <span className="text-2xl font-bold">
-                    {formatPlanPrice(p.priceMonthly)}
-                  </span>
-                  {p.priceMonthly ? (
-                    <span className="text-xs text-slate-400">/mês</span>
-                  ) : null}
+                  <span className="text-2xl font-bold">{preco.principal}</span>
+                  {preco.sufixo && (
+                    <span className="text-xs text-slate-400">
+                      {preco.sufixo}
+                    </span>
+                  )}
                 </div>
+                {/* Mesmo peso do número grande: ver D24. */}
+                {preco.variavel && (
+                  <p className="mt-1 text-sm font-semibold text-brand-600 dark:text-brand-400">
+                    {preco.variavel}
+                  </p>
+                )}
+                {preco.teto && (
+                  <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+                    Assinatura limitada a {preco.teto.replace("até ", "")}
+                  </p>
+                )}
                 <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
                   {p.description}
                 </p>
 
                 <ul className="mt-4 flex-1 space-y-2 text-sm">
-                  {p.features.map((f) => (
+                  {p.destaques.map((f) => (
                     <li key={f} className="flex items-start gap-2">
                       <Check className="mt-0.5 h-4 w-4 shrink-0 text-brand-500" />
                       <span className="text-slate-600 dark:text-slate-300">
@@ -413,7 +448,11 @@ export default function BillingClient({
                       ) : (
                         <ArrowDownRight className="h-4 w-4" />
                       )}
-                      {direction > 0 ? "Fazer upgrade" : "Mudar plano"}
+                      {direction > 0
+                        ? "Fazer upgrade"
+                        : direction < 0
+                          ? "Mudar para este plano"
+                          : "Mudar plano"}
                     </button>
                   )}
                 </div>

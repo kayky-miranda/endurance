@@ -199,7 +199,7 @@ decisão comercial consciente: a diferença fica a receber.
 
 ---
 
-## T4 · O comparativo DENTRO do app ainda lê o catálogo TypeScript
+## T4 · O comparativo DENTRO do app ainda lê o catálogo TypeScript ✅ RESOLVIDO (07/12)
 
 `/espaco/[slug]/assinatura` → "Escolha seu plano" continua montado sobre
 `PLAN_CATALOG`, e a troca de plano (`changePlanAction` →
@@ -213,6 +213,9 @@ cancelamento da assinatura anterior no gateway) — é uma unidade de trabalho
 própria, e meter metade dela no mesmo passo era o jeito de quebrar cobrança de
 cliente ativo.
 
-**Efeito hoje.** Um cliente no Flex abre a tela de assinatura e vê
-Teste/Professional/Business/Enterprise como opções de troca. O cartão "Plano
-atual" e a prévia já mostram o plano certo (D16); o comparativo, não.
+**Efeito, enquanto durou.** Um cliente no Flex abria a tela de assinatura e
+via Teste/Professional/Business/Enterprise como opções de troca.
+
+**Resolvido** no passo seguinte: o comparativo, `changePlan`,
+`createExternalSubscription` e `applyGatewayEvent` passaram todos para a
+vitrine, e a versão é capturada no checkout (D27). Ver o progresso de 07/12.

@@ -7,8 +7,8 @@ linha ⬜ de `DEVELOPMENT_PLAN.md`.
 
 - **Branch:** `cartao-antes-do-teste`
 - **Último commit:** ver `git log -1`
-- **Baseline verde:** 940 testes, 92 arquivos, typecheck limpo, build ok
-- **Em andamento:** 1.10 parcial — falta a troca de plano DENTRO do app (T4)
+- **Baseline verde:** 953 testes, 93 arquivos, typecheck limpo, build ok
+- **Em andamento:** 1.11 — migração de XML para R2 (bloqueada: credencial)
 - **Parada por falta de credencial:** 1.9 (Asaas), 1.11 (R2), 1.12 (Redis/Sentry)
 - **Ambiente usado:** apenas staging. Produção não foi tocada (ver `BLOCKERS.md` B1)
 
@@ -238,7 +238,7 @@ Depende de credencial de homologação do Asaas, que não está no ambiente. Nã
 é trabalho que se adiante sem ela: o ponto da etapa é justamente provar o
 comportamento contra o provedor. Seguindo para 1.10, que é independente.
 
-### 07/12 · 1.10 Funil de aquisição no catálogo do banco ✅ parcial
+### 07/12 · 1.10 Funil de aquisição no catálogo do banco ✅ (1ª metade)
 `plan-showcase.ts` · `plan-price-text.ts` · `plan-contract.ts`
 31 testes · verificado no navegador contra o staging
 
@@ -279,3 +279,33 @@ Assinatura do staging restaurada ao estado original.
 
 **A home continua estática**, com `revalidate = 300`: o JSON-LD anuncia
 preço, e preço agora muda sem deploy.
+
+### 07/12 · 1.10 Troca de plano no catálogo do banco ✅ (2ª metade — T4)
+`billing-service` · `Subscription.pendingPlanVersionId` · 13 testes
+
+Convertidos `changePlan` (provedor manual), `createExternalSubscription`
+(gateway) e `applyGatewayEvent` (promoção). Os três validavam com
+`planById` e responderiam "Plano inválido" para Flex, Growth e Scale — ou
+seja, para exatamente os planos à venda.
+
+**A versão é capturada no CHECKOUT** (D27). Entre abrir o checkout e o
+gateway confirmar pode entrar um reajuste; resolver a versão na confirmação
+promoveria o cliente para um preço que ele nunca viu. Migração aditiva
+`20261207030000_versao_pendente_no_checkout`, aplicada **só no staging**.
+
+**Verificação no navegador** encontrou mais um: um cliente no Business
+(R$ 349,00) via **"Fazer upgrade" no Flex de R$ 149,90**. O sentido da troca
+vinha de `indexOf` na lista, e plano `legacy` não está na vitrine — `-1`
+fazia tudo parecer subida. Agora compara preço (D28): Flex virou "Mudar para
+este plano" e só Growth e Scale seguem como upgrade.
+
+**Conferido na tela**, contra o staging: o comparativo mostra os três planos
+do banco com o híbrido escrito por inteiro, a prévia do ciclo e o cartão
+"Plano atual" seguem corretos, e o histórico de faturas continua resolvendo
+o nome do plano.
+
+953 testes, typecheck limpo, build ok.
+
+### 07/12 · 1.11 Migração de XML para R2 ⛔ parada
+
+Depende de credencial do Cloudflare R2. Ver BLOCKERS.

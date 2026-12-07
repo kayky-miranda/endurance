@@ -415,3 +415,40 @@ explícita à participação no faturamento com teto.
 **Para o dono do produto:** a correção foi de FATO, para parar de prometer o
 que não se entrega. Se a intenção comercial era mesmo trial sem cartão ou
 plano anual, o conserto é no produto, não no texto.
+
+
+---
+
+## D27 · A versão é capturada no checkout, não na confirmação do pagamento
+
+`Subscription.pendingPlanVersionId`, gravado por
+`createExternalSubscription` e consumido por `applyGatewayEvent`.
+
+**Por quê.** Entre o cliente abrir o checkout e o gateway confirmar podem
+passar minutos ou dias. Com o catálogo configurável (1.8), um reajuste pode
+entrar em vigor nesse intervalo — e resolver a versão na confirmação
+promoveria o contrato para um preço que o cliente nunca viu. A versão é parte
+da oferta, e a oferta é do momento do aceite.
+
+**Recuo.** Nulo = contrato anterior a esta mudança, ou plano do catálogo
+TypeScript. A promoção então resolve a versão vigente, que é o comportamento
+de antes. Se a versão capturada sumiu do banco, também recua em vez de travar
+a ativação de um cliente que já pagou.
+
+**Migração aditiva e anulável**, aplicada só no staging.
+
+---
+
+## D28 · Subida ou descida se decide por PREÇO, não por posição na lista
+
+`sentidoDaTroca` compara a parte fixa do plano de destino com o preço atual.
+
+**Por quê.** O plano ATUAL pode não estar na vitrine: quem está num plano
+`legacy` não o vê entre as opções, `indexOf` devolve -1, e toda troca vira
+"fazer upgrade". Visto na tela: um cliente do Business (R$ 349,00) recebia
+**"Fazer upgrade" no Flex de R$ 149,90** — uma descida, com o botão
+chamando-a de melhoria.
+
+Compara-se a parte fixa porque é o compromisso mensal garantido. O percentual
+de um híbrido depende do faturamento e não é comparável de antemão; quem
+precisa dessa conta tem a prévia do ciclo logo acima, na mesma tela.

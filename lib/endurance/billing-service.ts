@@ -1,4 +1,5 @@
 import "server-only";
+import { termosParaContratarComRecuo } from "./plan-contract";
 import { prisma } from "@/lib/db";
 import { money } from "@/lib/endurance/money";
 import { resolveBillingProvider } from "@/lib/endurance/billing-provider";
@@ -19,7 +20,10 @@ import {
   isValidBillingDocument,
   onlyDigits,
 } from "@/lib/endurance/billing-document";
-import { condicoesDaAssinatura } from "@/lib/endurance/plan-store";
+import {
+  condicoesDaAssinatura,
+  termosDaVersao,
+} from "@/lib/endurance/plan-store";
 
 /** Estado padrão de quem nunca mexeu na assinatura: Starter em teste. */
 function defaultBilling(): BillingView {
@@ -177,7 +181,12 @@ async function emitirFatura(org: string, dados: DadosDaFatura): Promise<void> {
 }
 
 export type ChangePlanResult =
-  { ok: true; plan: PlanId; invoiced: boolean } | { ok: false; error: string };
+  // `string` e não `PlanId`: os planos vêm do banco e "flex" não pertence à
+  // união fechada do catálogo TypeScript. Converter com `asPlanId` aqui
+  // normalizaria plano desconhecido para "starter" — o defeito da D5/D16, no
+  // retorno de uma troca de plano.
+  | { ok: true; plan: string; invoiced: boolean }
+  | { ok: false; error: string };
 
 /**
  * Troca o plano do espaço (upsert da assinatura) e, para planos pagos, emite
@@ -187,15 +196,15 @@ export async function changePlan(
   org: string,
   rawPlan: string,
 ): Promise<ChangePlanResult> {
-  const plan = planById(rawPlan);
-  if (!plan) return { ok: false, error: "Plano inválido." };
-  if (plan.contactSales)
-    return {
-      ok: false,
-      error: "O plano Enterprise é contratado com o time de vendas.",
-    };
+  // Pelos termos contratáveis, não por `planById`: o catálogo TypeScript não
+  // conhece Flex, Growth nem Scale, e a troca responderia "Plano inválido"
+  // para exatamente os planos que estão à venda.
+  const contrato = await termosParaContratarComRecuo(rawPlan);
+  if (!contrato) return { ok: false, error: "Plano inválido." };
+  const plan = contrato.termos;
 
-  const seats = plan.seats > 0 ? plan.seats : 9999;
+  const seats =
+    plan.entitlements.seats > 0 ? plan.entitlements.seats : 9999;
   const now = new Date();
   const periodEnd = nextPeriodEnd(now);
 
@@ -203,7 +212,8 @@ export async function changePlan(
     where: { organizationId: org },
     create: {
       organizationId: org,
-      plan: plan.id,
+      plan: plan.planId,
+      planVersionId: plan.planVersionId,
       status: "active",
       seats,
       currentPeriodStart: now,
@@ -211,7 +221,8 @@ export async function changePlan(
       cancelAtPeriodEnd: false,
     },
     update: {
-      plan: plan.id,
+      plan: plan.planId,
+      planVersionId: plan.planVersionId,
       status: "active",
       seats,
       currentPeriodStart: now,
@@ -222,11 +233,11 @@ export async function changePlan(
   });
 
   let invoiced = false;
-  if (isPaidPlan(plan.id)) {
+  if (contrato.recorrenteCents > 0) {
     await emitirFatura(org, {
       subscriptionId: sub.id,
-      plan: plan.id,
-      amount: plan.priceMonthly ?? 0,
+      plan: plan.planId,
+      amount: contrato.recorrenteCents / 100,
       status: "paga",
       periodStart: now,
       periodEnd,
@@ -235,7 +246,7 @@ export async function changePlan(
     invoiced = true;
   }
 
-  return { ok: true, plan: plan.id, invoiced };
+  return { ok: true, plan: plan.planId, invoiced };
 }
 
 export type CheckoutResult =
@@ -259,12 +270,11 @@ export async function createExternalSubscription(
   rawPlan: string,
   contactEmail: string,
 ): Promise<CheckoutResult> {
-  const plan = planById(rawPlan);
-  if (!plan) return { ok: false, error: "Plano inválido." };
-  if (plan.contactSales)
-    return { ok: false, error: "O plano Enterprise é contratado com vendas." };
-  if (!isPaidPlan(plan.id) || plan.priceMonthly == null)
+  const contrato = await termosParaContratarComRecuo(rawPlan);
+  if (!contrato) return { ok: false, error: "Plano inválido." };
+  if (contrato.recorrenteCents <= 0)
     return { ok: false, error: "Este plano não é cobrado." };
+  const plan = contrato.termos;
 
   const provider = resolveBillingProvider();
   if (!provider.external)
@@ -294,10 +304,12 @@ export async function createExternalSubscription(
     };
   const cpfCnpj = onlyDigits(raw);
 
+  // Só a parte FIXA vai para o gateway. O percentual de um plano híbrido é
+  // calculado no fechamento e ainda não tem cobrança automática — ver B9.
   const created = await provider.createSubscription({
     orgId: org,
-    planId: plan.id,
-    valueMonthly: plan.priceMonthly,
+    planId: plan.planId,
+    valueMonthly: contrato.recorrenteCents / 100,
     customer: {
       name: organization?.name ?? "Cliente ENDURANCE",
       email: contactEmail,
@@ -340,12 +352,17 @@ export async function createExternalSubscription(
       currentPeriodStart: now,
       currentPeriodEnd: nextPeriodEnd(now),
       cancelAtPeriodEnd: false,
-      pendingPlan: plan.id,
+      pendingPlan: plan.planId,
+      // A versão é capturada AQUI, no checkout. Resolvê-la na confirmação do
+      // pagamento promoveria o cliente para um reajuste cadastrado no meio
+      // do caminho — preço diferente do que ele aceitou.
+      pendingPlanVersionId: plan.planVersionId,
       asaasCustomerId: created.customerId ?? null,
       asaasSubscriptionId: created.subscriptionId,
     },
     update: {
-      pendingPlan: plan.id,
+      pendingPlan: plan.planId,
+      pendingPlanVersionId: plan.planVersionId,
       asaasCustomerId: created.customerId ?? null,
       asaasSubscriptionId: created.subscriptionId,
     },
@@ -358,7 +375,14 @@ export type GatewayEventResult = {
   /** Quantas assinaturas foram alteradas (0 = evento sem correspondência). */
   rows: number;
   /** O evento promoveu um pendingPlan a plano efetivo. */
-  activatedPlan: PlanId | null;
+  /**
+   * Slug do plano promovido, ou nulo quando o evento foi renovação.
+   *
+   * `string` e não `PlanId`: os planos vêm do banco. Converter com
+   * `asPlanId` normalizaria desconhecido para "starter" e o webhook
+   * registraria a ativação do plano errado (D5/D16).
+   */
+  activatedPlan: string | null;
   /** O evento marcou uma assinatura ativa como inadimplente (para dunning). */
   becamePastDue: boolean;
 };
@@ -384,17 +408,38 @@ export async function applyGatewayEvent(
   const now = new Date();
 
   if (status === "active") {
-    const pending = sub.pendingPlan ? planById(sub.pendingPlan) : undefined;
+    // A VERSÃO capturada no checkout tem precedência sobre a vigente: entre
+    // abrir o checkout e o gateway confirmar, um reajuste pode ter entrado em
+    // vigor, e promover o cliente para ele seria cobrar um preço que ele não
+    // aceitou. `pendingPlanVersionId` nulo = contrato anterior a esta mudança
+    // ou vindo do catálogo TypeScript; aí resolve-se o vigente, que é o
+    // comportamento de antes.
+    const pending = sub.pendingPlan
+      ? ((sub.pendingPlanVersionId
+          ? await termosDaVersao(sub.pendingPlanVersionId)
+          : null) ??
+        (await termosParaContratarComRecuo(sub.pendingPlan))?.termos ??
+        null)
+      : null;
 
     if (pending) {
       // 1º pagamento do checkout confirmado → promove o plano pendente.
-      const seats = pending.seats > 0 ? pending.seats : 9999;
+      const seats =
+        pending.entitlements.seats > 0 ? pending.entitlements.seats : 9999;
+      // Só a parte fixa entra na fatura de ativação. O percentual é do
+      // fechamento do ciclo, que ainda não aconteceu — cobrá-lo aqui seria
+      // cobrar sobre um faturamento que não existe.
+      const mensalidade =
+        pending.condicoes.estrategia === "USAGE_BASED"
+          ? 0
+          : pending.condicoes.mensalidadeCents;
       const periodEnd = nextPeriodEnd(now);
       const applied = await prisma.subscription.updateMany({
         // Guarda de idempotência: só aplica se o pendingPlan ainda é este.
         where: { organizationId: org, pendingPlan: sub.pendingPlan },
         data: {
-          plan: pending.id,
+          plan: pending.planId,
+          planVersionId: pending.planVersionId,
           status: "active",
           seats,
           currentPeriodStart: now,
@@ -402,6 +447,7 @@ export async function applyGatewayEvent(
           cancelAtPeriodEnd: false,
           trialEndsAt: null,
           pendingPlan: null,
+          pendingPlanVersionId: null,
           // Pagou: se havia carência correndo, ela some.
           pastDueSince: null,
         },
@@ -409,14 +455,14 @@ export async function applyGatewayEvent(
       if (applied.count > 0) {
         await emitirFatura(org, {
           subscriptionId: sub.id,
-          plan: pending.id,
-          amount: pending.priceMonthly ?? 0,
+          plan: pending.planId,
+          amount: mensalidade / 100,
           status: "paga",
           periodStart: now,
           periodEnd,
           paidAt: now,
         });
-        return { rows: 1, activatedPlan: pending.id, becamePastDue: false };
+        return { rows: 1, activatedPlan: pending.planId, becamePastDue: false };
       }
       // Outro webhook aplicou primeiro — segue como renovação (abaixo).
     }

@@ -1,0 +1,11 @@
+-- Versão de plano capturada no CHECKOUT.
+--
+-- Até aqui a promoção do contrato (applyGatewayEvent) resolvia o plano
+-- pendente no momento em que o gateway confirmava o pagamento. Com o catálogo
+-- configurável, um reajuste cadastrado entre o cliente abrir o checkout e o
+-- pagamento confirmar promoveria o contrato para o preço NOVO — diferente do
+-- que ele viu e aceitou.
+--
+-- Aditiva e anulável: contrato em andamento fica com NULL, e a promoção
+-- resolve a versão vigente, que é o comportamento de antes.
+ALTER TABLE "Subscription" ADD COLUMN IF NOT EXISTS "pendingPlanVersionId" TEXT;

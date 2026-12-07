@@ -89,6 +89,10 @@ describe("createExternalSubscription", () => {
     // update de linha existente: nada de plan/status/seats — apenas intenção.
     expect(upsert.update).toEqual({
       pendingPlan: "professional",
+      // Nulo porque este teste roda sobre o catálogo TypeScript, que não tem
+      // versões. Num plano do banco, aqui vai o id da versão vista no
+      // checkout — ver o teste de captura de versão.
+      pendingPlanVersionId: null,
       asaasCustomerId: "cus_1",
       asaasSubscriptionId: "sub_asaas_1",
     });

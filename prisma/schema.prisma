@@ -346,85 +346,95 @@ model ThemeSettings {
 // (status trialing/active/past_due/canceled, cancelamento ao fim do ciclo) para
 // que um Stripe/Iugu possa ser plugado depois sem reescrever as telas.
 model Subscription {
-  id                  String    @id @default(cuid())
-  organizationId      String    @unique
-  plan                String    @default("starter") // starter | professional | business | enterprise
+  id                   String    @id @default(cuid())
+  organizationId       String    @unique
+  plan                 String    @default("starter") // starter | professional | business | enterprise
   /// incomplete = conta criada, aguardando cartão (o teste ainda não começou).
   /// Contas anteriores a esta regra nascem em `trialing` e seguem sem cartão
   /// até o fim do teste que já tinham — ver legacyFullAccess, mesmo princípio.
-  status              String    @default("incomplete") // incomplete | trialing | active | past_due | canceled
-  seats               Int       @default(2) // limite de usuários do plano
-  currentPeriodStart  DateTime  @default(now())
-  currentPeriodEnd    DateTime
-  cancelAtPeriodEnd   Boolean   @default(false)
+  status               String    @default("incomplete") // incomplete | trialing | active | past_due | canceled
+  seats                Int       @default(2) // limite de usuários do plano
+  currentPeriodStart   DateTime  @default(now())
+  currentPeriodEnd     DateTime
+  cancelAtPeriodEnd    Boolean   @default(false)
   /// Contrato anterior à vigência das capacidades por plano: mantém TUDO
   /// liberado. Tirar função de quem já trabalha com ela custa mais em
   /// cancelamento do que rende em upgrade — a regra nova vale para contrato novo.
-  legacyFullAccess    Boolean   @default(false)
+  legacyFullAccess     Boolean   @default(false)
   /// Créditos de IA consumidos na janela corrente. O teto vem do plano
   /// (PlanDef.aiCredits); o histórico auditável fica em AiUsage.
-  aiCreditsUsed       Int       @default(0)
+  aiCreditsUsed        Int       @default(0)
   /// Início da janela de créditos. Quando vence, o contador zera na primeira
   /// chamada — sem job agendado, que seria mais uma peça para manter no ar.
-  aiCreditsSince      DateTime  @default(now())
+  aiCreditsSince       DateTime  @default(now())
   /// Documentos fiscais transmitidos na janela corrente. O teto vem do plano
   /// (PlanDef.fiscalDocs). Conta apenas o que CUSTA no provedor: emissão real
   /// em produção. Simulação e homologação não entram.
-  fiscalDocsUsed      Int       @default(0)
+  fiscalDocsUsed       Int       @default(0)
   /// Início da janela de documentos. Mesma mecânica preguiçosa dos créditos
   /// de IA: zera na primeira emissão após vencer.
-  fiscalDocsSince     DateTime  @default(now())
-  trialEndsAt         DateTime?
+  fiscalDocsSince      DateTime  @default(now())
+  trialEndsAt          DateTime?
   /// Quando o cartão foi cadastrado. Enquanto for nulo, a conta está em
   /// `incomplete`: criada, mas sem teste iniciado. É este campo — e não o
   /// status — que responde "tem meio de pagamento?", porque o status muda ao
   /// longo do ciclo (trialing → active → past_due) e o cartão permanece.
-  paymentMethodAt     DateTime?
+  paymentMethodAt      DateTime?
   /// Bandeira e últimos quatro dígitos, só para exibir "Visa •••• 4242".
   /// Nunca guardamos o número: o cartão vive tokenizado no gateway.
-  cardBrand           String    @default("")
-  cardLast4           String    @default("")
+  cardBrand            String    @default("")
+  cardLast4            String    @default("")
   /// Data da PRIMEIRA cobrança, gravada quando o cartão entra. Existe para a
   /// interface poder dizer a data exata ao cliente antes de ele confirmar —
   /// recalcular na hora de exibir daria uma data que pode não ser a que o
   /// gateway realmente agendou.
-  firstChargeAt       DateTime?
+  firstChargeAt        DateTime?
   /// CPF/CNPJ do responsável pela conta, exigido pelo gateway para emitir a
   /// cobrança. Mora AQUI e não em FiscalConfig porque é dado de cobrança, não
   /// de nota fiscal: quem emite recibo (psicólogo, nutricionista) não configura
   /// o módulo fiscal, e salvá-lo lá exigia `fiscal.manage` — bloqueada com a
   /// assinatura vencida, o que prendia o cliente sem poder pagar.
-  billingDocument     String    @default("")
+  billingDocument      String    @default("")
   /// Quando um pagamento REAL falhou (cliente que já pagava). Marca o início da
   /// carência — cartão recusado não é inadimplência, e travar a operação no
   /// mesmo dia queima um cliente bom por um problema do banco dele.
   /// Nulo em teste expirado: ali a carência já foram os 14 dias.
-  pastDueSince        DateTime?
+  pastDueSince         DateTime?
   // Referências do gateway de cobrança recorrente (Asaas). Null no modo manual.
-  asaasCustomerId     String?
-  asaasSubscriptionId String?
+  asaasCustomerId      String?
+  asaasSubscriptionId  String?
   // Plano aguardando confirmação de pagamento no gateway. O checkout grava só
   // a INTENÇÃO aqui; plano/status reais só mudam quando o webhook confirma o
   // pagamento (PAYMENT_CONFIRMED/RECEIVED). Limpo ao aplicar ou desistir.
-  pendingPlan         String?
+  pendingPlan          String?
+  /// Versão de plano capturada no CHECKOUT, não na confirmação do pagamento.
+  ///
+  /// Sem isto, um reajuste cadastrado entre o cliente abrir o checkout e o
+  /// gateway confirmar promoveria o contrato para o preço NOVO — diferente do
+  /// que ele viu e aceitou. A versão é parte da oferta, e a oferta é do
+  /// momento do aceite.
+  ///
+  /// Nulo em contrato anterior a esta mudança, ou vindo do catálogo
+  /// TypeScript: nesses casos a promoção resolve a versão vigente.
+  pendingPlanVersionId String?
   /// Saldo a favor do CLIENTE, em centavos. Nasce quando um cancelamento supera
   /// as vendas do ciclo: o cliente pagou percentual sobre venda que foi
   /// desfeita. Abate a fatura seguinte em vez de virar estorno — fatura
   /// negativa não existe no Asaas, e devolver dinheiro é operação financeira
   /// que exige decisão humana. Ver TECHNICAL_DECISIONS.md D8.
-  creditoCents        Int       @default(0)
-  createdAt           DateTime  @default(now())
-  updatedAt           DateTime  @updatedAt
+  creditoCents         Int       @default(0)
+  createdAt            DateTime  @default(now())
+  updatedAt            DateTime  @updatedAt
 
   /// Versão de plano CONTRATADA. Nulo = contrato anterior ao catálogo no
   /// banco: segue lendo o catálogo TypeScript, como sempre leu. Preenchido, é
   /// esta versão que manda — reajuste de tabela não mexe em contrato assinado.
-  planVersionId       String?
+  planVersionId String?
   /// Plano por referência, quando já veio do banco. Conviver com o campo
   /// `plan` (string) é deliberado: ele é a verdade dos contratos antigos e de
   /// todo o código que já o lê, e migrar os dois de uma vez quebraria a
   /// cobrança de quem está pagando hoje.
-  planRefId           String?
+  planRefId     String?
 
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   invoices     Invoice[]
@@ -454,25 +464,25 @@ model Invoice {
   /// Nulo em fatura que não vem de fechamento — troca de plano, por exemplo.
   /// O Postgres permite vários nulos num índice único, então as duas coisas
   /// convivem sem uma atrapalhar a outra.
-  cycleKey       String?
+  cycleKey             String?
   /// Total em CENTAVOS. `amount` (Decimal) é mantido em sincronia para o
   /// código e as telas que já o leem, mas a verdade é esta: o motor de preço
   /// trabalha em inteiros, e converter para Decimal e de volta reabre a porta
   /// do arredondamento.
-  totalCents     Int       @default(0)
+  totalCents           Int     @default(0)
   /// Versão de plano que precificou esta fatura. Nulo = veio do catálogo
   /// TypeScript. É o que permite responder "por que cobraram isto?" um ano
   /// depois, mesmo que a tabela tenha mudado três vezes.
-  planVersionId  String?
+  planVersionId        String?
   /// Base do percentual, em centavos, já líquida de cancelamentos.
-  vendasElegiveisCents Int  @default(0)
+  vendasElegiveisCents Int     @default(0)
   /// Crédito do cliente consumido por esta fatura.
-  creditoAplicadoCents Int  @default(0)
+  creditoAplicadoCents Int     @default(0)
   /// Crédito gerado por esta fatura para o ciclo seguinte.
-  creditoGeradoCents   Int  @default(0)
+  creditoGeradoCents   Int     @default(0)
 
-  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  subscription Subscription @relation(fields: [subscriptionId], references: [id], onDelete: Cascade)
+  organization Organization  @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  subscription Subscription  @relation(fields: [subscriptionId], references: [id], onDelete: Cascade)
   lines        InvoiceLine[]
 
   /// Número de fatura é único DENTRO da empresa. Sem isto, duas emissões
@@ -2032,20 +2042,20 @@ model CompanyContact {
 
 model Plan {
   /// Slug estável, igual ao do catálogo TS ("flex", "growth", "professional").
-  id          String  @id
-  name        String
-  description String  @default("")
+  id           String   @id
+  name         String
+  description  String   @default("")
   /// Ordem de exibição E de poder: a liberação de capacidades é cumulativa,
   /// então quem está num rank maior tem o que os menores liberam.
-  rank        Int     @default(0)
-  featured    Boolean @default(false)
+  rank         Int      @default(0)
+  featured     Boolean  @default(false)
   /// Sob consulta: não é auto-contratável.
-  contactSales Boolean @default(false)
+  contactSales Boolean  @default(false)
   /// active = vendido hoje | legacy = só mantém contrato existente |
   /// draft = em desenho, invisível para o cliente.
-  status      String  @default("active")
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  status       String   @default("active")
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
 
   versions      PlanVersion[]
   subscriptions Subscription[]
@@ -2114,19 +2124,19 @@ model PlanVersion {
 /// A soma das linhas é igual ao total da fatura, por teste. Guardar o total
 /// sem as linhas foi o que tornou a cobrança atual impossível de auditar.
 model InvoiceLine {
-  id        String @id @default(cuid())
-  invoiceId String
+  id            String @id @default(cuid())
+  invoiceId     String
   /// assinatura | excedente | adicional | ajuste | desconto
-  kind      String
-  descricao String
+  kind          String
+  descricao     String
   /// 1 para assinatura e ajuste; a contagem real para excedente.
-  quantidade     Int @default(1)
+  quantidade    Int    @default(1)
   /// Preço unitário em centavos. Igual ao total quando quantidade = 1.
-  unitarioCents  Int @default(0)
+  unitarioCents Int    @default(0)
   /// Valor da linha em centavos. **Negativo** em ajuste de crédito.
-  totalCents     Int
+  totalCents    Int
   /// Ordem de exibição, para a fatura sair sempre na mesma sequência.
-  ordem     Int    @default(0)
+  ordem         Int    @default(0)
 
   invoice Invoice @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
 
@@ -2151,9 +2161,9 @@ model FiscalSupplierContract {
   /// Nome comercial do plano no fornecedor, como ele o chama.
   plano    String
 
-  mensalidadeCents   Int
+  mensalidadeCents         Int
   /// Documentos inclusos no ciclo, compartilhados entre TODOS os clientes.
-  franquiaDocumentos Int
+  franquiaDocumentos       Int
   /// Custo do documento excedente em MILÉSIMOS DE CENTAVO.
   ///
   /// R$ 0,125 por documento = 12,5 centavos = 12500 milésimos. A unidade existe
