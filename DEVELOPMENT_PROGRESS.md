@@ -7,7 +7,7 @@ linha ⬜ de `DEVELOPMENT_PLAN.md`.
 
 - **Branch:** `cartao-antes-do-teste`
 - **Último commit:** ver `git log -1`
-- **Baseline verde:** 953 testes, 93 arquivos, typecheck limpo, build ok
+- **Baseline verde:** 961 testes, 94 arquivos, typecheck limpo, build ok
 - **Em andamento:** 1.11 — migração de XML para R2 (bloqueada: credencial)
 - **Parada por falta de credencial:** 1.9 (Asaas), 1.11 (R2), 1.12 (Redis/Sentry)
 - **Ambiente usado:** apenas staging. Produção não foi tocada (ver `BLOCKERS.md` B1)

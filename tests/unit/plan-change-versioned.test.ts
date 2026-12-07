@@ -22,7 +22,12 @@ const { prisma, provider, termosParaContratarComRecuo, termosDaVersao } =
       },
       organization: { findUnique: vi.fn() },
       fiscalConfig: { findUnique: vi.fn() },
-      invoice: { findMany: vi.fn(), create: vi.fn(), count: vi.fn() },
+      invoice: {
+        findMany: vi.fn(),
+        create: vi.fn(),
+        count: vi.fn(),
+        findFirst: vi.fn(),
+      },
     },
     provider: {
       id: "asaas",
@@ -107,6 +112,7 @@ beforeEach(() => {
   prisma.invoice.count.mockResolvedValue(0);
   prisma.invoice.findMany.mockResolvedValue([]);
   prisma.invoice.create.mockResolvedValue({ id: "inv_1" });
+  prisma.invoice.findFirst.mockResolvedValue(null);
 });
 
 /** Dados do `invoice.create` da última emissão. */

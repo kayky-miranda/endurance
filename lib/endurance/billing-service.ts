@@ -1,4 +1,5 @@
 import "server-only";
+import { proximoNumeroDeFatura } from "./invoice-number";
 import { termosParaContratarComRecuo } from "./plan-contract";
 import { prisma } from "@/lib/db";
 import { money } from "@/lib/endurance/money";
@@ -129,16 +130,6 @@ export async function loadBilling(
   };
 }
 
-/** Gera um número de fatura humano: AAAA-NNNN sequencial por ano/organização. */
-async function nextInvoiceNumber(org: string): Promise<string> {
-  const year = new Date().getFullYear();
-  const start = new Date(year, 0, 1);
-  const count = await prisma.invoice.count({
-    where: { organizationId: org, issuedAt: { gte: start } },
-  });
-  return `${year}-${String(count + 1).padStart(4, "0")}`;
-}
-
 /** Dados da fatura menos o que `emitirFatura` resolve sozinho. */
 interface DadosDaFatura {
   subscriptionId: string;
@@ -154,12 +145,15 @@ interface DadosDaFatura {
  * Emite a fatura resolvendo o número na hora, repetindo se ele já tiver sido
  * tomado.
  *
- * `count()+1` é inerentemente sujeito a corrida: duas emissões simultâneas na
- * mesma empresa contam a mesma coisa e pedem o mesmo número. Quem garante a
- * unicidade é o índice único em (organizationId, number) — sem ele, as duas
- * gravariam e a empresa ficaria com duas faturas "2026-0003", que é problema
- * contábil, não cosmético. Aqui só tratamos a recusa do índice: conta de novo
- * e tenta o número seguinte.
+ * Duas emissões simultâneas na mesma empresa leem o mesmo máximo e pedem o
+ * mesmo número. Quem garante a unicidade é o índice único em
+ * (organizationId, number) — sem ele, as duas gravariam e a empresa ficaria
+ * com duas faturas "2026-0003", que é problema contábil, não cosmético.
+ *
+ * A tentativa entra como OFFSET. Antes, a repetição recalculava o mesmo
+ * número (`count() + 1` com a mesma contagem) e colidia de novo: com um
+ * buraco na sequência, cinco tentativas davam cinco recusas e uma exceção, e
+ * a emissão parava de funcionar para aquela empresa sem voltar sozinha.
  */
 async function emitirFatura(org: string, dados: DadosDaFatura): Promise<void> {
   for (let tentativa = 0; ; tentativa++) {
@@ -168,7 +162,7 @@ async function emitirFatura(org: string, dados: DadosDaFatura): Promise<void> {
         data: {
           ...dados,
           organizationId: org,
-          number: await nextInvoiceNumber(org),
+          number: await proximoNumeroDeFatura(org, new Date(), tentativa),
         },
       });
       return;

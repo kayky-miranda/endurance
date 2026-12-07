@@ -20,6 +20,9 @@ const { prisma, provider } = vi.hoisted(() => ({
       create: vi.fn(),
       count: vi.fn(),
       findMany: vi.fn(),
+      // O número da fatura passou a sair do MAIOR número emitido, não de
+      // count()+1: com um buraco na sequência o contador nunca converge.
+      findFirst: vi.fn(),
     },
     organization: { findUnique: vi.fn() },
     fiscalConfig: { findUnique: vi.fn() },

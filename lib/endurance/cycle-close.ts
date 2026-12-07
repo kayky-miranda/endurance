@@ -18,6 +18,7 @@
  */
 
 import { prisma } from "@/lib/db";
+import { proximoNumeroDeFatura } from "./invoice-number";
 import {
   aplicarBps,
   montarFatura,
@@ -173,35 +174,6 @@ export function somaDasLinhas(linhas: LinhaFatura[]): number {
   return linhas.reduce((t, l) => t + l.totalCents, 0);
 }
 
-/**
- * Número de fatura humano: AAAA-NNNN por organização e ano.
- *
- * Deriva do MAIOR número já emitido no ano, não de `count()+1`.
- *
- * Com a contagem, uma lacuna na sequência trava a emissão para sempre: se
- * existem 5 faturas numeradas até 0006 (porque a 0005 foi apagada), a contagem
- * devolve 0006, que já está tomado — e repetir a tentativa recontа e pede 0006
- * de novo, indefinidamente. Aconteceu de verdade na verificação contra o
- * staging: cinco tentativas, cinco colisões, exceção.
- *
- * `offset` é a tentativa: cada repetição pede o número seguinte, então a
- * sequência converge em vez de insistir no mesmo.
- */
-async function proximoNumero(
-  org: string,
-  em: Date,
-  offset = 0,
-): Promise<string> {
-  const ano = em.getUTCFullYear();
-  const ultima = await prisma.invoice.findFirst({
-    where: { organizationId: org, number: { startsWith: `${ano}-` } },
-    orderBy: { number: "desc" },
-    select: { number: true },
-  });
-  const atual = ultima ? Number(ultima.number.slice(5)) : 0;
-  const proximo = (Number.isFinite(atual) ? atual : 0) + 1 + offset;
-  return `${ano}-${String(proximo).padStart(4, "0")}`;
-}
 
 /**
  * Fecha o ciclo corrente de uma organização.
@@ -367,7 +339,7 @@ export async function fecharCiclo(
           data: {
             organizationId: orgId,
             subscriptionId: sub.id,
-            number: await proximoNumero(orgId, em, tentativa),
+            number: await proximoNumeroDeFatura(orgId, em, tentativa),
             cycleKey,
             plan: termos.planId,
             planVersionId: termos.planVersionId,

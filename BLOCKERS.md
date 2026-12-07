@@ -107,7 +107,13 @@ branch separada.
 
 ## Dívida técnica registrada
 
-### T1 · `billing-service.ts` numera fatura por `count()+1` ⚠️
+### T1 · `billing-service.ts` numera fatura por `count()+1` ⚠️ ✅ RESOLVIDO (07/12)
+
+**Resolvido** extraindo `invoice-number.ts`: UMA implementação, derivada do
+maior número emitido, usada pelo fechamento de ciclo e por
+`billing-service`. A tentativa entra como offset, então a repetição avança
+em vez de pedir o mesmo número. Ver D29.
+
 
 Mesmo defeito que D13 corrigiu no fechamento de ciclo: com uma lacuna na
 sequência, a emissão trava e as cinco tentativas falham. No fechamento foi

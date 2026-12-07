@@ -452,3 +452,28 @@ chamando-a de melhoria.
 Compara-se a parte fixa porque é o compromisso mensal garantido. O percentual
 de um híbrido depende do faturamento e não é comparável de antemão; quem
 precisa dessa conta tem a prévia do ciclo logo acima, na mesma tela.
+
+
+---
+
+## D29 · Uma implementação só para o número da fatura
+
+`invoice-number.ts`, derivando do MAIOR número emitido, usada pelo
+fechamento de ciclo e por `billing-service`.
+
+**Por quê duas eram um problema.** As duas escreviam na mesma sequência
+`(organizationId, number)` com regras diferentes: uma derivava do máximo, a
+outra fazia `count() + 1`. Basta uma fatura emitida pela primeira regra para
+a contagem da segunda ficar abaixo do último número usado — e aí ela pede
+para sempre um número já tomado.
+
+**E por que `count() + 1` não convergia.** A repetição recalculava a mesma
+contagem e pedia o mesmo número. Cinco tentativas, cinco recusas do índice
+único, exceção: a emissão parava de funcionar para aquela empresa e não
+voltava sozinha. Agora a tentativa entra como `offset`.
+
+**O que fica registrado e não corrigido:** a ordenação é lexicográfica e o
+sufixo tem 4 dígitos, então passando de 9.999 faturas numa empresa num ano a
+sequência recomeçaria e o índice travaria a emissão — de forma visível. Dez
+mil faturas de assinatura por empresa por ano não é o problema deste produto;
+se um dia for, o conserto é aumentar o sufixo.
