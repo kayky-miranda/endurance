@@ -115,16 +115,6 @@ maior número emitido, usada pelo fechamento de ciclo e por
 em vez de pedir o mesmo número. Ver D29.
 
 
-Mesmo defeito que D13 corrigiu no fechamento de ciclo: com uma lacuna na
-sequência, a emissão trava e as cinco tentativas falham. No fechamento foi
-corrigido (deriva do maior número emitido); no caminho de **troca de plano**
-ainda está como estava.
-
-Não foi alterado junto de propósito: é caminho em produção, com teste próprio, e
-mudar numeração de fatura no mesmo commit que introduz o fechamento misturaria
-duas coisas que precisam ser verificadas separadamente. Extrair um helper
-compartilhado é o conserto certo.
-
 ## Decisões comerciais pendentes
 
 ### C1 · Créditos de IA dos planos novos ❓

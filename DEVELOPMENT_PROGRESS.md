@@ -309,3 +309,20 @@ o nome do plano.
 ### 07/12 · 1.11 Migração de XML para R2 ⛔ parada
 
 Depende de credencial do Cloudflare R2. Ver BLOCKERS.
+
+### 07/12 · Pré-voo do catálogo comercial ✅
+`scripts/check-catalogo.mts`
+
+Conferência de leitura do catálogo contra o banco apontado, no formato dos
+demais `check-*.mts`. Existe porque o catálogo saiu do código e foi para o
+banco em 1.8: a partir daí teste verde não diz nada sobre o que está à venda
+no ambiente. Cinco perguntas, da mais grave para a menos: a vitrine tem o
+que vender e veio do banco; algum plano publicado está sem preço; algum
+excedente fiscal está abaixo do custo do fornecedor; alguma assinatura ficou
+sem termos resolvíveis; alguma versão vigente se sobrepõe a outra. Ver D30.
+
+Contra o staging: **0 falhas, 0 avisos** — Flex, Growth e Scale v1 na
+vitrine vindos do banco, 4 assinaturas com termos, excedente de R$ 0,25
+acima do custo de referência de R$ 0,13 da Focus NFe.
+
+É a conferência a rodar nos dois lados do deploy de produção (B1).

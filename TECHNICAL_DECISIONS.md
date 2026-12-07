@@ -477,3 +477,33 @@ sufixo tem 4 dígitos, então passando de 9.999 faturas numa empresa num ano a
 sequência recomeçaria e o índice travaria a emissão — de forma visível. Dez
 mil faturas de assinatura por empresa por ano não é o problema deste produto;
 se um dia for, o conserto é aumentar o sufixo.
+
+
+---
+
+## D30 · O catálogo comercial tem pré-voo próprio
+
+`scripts/check-catalogo.mts`, só leitura, no mesmo formato dos outros
+`check-*.mts`: aponta para um banco e responde se o que está à venda ali é
+vendável.
+
+**Por quê separado dos testes.** Os testes provam que o código calcula
+certo. Eles não provam nada sobre os DADOS do banco para onde o deploy vai —
+e é lá que o catálogo mora desde 1.8. Plano publicado sem versão vigente,
+excedente fiscal abaixo do custo do fornecedor, assinatura cujo plano não
+resolve termos: nada disso é bug de código, é estado de banco, e todos os
+três passam por 953 testes verdes.
+
+**O que ele recusa**, em ordem de gravidade: vitrine vazia; vitrine no recuo
+ao catálogo TypeScript (sinal de que o banco não tem catálogo publicado ou
+está inacessível — foi exatamente o que derrubou o build em B1); plano
+`active` sem versão vigente, que faria um contrato nascer sem preço;
+`fiscalOverageCents` abaixo do custo por documento do fornecedor, que dá
+prejuízo a cada nota acima da franquia; assinatura sem termos resolvíveis,
+que o fechamento não saberia cobrar; e duas versões vigentes do mesmo plano
+ao mesmo tempo, que torna o preço indeterminado.
+
+**Para que existe agora.** É a conferência a rodar nos dois lados do deploy
+de produção (B1), antes de aplicar as migrações do catálogo e depois. Rodar
+contra produção é seguro: não cria plano, não emite fatura, não cobra, não
+toca assinatura.
