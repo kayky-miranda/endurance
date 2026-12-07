@@ -538,3 +538,35 @@ a janela fecha sozinha.
 D39, D40.
 
 1003 testes, typecheck limpo, lint limpo.
+
+### 07/12 · Produção: catálogo corrigido, assinaturas fixadas, RLS em dia ✅
+Autorizado nesta ordem e verificado em cada passo.
+
+**Catálogo (B10).** 3 versões legadas corrigidas → pré-voo 0 falhas → 4
+assinaturas fixadas na versão, 1 pulada (plano de teste) → pré-voo 0 falhas →
+vitrine no ar 6/6 seções verdes. Em seguida o script de correção passou a
+recusar os planos corrigidos, porque agora há contrato neles.
+
+**RLS (B7, parcial).** O registro anterior estava errado: o RLS estava ligado
+em produção, só **atrasado** — 77 tabelas contra 81 do staging. As quatro que
+faltavam eram as das migrações recentes, entre elas `InvoiceLine` (dado
+financeiro de empresa) e `Plan`/`PlanVersion` (preço, que o papel do app
+poderia gravar). Depois de `apply-rls.mts`: 81 tabelas, 79 políticas, igual ao
+staging. A transação se auto-testou antes do commit.
+
+Verificado em produção **sem escrever nada**, pelo lado do atacante: 0 de 14
+organizações, 0 de 16 usuários, 0 de 41 vendas, 0 de 4 faturas, 0 de 7
+clientes; trilha de plataforma e custo do fornecedor negados; catálogo legível
+e não gravável. 0 falhas.
+
+**Ainda falta, e é do operador:** o Vercel de produção tem só `DATABASE_URL`,
+do papel dono, que tem BYPASSRLS. As políticas existem e são ignoradas pelo
+processo que atende o cliente. Falta `DATABASE_URL_RLS` + `DB_RLS=on` no
+Vercel — ver B7 para o risco e a ordem recomendada (Preview antes de
+Production).
+
+**Scripts novos:** `estado-rls.mts` (relatório somente leitura),
+`check-rls-sem-escrever.mts` (prova o isolamento sem criar dado),
+`corrigir-espelho-legado.mts`. Ver D38–D41.
+
+1003 testes, typecheck e lint limpos.

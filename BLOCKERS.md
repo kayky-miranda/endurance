@@ -94,15 +94,66 @@ a instrumentação é no-op. O código degrada graciosamente nos dois casos.
 
 ---
 
-## B7 · RLS não está ligado em produção ⚠️
+## B7 · RLS: aplicado em produção, mas o app ainda não usa ⚠️ 🔄 PARCIAL (07/12)
 
-O isolamento por linha foi implementado, corrigido e verificado com
-`DB_RLS=on` em staging (passagem manual de PDV, nota e contagem). Em produção
-`DB_RLS` não está definido — roda sem RLS, com o isolamento garantido apenas
-pelos filtros de `organizationId` no código.
+**O que foi feito em produção, autorizado:** `scripts/apply-rls.mts` rodou e a
+transação se auto-testou antes do commit (14 organizações e 16 usuários
+continuaram visíveis ao papel dono depois do `FORCE`; se tivessem sumido, o
+Postgres desfazia tudo).
 
-**O que destrava:** criar o papel `endurance_app` (NOBYPASSRLS) em produção,
-definir `DATABASE_URL_RLS` e `DB_RLS=on`. Exige autorização (B1).
+O registro anterior aqui estava **errado**: dizia que o RLS "não está ligado
+em produção". Estava — só **atrasado**. `scripts/estado-rls.mts` (novo,
+somente leitura) mostrou 77 tabelas contra 81 do staging, e as quatro que
+faltavam eram as das migrações recentes:
+
+| Tabela | Forma | Risco de ficar de fora |
+|---|---|---|
+| `InvoiceLine` | via pai (`Invoice`) | linha de fatura é dado financeiro de empresa |
+| `FiscalSupplierContract` | negada à aplicação | expõe o piso da nossa margem por nota |
+| `Plan` / `PlanVersion` | catálogo público (só leitura) | preço gravável pelo papel do app |
+
+Depois da aplicação: **81 tabelas, 79 políticas — igual ao staging.**
+
+**Verificado sem escrever uma linha em produção.**
+`scripts/check-rls-sem-escrever.mts` (novo) conecta como `endurance_app` sem
+definir empresa na sessão e confere o dado que já está lá: 0 de 14
+organizações, 0 de 16 usuários, 0 de 41 vendas, 0 de 4 faturas, 0 de 7
+clientes. Trilha de plataforma e custo do fornecedor negados. Catálogo
+legível (6 planos), `UPDATE` alcançando 0 linhas e `INSERT` recusado.
+`current_org()` devolve nulo. **0 falhas.**
+
+O ataque completo (`check-rls.mts`, 11 ataques) continua sendo coisa de
+staging: ele CRIA duas empresas para uma tentar ler a outra, e dado de teste
+em produção fica lá para sempre.
+
+### O que ainda falta — e é só você que pode fazer
+
+O banco está protegido; **a aplicação ainda não usa essa proteção.** O Vercel
+de produção tem só `DATABASE_URL`, do papel `neondb_owner`, que tem
+**BYPASSRLS**. Ou seja: as políticas existem e são ignoradas pelo processo que
+atende o cliente.
+
+Para valer de verdade, no Vercel (Production):
+
+1. `DATABASE_URL_RLS` = a mesma linha que já está no `.env` local (papel
+   `endurance_app`, senha já criada e preservada no banco de produção).
+2. `DB_RLS` = `on`.
+3. Deploy, e então rodar `scripts/check-rls-sem-escrever.mts` e abrir o app.
+
+**Não fiz isso por dois motivos.** É mudança de configuração do projeto no
+Vercel, e envolve mover uma credencial para um serviço externo — as duas
+coisas são suas, não minhas.
+
+**O risco que essa virada carrega, dito claro.** Com `DB_RLS=on` o app passa a
+conectar pelo papel restrito, e qualquer consulta que esqueça de definir o
+escopo da empresa deixa de dar erro: ela devolve **vazio**. Uma tela em branco
+é mais difícil de notar que uma exceção. No staging a passagem manual (PDV,
+nota, contagem de estoque) foi feita justamente por isso.
+
+**Recomendação:** ligue primeiro no ambiente de **Preview** do Vercel, exercite
+PDV / fatura / contagem num deploy de preview, e só então em Production. É
+reversível a qualquer momento removendo `DB_RLS` — o código volta a conectar
+como dono no deploy seguinte.
 
 ---
 
@@ -251,9 +302,13 @@ vitrine, e a versão é capturada no checkout (D27). Ver o progresso de 07/12.
 
 ---
 
-## B10 · Produção: o espelho legado está errado e as assinaturas não podem ser fixadas 🚫 AGUARDA AUTORIZAÇÃO
+## B10 · Espelho legado errado, assinaturas sem versão ✅ RESOLVIDO (07/12) — autorizado e executado
 
-**Estado:** corrigido e verificado em **staging**; **produção intocada**.
+**Estado:** corrigido e fixado em staging E em produção. Pré-voo 0 falhas nos
+dois, vitrine no ar conferida 6/6. Em produção: 3 versões corrigidas, 4
+assinaturas fixadas, 1 pulada (`m-miranda`, plano de teste — D40). Depois da
+fixação o script de correção passou a recusar Professional e Business ("JÁ
+PRECIFICOU"), sem mudança de código: a janela fechou sozinha.
 
 O catálogo semeado em produção contradiz o contrato publicado em seis campos
 dos três planos legados (tabela em D38). Ninguém é cobrado errado hoje — as

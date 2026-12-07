@@ -796,3 +796,29 @@ convidava o operador seguinte a "consertar" semeando um plano de R$ 0,00 no
 catálogo comercial. Durante o teste as capacidades vêm da assinatura no plano
 do teste; repetir isso numa versão criaria duas verdades sobre o mesmo
 período gratuito.
+
+---
+
+## D41 · Com RLS, a ausência de erro não é prova de nada
+
+`scripts/check-rls-sem-escrever.mts` verifica o isolamento em produção usando
+só o dado que já está lá: conecta como `endurance_app` sem definir empresa na
+sessão e confere que o banco devolve vazio onde tem de devolver vazio. Não
+escreve, não apaga, não cria — por isso pode apontar para produção.
+
+**Por que não usar `check-rls.mts` lá.** Ele é mais forte (onze ataques, uma
+empresa tentando ler a outra), mas para isso CRIA duas empresas. Dado de teste
+em produção fica lá para sempre e reaparece num relatório seis meses depois.
+
+**O erro que a primeira versão deste script cometeu, e que vale guardar.** Ela
+testava "o catálogo não é gravável" esperando que o `UPDATE` levantasse
+exceção. Não levanta. Com política apenas `FOR SELECT`, o `UPDATE` do papel
+restrito não ENCONTRA linha para alterar: volta **0 linhas afetadas, em
+silêncio**. O script reprovou a configuração correta de produção e eu quase
+reportei um vazamento que não existia.
+
+A medida certa é o EFEITO — linhas afetadas, ou a linha realmente mudada —, e é
+o que `check-rls.mts` já fazia. `INSERT` é o caso oposto: sem `WITH CHECK` ele
+é recusado com erro, e aí a exceção é o resultado esperado. As duas metades da
+mesma política se testam de maneiras diferentes, e confundi-las dá tanto falso
+positivo quanto falso negativo.
