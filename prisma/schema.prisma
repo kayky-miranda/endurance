@@ -855,6 +855,8 @@ model FiscalDocument {
   sale         Sale         @relation(fields: [saleId], references: [id], onDelete: Cascade)
 
   @@index([organizationId])
+  /// Medição de uso: soma o que foi cancelado DENTRO do ciclo.
+  @@index([organizationId, status, dataCancel])
 }
 
 // Cliente do negócio (CRM). Pode ser cadastrado na hora da venda no PDV.
@@ -1266,6 +1268,9 @@ model Sale {
   @@index([organizationId])
   @@index([customerId])
   @@index([organizationId, locationId])
+  /// Medição de uso: soma as vendas de um ciclo. Sem isto, a agregação mensal
+  /// varre todas as vendas da empresa desde o início.
+  @@index([organizationId, createdAt])
 }
 
 model SaleItem {
