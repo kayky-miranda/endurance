@@ -1,0 +1,226 @@
+# Decisões técnicas — reestruturação comercial
+
+Cada entrada diz o que foi decidido, por quê, e o que a decisão custa. Decisão
+sem custo declarado é decisão não examinada.
+
+---
+
+## D1 · Dinheiro em centavos inteiros, percentual em base points
+
+`lib/endurance/billing-engine.ts` não tem um único `number` com vírgula.
+
+**Por quê.** 0,5% de R$ 20.000 em ponto flutuante dá `100.00000000000001`. Um
+centavo de erro por ciclo não fica num centavo: fica num centavo por cliente,
+por ciclo, para sempre, e aparece como divergência na contabilidade do cliente —
+que é quem descobre, não nós.
+
+**Custo.** Toda borda precisa converter (`reaisParaCents`, `decimalParaCents`).
+É trabalho repetido e fácil de esquecer num caminho novo.
+
+---
+
+## D2 · O teto limita a assinatura, não a fatura
+
+No Flex, o teto de R$ 599,90 corta `mensalidade + percentual`. Excedente fiscal
+e usuário adicional entram **por fora** do teto.
+
+**Por quê.** Se entrassem, o cliente no teto emitiria nota fiscal de graça — e
+cada documento custa R$ 0,125 no Focus NFe. Um mercado no teto com 3.000
+documentos custaria R$ 375 de fornecedor contra R$ 599,90 de receita, antes de
+qualquer outro custo.
+
+**Custo.** A fatura pode passar do teto anunciado, o que exige a tabela de
+preços ser explícita sobre isso. Caso 4 do escopo (R$ 612,40 com teto de
+R$ 599,90) existe justamente para fixar esse comportamento.
+
+---
+
+## D3 · Reajuste cria versão, não edita versão
+
+`Plan` guarda a identidade comercial; `PlanVersion` guarda as condições.
+`Subscription.planVersionId` grava a versão contratada.
+
+**Por quê.** Até aqui o preço vinha do catálogo TypeScript e era lido a cada
+cobrança — mudar a tabela mudava o preço de quem já era cliente. O escopo
+proíbe alterar contrato existente retroativamente, e um contrato de adesão não
+muda de valor porque a tabela mudou.
+
+**Custo.** Duas fontes de verdade conviventes (banco e TypeScript) enquanto
+houver contrato antigo. É deliberado: migrar todos de uma vez quebraria a
+cobrança de quem paga hoje.
+
+---
+
+## D4 · Catálogo TypeScript continua sendo fallback
+
+Assinatura com `planVersionId` nulo lê `lib/endurance/billing.ts`.
+
+**Por quê.** É o que mantém intactos os contratos anteriores à migração. A
+troca é por contrato, não por deploy.
+
+**Custo.** `plan-store.ts` tem dois caminhos, e todo recurso novo precisa
+funcionar nos dois.
+
+---
+
+## D5 · Busca exata de plano na via de cobrança
+
+`termosDoCatalogo` procura por id exato em vez de usar `asPlanId`.
+
+**Por quê.** `asPlanId` normaliza id desconhecido para `"starter"`, que custa
+R$ 0. Para liberar acesso isso é defensivo (entrega o menor plano); numa via de
+cobrança fatura zero em silêncio. Plano que não existe tem de falhar e ser
+investigado.
+
+**Custo.** Divergência de comportamento entre os dois caminhos, que precisa
+estar escrita onde o leitor tropeça. Está, em `plan-store.ts`.
+
+---
+
+## D6 · Cancelamento reconhecido na data do cancelamento
+
+A dedução de nota cancelada entra no ciclo em que o cancelamento aconteceu
+(`dataCancel`), não no ciclo da venda.
+
+**Por quê.** Reconhecer na data da venda mudaria o valor de um ciclo já
+faturado. Fatura fechada não se reabre.
+
+**Custo.** Cancelar em dezembro uma venda de novembro deixa a base de dezembro
+negativa. O valor é devolvido com sinal (`liquidoCents`) e a cobrança usa
+`baseParaCobranca`, que nunca é negativa; o crédito excedente é transportado
+pelo fechamento de ciclo (D8).
+
+---
+
+## D7 · Medição cobre o PDV, e diz que só cobre o PDV
+
+`Sale` é hoje a única fonte de receita gravada. Comandas, agenda e mensalidades
+estão `em_desenvolvimento` e não gravam valor.
+
+**Por quê.** Medir o que existe é honesto; medir o que não existe é inventar.
+
+**Custo.** Quando qualquer desses módulos entrar, a medição precisa ser
+estendida ou o plano híbrido passa a cobrar menos do que devia, sem erro
+nenhum. O aviso está no topo de `usage-metering.ts`, que é onde quem for mexer
+vai ler.
+
+---
+
+## D8 · Crédito transportado entre ciclos, não devolvido
+
+Crédito a favor do cliente (cancelamento maior que as vendas do ciclo) fica
+como saldo e abate a fatura seguinte.
+
+**Por quê.** Fatura negativa não existe no Asaas, e estorno de dinheiro é
+operação financeira que exige autorização humana. Saldo é reversível e
+auditável.
+
+**Custo.** Cliente que cancela o serviço com saldo a favor precisa de um
+caminho manual para receber. Está registrado em `BLOCKERS.md` como decisão
+comercial pendente.
+
+---
+
+## D9 · Nota fiscal nunca é barrada por cota
+
+`fiscal-quota.ts` conta e cobra o excedente, mas não bloqueia a emissão.
+
+**Por quê.** Nota barrada é venda barrada: o comerciante fica impedido de
+faturar e com fila no caixa. O prejuízo de um documento excedente é de
+centavos; o de uma venda perdida é do tamanho da venda, e o da confiança
+perdida é maior.
+
+**Custo.** Cliente pode estourar muito a franquia num mês ruim e tomar uma
+fatura alta. Mitigação: aviso antes da fatura, não depois.
+
+---
+
+## D10 · SQL cru sempre qualificado pelo schema
+
+Todo `$queryRaw` passa por `T()` de `lib/endurance/sql.ts`.
+
+**Por quê.** O `?schema=` da connection string vale para o Prisma Client mas
+**não** define o `search_path` da sessão no pooler do Neon, que fica em
+`"$user", public`. Sem qualificar, `FROM "Sale"` resolve em `public."Sale"` —
+outra tabela, vazia. Já causou um bug em produção (dashboard vazio), e voltou a
+morder durante esta reestruturação: a primeira versão de
+`scripts/check-medicao.mts` comparava zero com zero e reportava "confere".
+
+**Custo.** Nenhum relevante. É disciplina, não trade-off.
+
+---
+
+## D11 · Idempotência do fechamento é do banco, não do código
+
+Índice único em `Invoice(organizationId, cycleKey)`. O código tenta e trata a
+recusa; a garantia é do Postgres.
+
+**Por quê.** O fechamento roda num cron que pode disparar duas vezes, e duas
+instâncias serverless podem fechar a mesma organização no mesmo segundo.
+`findFirst` antes de `create` é verificação, não garantia — entre as duas
+chamadas cabe outro processo.
+
+**Custo.** O caminho de erro fica mais longo: P2002 pode vir do número da
+fatura (repetir) ou do cycleKey (devolver a do outro processo). São tratados
+separadamente porque a resposta certa é diferente.
+
+---
+
+## D12 · `forcar` tem de nomear o ciclo que fecha
+
+`fecharCiclo(org, { forcar: "2026-07-29" })`, não `forcar: true`.
+
+**Por quê.** Com booleano, duas chamadas forçadas seguidas cobravam **dois
+ciclos**: a primeira fecha e gira o período, a segunda encontra um ciclo novo e
+fecha esse também. O caminho do cron não tinha o problema (depois do giro a
+guarda de tempo barra), mas quem apertasse "forçar fechamento" duas vezes no
+suporte faturava o cliente duas vezes.
+
+Medido contra o staging, não deduzido. Exigir a chave transforma a repetição em
+recusa: na segunda chamada o ciclo corrente já é outro.
+
+**Custo.** Chamador precisa descobrir a chave antes. É o ponto: a operação
+perigosa passou a declarar o alvo.
+
+---
+
+## D13 · Número de fatura deriva do maior emitido, não da contagem
+
+**Por quê.** `count()+1` não encontra o próximo número livre — encontra um que
+pode estar tomado, e repetir a tentativa reconta e pede o mesmo. Com uma lacuna
+na sequência (fatura apagada), a emissão trava para sempre. Aconteceu de
+verdade: cinco tentativas, cinco colisões, exceção.
+
+A repetição também incrementa um offset, para a sequência convergir.
+
+**Custo.** `lib/endurance/billing-service.ts` ainda usa `count()+1` no caminho
+de troca de plano — mesmo defeito latente, registrado em `BLOCKERS.md`.
+
+---
+
+## D14 · Recuperação de atraso: um ciclo por execução
+
+Assinatura com ciclo vencido há meses tem um ciclo fechado por execução do
+cron, até alcançar o presente.
+
+**Por quê.** Ciclo consumido e não faturado é ciclo devido — pular é perder
+receita, e não há critério honesto para escolher quais pular. Fechar todos numa
+execução entregaria ao cliente um punhado de faturas no mesmo minuto.
+
+**Custo.** Uma conta dormente reativada gera faturas de ciclos antigos ao longo
+de vários dias. Aceitável; o alternativa (perdoar silenciosamente) é pior.
+
+---
+
+## D15 · Contador de franquia zera no fechamento, não no vencimento da janela
+
+`fiscalDocsUsed` e `aiCreditsUsed` são zerados dentro da transação do
+fechamento.
+
+**Por quê.** As franquias são por ciclo. Com a fatura emitida, o ciclo acabou —
+deixar o contador andando faria o documento do ciclo novo ser cobrado no
+excedente do velho. O vencimento preguiçoso da janela continua existindo nos
+módulos de cota, para o caso de a assinatura não ter fechamento.
+
+**Custo.** Duas mecânicas de virada (preguiçosa e no fechamento) que precisam
+concordar. Concordam porque as duas usam a mesma data de início de janela.

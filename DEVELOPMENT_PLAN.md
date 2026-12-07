@@ -1,0 +1,79 @@
+# Plano de desenvolvimento — ENDURANCE
+
+Escopo aprovado: reestruturação comercial, monetização, billing e otimização
+operacional (direcionamento de 06/12/2026). Este arquivo é o planejamento e as
+dependências. O andamento fica em `DEVELOPMENT_PROGRESS.md`.
+
+## Modelo comercial aprovado
+
+| Plano | Mensalidade | Variável | Teto | Docs fiscais | Usuários |
+|---|---|---|---|---|---|
+| **Flex** | R$ 149,90 | 0,5% do faturamento | R$ 599,90 | 200 | 3 |
+| **Growth** (recomendado) | R$ 399,90 | — | — | 1.000 | 5 |
+| **Scale** | R$ 699,90 | — | — | 2.000 | 15 |
+
+- Documento fiscal excedente: **R$ 0,25**.
+- Planos legados (Professional, Business, Enterprise) preservados para
+  contratos existentes, marcados `legacy`.
+- Teto limita a **assinatura**, não a fatura: excedentes e adicionais entram por
+  fora. Ver `TECHNICAL_DECISIONS.md`.
+
+## Fases
+
+### Fase 0 — Parar de oferecer o que não entrega ✅
+
+Catálogo de módulos com situação comercial; 13 módulos sem tela marcados
+`em_desenvolvimento`; Marketing `indisponivel` (renderização de carrossel
+depende de `playwright`, que é devDependency e nunca funcionou em produção —
+consumia crédito sem entregar). Refund de crédito no caminho de falha.
+
+### Entrega 1 — Fundação de monetização
+
+| # | Tarefa | Estado | Depende de |
+|---|---|---|---|
+| 1.1 | Motor de preço (centavos, bps, teto) | ✅ | — |
+| 1.2 | Catálogo `Plan`/`PlanVersion` configurável e versionado | ✅ | 1.1 |
+| 1.3 | Medição de uso (vendas elegíveis por ciclo) | ✅ | 1.1 |
+| 1.4 | Fechamento de ciclo + fatura detalhada | ✅ | 1.1, 1.2, 1.3 |
+| 1.5 | Franquia fiscal individual + pool global do fornecedor | 🔄 | 1.4 |
+| 1.6 | Consumo de IA unificado nos créditos | ⬜ | 1.2 |
+| 1.7 | Portal do cliente (fatura, consumo, plano) | ⬜ | 1.4 |
+| 1.8 | Painel administrativo (planos, versões, faturas) | ⬜ | 1.2, 1.4 |
+| 1.9 | Homologação Asaas (cobrança da fatura detalhada) | ⬜ | 1.4 · credencial |
+| 1.10 | Landing e onboarding com os planos novos | ⬜ | 1.2 |
+| 1.11 | Migração de XML para R2 + storage durável | ⬜ | credencial |
+| 1.12 | Redis (rate limit global) e Sentry | ⬜ | credencial |
+| 1.13 | Backup diário + ensaio de restore | ⬜ | autorização |
+
+Legenda: ✅ concluído · 🔄 em andamento · ⬜ pendente · 🚫 bloqueado
+
+## Dependências externas
+
+Registradas em `BLOCKERS.md`. Resumo: tudo que exige credencial de terceiro
+(Asaas produção, Focus NFe produção, Cloudflare R2, Upstash, Sentry) e tudo que
+exige autorização explícita (deploy em produção, cobrança real, emissão fiscal
+real, migração destrutiva).
+
+## Caminho crítico
+
+```
+1.1 → 1.2 → 1.4 → 1.7 ─┐
+          ↘ 1.3 ↗       ├→ 1.9 (credencial)
+            1.5 ────────┘
+```
+
+1.4 é o gargalo: 1.5, 1.7, 1.8 e 1.9 todos dependem de existir fatura
+detalhada persistida. Por isso vem antes de qualquer tela.
+
+## Critérios de aceite por tarefa
+
+- **1.4** — fechar o mesmo ciclo duas vezes não gera duas faturas; a soma das
+  linhas é igual ao total; crédito a favor do cliente é transportado para o
+  ciclo seguinte; contador de franquia zera na virada.
+- **1.5** — excedente individual cobrado acima do custo do fornecedor; pool
+  global medido separadamente da franquia individual.
+- **1.6** — crédito de IA debitado e estornado em falha; teto por versão de
+  plano, não por constante no código.
+- **1.7** — cliente vê fatura com linhas, consumo do ciclo e plano vigente.
+- **1.8** — administrador cria versão nova de plano sem deploy; versão vigente
+  não é editável.

@@ -1,0 +1,147 @@
+# Impedimentos e dependências externas
+
+Atualizado em 06/12/2026. Cada item diz o que está travado, o que destrava, e o
+que foi feito para contornar enquanto não destrava.
+
+---
+
+## B1 · Deploy em produção — requer autorização 🚫
+
+O escopo exige autorização explícita para deploy. Tudo foi aplicado e conferido
+apenas no **staging** (branch do Neon apontada por `.env.staging.local`).
+
+**Migrações pendentes em produção:**
+
+| Migração | Aplicada em staging | Em produção |
+|---|---|---|
+| `20261206210000_cota_de_documentos_fiscais` | ✅ | ❌ |
+| `20261206220000_catalogo_comercial_versionado` | ✅ | ❌ |
+| `20261206230000_indices_de_medicao` | ✅ | ❌ |
+| `20261206240000_fechamento_de_ciclo` | ✅ | ❌ |
+
+Todas são **aditivas**: tabelas e colunas nuláveis, nenhuma alteração de dado
+existente. Nenhuma é destrutiva.
+
+**Contorno.** O código funciona sem elas enquanto não rodarem? Não para o
+catálogo no banco — mas o fallback TypeScript cobre, então o app em produção
+continua cobrando como hoje.
+
+---
+
+## B2 · Emissão fiscal real — bloqueada por configuração e credencial 🚫
+
+Estado medido: **8 configurações fiscais, todas em `ambiente=2`** (homologação),
+**zero tokens de produção**, 7 documentos simulados. `FOCUS_NFE_ALLOW_PRODUCTION`
+e `FOCUS_NFE_PARTNER_TOKEN` ausentes.
+
+O código **recusa** simular em modo produção, de propósito — nota simulada
+apresentada como real é problema fiscal do cliente.
+
+**O que destrava:** contratar o plano no Focus NFe, subir o certificado A1 no
+painel do Focus, trocar o token de homologação pelo de produção, definir as duas
+variáveis. Roteiro pronto em artefato (primeira emissão real).
+
+---
+
+## B3 · Asaas sandbox não simula recusa de cartão ⚠️
+
+Verificado empiricamente: o sandbox autoriza qualquer cartão, inclusive com
+`nextDueDate` no dia.
+
+**Contorno aplicado.** O caminho de recusa está coberto por teste unitário, e o
+script e2e reporta "pulado" em vez de falhar para sempre. Não dá para validar
+recusa ponta a ponta sem ambiente de produção.
+
+---
+
+## B4 · Marketing: renderização de carrossel não funciona em produção 🚫
+
+`playwright` é importado em runtime pelo renderizador, mas é **devDependency** —
+nunca funcionou em serverless, e cada uso **consumia crédito de IA sem
+entregar**.
+
+**Contorno aplicado (Fase 0).** Módulo marcado `indisponivel`, rota devolve 503
+antes de debitar, e o caminho de falha agora estorna o crédito.
+
+**O que destrava:** Chromium compatível com serverless (`@sparticuz/chromium` ou
+equivalente) ou renderização fora da Vercel. Decisão de arquitetura pendente.
+
+---
+
+## B5 · Storage durável (R2/S3) — requer credencial 🚫
+
+Sem `STORAGE_S3_*`, arquivos gravam em `public/`, que é **efêmero no
+serverless**: somem no deploy seguinte. Afeta XML fiscal, carrosséis e logos.
+
+**O que destrava:** bucket Cloudflare R2 + token de API + domínio público.
+
+---
+
+## B6 · Redis (Upstash) e Sentry — requerem credencial ⚠️
+
+Sem Upstash, o rate limit é por processo (fraco em serverless). Sem Sentry DSN,
+a instrumentação é no-op. O código degrada graciosamente nos dois casos.
+
+---
+
+## B7 · RLS não está ligado em produção ⚠️
+
+O isolamento por linha foi implementado, corrigido e verificado com
+`DB_RLS=on` em staging (passagem manual de PDV, nota e contagem). Em produção
+`DB_RLS` não está definido — roda sem RLS, com o isolamento garantido apenas
+pelos filtros de `organizationId` no código.
+
+**O que destrava:** criar o papel `endurance_app` (NOBYPASSRLS) em produção,
+definir `DATABASE_URL_RLS` e `DB_RLS=on`. Exige autorização (B1).
+
+---
+
+## B8 · Backup: retenção semanal, restore nunca ensaiado ⚠️
+
+Backup não testado não é backup. O plano pede diário + ensaio de restore em
+branch separada.
+
+**O que destrava:** autorização para rodar o ensaio (consome recurso no Neon).
+
+---
+
+## Dívida técnica registrada
+
+### T1 · `billing-service.ts` numera fatura por `count()+1` ⚠️
+
+Mesmo defeito que D13 corrigiu no fechamento de ciclo: com uma lacuna na
+sequência, a emissão trava e as cinco tentativas falham. No fechamento foi
+corrigido (deriva do maior número emitido); no caminho de **troca de plano**
+ainda está como estava.
+
+Não foi alterado junto de propósito: é caminho em produção, com teste próprio, e
+mudar numeração de fatura no mesmo commit que introduz o fechamento misturaria
+duas coisas que precisam ser verificadas separadamente. Extrair um helper
+compartilhado é o conserto certo.
+
+## Decisões comerciais pendentes
+
+### C1 · Créditos de IA dos planos novos ❓
+
+O direcionamento define preço, franquia fiscal e usuários dos planos Flex,
+Growth e Scale, mas **não define créditos de IA**. Semeados como
+**provisórios** (150 / 500 / 1.200), ancorados nos planos legados de preço
+equivalente, marcados no campo `notes` de cada `PlanVersion`.
+
+**Precisa de número definitivo antes de vender.**
+
+### C2 · Devolução de saldo a favor do cliente ❓
+
+Crédito é transportado para o ciclo seguinte (decisão D8). Cliente que cancela
+com saldo a favor precisa de um caminho para receber — hoje não existe.
+Estorno é operação financeira e exige decisão e autorização.
+
+### C3 · Devolução de venda não registra valor ❓
+
+Devolução lançada só como movimentação de estoque (`devolucao_cliente`) devolve
+a mercadoria e **não registra valor nenhum** — invisível para a medição. Hoje a
+única prova no nível do dinheiro é nota fiscal cancelada.
+
+Registrar devolução com valor exige decidir o fluxo no PDV (estorno parcial?
+nota de devolução? crédito em conta?) e mexe em estoque e fiscal. É escopo
+próprio, não cabe dentro do fechamento de ciclo.

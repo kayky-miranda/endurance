@@ -407,6 +407,12 @@ model Subscription {
   // a INTENÇÃO aqui; plano/status reais só mudam quando o webhook confirma o
   // pagamento (PAYMENT_CONFIRMED/RECEIVED). Limpo ao aplicar ou desistir.
   pendingPlan         String?
+  /// Saldo a favor do CLIENTE, em centavos. Nasce quando um cancelamento supera
+  /// as vendas do ciclo: o cliente pagou percentual sobre venda que foi
+  /// desfeita. Abate a fatura seguinte em vez de virar estorno — fatura
+  /// negativa não existe no Asaas, e devolver dinheiro é operação financeira
+  /// que exige decisão humana. Ver TECHNICAL_DECISIONS.md D8.
+  creditoCents        Int       @default(0)
   createdAt           DateTime  @default(now())
   updatedAt           DateTime  @updatedAt
 
@@ -441,14 +447,42 @@ model Invoice {
   issuedAt       DateTime  @default(now())
   paidAt         DateTime?
 
+  /// Chave do CICLO que esta fatura fecha, no formato AAAA-MM-DD (data de
+  /// início do período). É o que torna o fechamento idempotente: rodar duas
+  /// vezes no mesmo ciclo recusa no índice em vez de cobrar duas vezes.
+  ///
+  /// Nulo em fatura que não vem de fechamento — troca de plano, por exemplo.
+  /// O Postgres permite vários nulos num índice único, então as duas coisas
+  /// convivem sem uma atrapalhar a outra.
+  cycleKey       String?
+  /// Total em CENTAVOS. `amount` (Decimal) é mantido em sincronia para o
+  /// código e as telas que já o leem, mas a verdade é esta: o motor de preço
+  /// trabalha em inteiros, e converter para Decimal e de volta reabre a porta
+  /// do arredondamento.
+  totalCents     Int       @default(0)
+  /// Versão de plano que precificou esta fatura. Nulo = veio do catálogo
+  /// TypeScript. É o que permite responder "por que cobraram isto?" um ano
+  /// depois, mesmo que a tabela tenha mudado três vezes.
+  planVersionId  String?
+  /// Base do percentual, em centavos, já líquida de cancelamentos.
+  vendasElegiveisCents Int  @default(0)
+  /// Crédito do cliente consumido por esta fatura.
+  creditoAplicadoCents Int  @default(0)
+  /// Crédito gerado por esta fatura para o ciclo seguinte.
+  creditoGeradoCents   Int  @default(0)
+
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   subscription Subscription @relation(fields: [subscriptionId], references: [id], onDelete: Cascade)
+  lines        InvoiceLine[]
 
   /// Número de fatura é único DENTRO da empresa. Sem isto, duas emissões
   /// simultâneas (troca de plano + webhook de pagamento, por exemplo) geram a
   /// mesma "2026-0003", porque o número sai de um count()+1. O índice é a
   /// garantia real; o código apenas repete quando ele recusa.
   @@unique([organizationId, number])
+  /// Uma fatura de fechamento por ciclo, garantido pelo banco. O código tenta e
+  /// trata a recusa; a garantia é daqui.
+  @@unique([organizationId, cycleKey])
   @@index([organizationId, issuedAt])
 }
 
@@ -2071,4 +2105,30 @@ model PlanVersion {
 
   @@unique([planId, version])
   @@index([planId, effectiveFrom])
+}
+
+/// Linha de uma fatura. É o que transforma "R$ 612,40" em algo que o cliente
+/// consegue conferir — e que o suporte consegue explicar sem reconstruir o
+/// cálculo de cabeça.
+///
+/// A soma das linhas é igual ao total da fatura, por teste. Guardar o total
+/// sem as linhas foi o que tornou a cobrança atual impossível de auditar.
+model InvoiceLine {
+  id        String @id @default(cuid())
+  invoiceId String
+  /// assinatura | excedente | adicional | ajuste | desconto
+  kind      String
+  descricao String
+  /// 1 para assinatura e ajuste; a contagem real para excedente.
+  quantidade     Int @default(1)
+  /// Preço unitário em centavos. Igual ao total quando quantidade = 1.
+  unitarioCents  Int @default(0)
+  /// Valor da linha em centavos. **Negativo** em ajuste de crédito.
+  totalCents     Int
+  /// Ordem de exibição, para a fatura sair sempre na mesma sequência.
+  ordem     Int    @default(0)
+
+  invoice Invoice @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+
+  @@index([invoiceId, ordem])
 }
