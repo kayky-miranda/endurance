@@ -934,3 +934,71 @@ GET e DELETE sem corpo (o `fetch` recusa `body` nesses métodos, e um
 PUT anterior, e a URL pública devolvida pelo `putObject` — que antes vinha de
 uma variável local do `putS3` e era o ponto mais fácil de quebrar sem que nada
 reclamasse: a gravação continuaria funcionando e a URL viraria lixo.
+
+---
+
+## D46 · Best-effort só é aceitável com um caminho de volta
+
+A captura do XML na emissão da NFC-e é best-effort, e continua sendo — está
+certo. Quando o download roda, a nota JÁ está autorizada na SEFAZ. Falhar a
+emissão porque o arquivo não baixou não desfaz o documento: o cliente perde a
+venda E fica sem a nota que já existe.
+
+**O que estava errado era a outra metade.** `r.xmlUrl` — o endereço do XML no
+provedor — era usado uma vez e descartado junto com a resposta. `danfeUrl` era
+gravado; o endereço do XML, não. Então o documento que falhasse o download
+ficava sem cópia **e sem como buscá-la**, com uma linha de `warn` no log como
+único vestígio. A obrigação é de 5 anos.
+
+A regra que isto estabelece: **best-effort exige que a tentativa seja
+repetível.** Um caminho que pode falhar silenciosamente tem de deixar gravado o
+suficiente para alguém tentar de novo — senão não é best-effort, é perda de
+dado com aparência de robustez.
+
+Três peças: a coluna `xmlUrlProvider`, a gravação dela na emissão, e
+`scripts/recapturar-xml-fiscal.mts`. E o nível do log subiu de `warn` para
+`error`: nota autorizada sem cópia legal não é aviso.
+
+**A segunda tranca, que importa tanto quanto a primeira.**
+`fetchXmlContent` aprova qualquer texto que comece com `<` — uma página de erro
+em HTML passa. Gravá-la como cópia legal produz o pior resultado possível: um
+arquivo que parece guardado e não serve em fiscalização. Então
+`xmlConfereComDocumento` exige que a **chave de acesso** daquele documento
+esteja no conteúdo. A chave é o identificador único do documento autorizado; se
+não está lá, não é aquele XML.
+
+**Por que agora, se nunca aconteceu.** Produção e staging têm 7 documentos
+autorizados, todos com cópia, todos em emissão simulada (`provider: ""`). O
+defeito é latente: só morde com emissão real, que depende de B2. Fechá-lo hoje
+custa uma coluna; fechá-lo depois de a emissão real começar custa passivo
+fiscal sobre documentos que já saíram.
+
+---
+
+## D47 · 1.11 era uma migração de 40 KB — então a entrega mudou de forma
+
+O plano previa "migração de XML para R2 + storage durável". Antes de mover um
+byte, medi: produção tem **9 linhas de XML somando 40 KB**, num banco de 18 MB.
+Os XMLs não estão em `public/` como o impedimento sugeria — estão em colunas
+`String` do Postgres (`ImportedInvoice.xml`, `FiscalDocument.xml`).
+
+Mover 40 KB para um bucket que ainda não foi verificado (B5), por uma migração
+destrutiva de dado fiscal, seria trabalho com risco e sem retorno.
+
+**Onde a conta começa a doer, com números.** O XML de NF-e real pesa 10–18 KB
+(a média dos importados aqui é 14 KB). No plano Scale, 2.000 documentos/mês dão
+~28 MB/mês por cliente, ~336 MB/ano. Com 50 clientes, ~17 GB/ano em Postgres —
+e esses bytes viajam em todo backup e em toda branch do Neon. O momento de
+migrar é **antes** de a emissão real começar, não agora.
+
+**O que foi entregue no lugar, e por quê.** Medindo a mesma área, o defeito
+real não era o volume: era a retenção. A cópia legal podia não existir, e o
+endereço para buscá-la era descartado (D46). Isso é passivo fiscal; 40 KB em
+Postgres é um arredondamento.
+
+Então 1.11 fica 🔄 com o escopo explícito: `s3Request` já dá ao projeto o
+ler/apagar que faltava, `check-storage.mts` prova o bucket quando houver
+credencial em mão, e a migração dos corpos de XML entra quando houver volume —
+com a ordem obrigatória de **subir, conferir byte a byte, e só então limpar a
+coluna**, em passo separado e autorizado, conforme a restrição "não excluir XMLs
+antes da validação da migração".

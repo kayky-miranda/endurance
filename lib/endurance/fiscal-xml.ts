@@ -32,3 +32,49 @@ export async function fetchXmlContent(
     return "";
   }
 }
+
+/**
+ * Documentos autorizados cuja cópia legal do XML não existe do nosso lado.
+ *
+ * É a pergunta que ninguém conseguia fazer. A captura do XML na emissão é
+ * best-effort — e tem de ser: a nota já está autorizada na SEFAZ quando o
+ * download acontece, e recusar a venda porque o arquivo não baixou não desfaz
+ * o documento, só prejudica o cliente duas vezes. O que estava errado era o
+ * silêncio depois: nada contava quantos documentos ficaram sem cópia, e nada
+ * tentava de novo.
+ *
+ * `xmlUrlProvider` vazio significa que não há nem endereço para tentar — esses
+ * precisam ser buscados no painel do provedor, à mão. Por isso vêm separados.
+ */
+export interface DocumentoSemCopia {
+  id: string;
+  organizationId: string;
+  chave: string;
+  numero: number;
+  dataEmissao: Date;
+  provider: string;
+  xmlUrlProvider: string;
+}
+
+export function separarPorRecuperabilidade(docs: DocumentoSemCopia[]): {
+  recuperaveis: DocumentoSemCopia[];
+  semEndereco: DocumentoSemCopia[];
+} {
+  return {
+    recuperaveis: docs.filter((d) => d.xmlUrlProvider !== ""),
+    semEndereco: docs.filter((d) => d.xmlUrlProvider === ""),
+  };
+}
+
+/**
+ * Confere se o texto baixado é plausivelmente o XML DAQUELE documento.
+ *
+ * Sem isto, uma página de erro do provedor que comece com `<` passaria o teste
+ * de `fetchXmlContent` e seria gravada como cópia legal — um arquivo que parece
+ * guardado e não serve para nada numa fiscalização. A chave de acesso é o
+ * identificador único do documento e tem de estar no XML autorizado.
+ */
+export function xmlConfereComDocumento(xml: string, chave: string): boolean {
+  if (!xml || !chave) return false;
+  return xml.includes(chave);
+}

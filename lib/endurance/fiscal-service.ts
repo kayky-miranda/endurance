@@ -360,10 +360,17 @@ async function emitNfceViaProvider(
   // Retenção legal: captura uma cópia própria do XML autorizado (best-effort).
   const xml = await fetchXmlContent(r.xmlUrl);
   if (!xml && r.xmlUrl)
-    logger.warn("NFC-e autorizada mas XML não pôde ser baixado do provedor", {
+    // `error`, não `warn`: a nota está autorizada na SEFAZ e a cópia legal de 5
+    // anos NÃO existe do nosso lado. Falhar a emissão aqui seria pior — o
+    // documento já saiu, e recusar a venda não o desfaz. Então segue, mas
+    // registra como erro e guarda o endereço, para `recapturar-xml-fiscal.mts`
+    // poder voltar depois. Antes isto era um aviso e o endereço era descartado:
+    // o documento ficava sem cópia e sem como buscá-la.
+    logger.error("NFC-e autorizada mas XML não pôde ser baixado do provedor", {
       org,
       saleId: sale.id,
       chave: r.chave,
+      xmlUrlProvider: r.xmlUrl,
     });
   const data = {
     organizationId: org,
@@ -381,6 +388,7 @@ async function emitNfceViaProvider(
     provider: provider.id,
     providerRef: sale.id,
     danfeUrl: r.danfeUrl ?? "",
+    xmlUrlProvider: r.xmlUrl ?? "",
     dataEmissao: emissao,
     dataAutorizacao: new Date(),
   };

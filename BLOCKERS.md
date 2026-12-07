@@ -232,6 +232,49 @@ era inexecutável.
 
 ---
 
+## B11 · Retenção legal do XML: o ponteiro era descartado ✅ CORRIGIDO (07/12) — produção aguarda migração
+
+Guardar o XML da NFC-e é obrigação de 5 anos. A captura na emissão é
+best-effort, e **tem de ser**: quando o download roda, a nota já está
+autorizada na SEFAZ, e recusar a venda porque o arquivo não baixou não desfaz
+o documento — só prejudica o cliente duas vezes.
+
+**O defeito não estava no best-effort; estava no que vinha depois: nada.** O
+endereço do XML no provedor (`r.xmlUrl`) era usado uma vez e descartado junto
+com a resposta. `danfeUrl` era gravado, o endereço do XML não. Documento que
+falhasse o download ficava sem cópia **e sem como buscá-la** — a única pista
+era uma linha de `warn` no log. Em cinco anos, nada.
+
+**Corrigido:**
+
+- `FiscalDocument.xmlUrlProvider` (migração aditiva, uma coluna com default)
+- o endereço passa a ser gravado na emissão
+- a falha de captura virou `logger.error`, não `warn`: nota autorizada sem
+  cópia legal não é aviso
+- `scripts/recapturar-xml-fiscal.mts` volta para buscar o que ficou vazio
+
+**A segunda tranca.** O script não aceita qualquer coisa que o provedor
+devolva: o texto baixado tem de conter a **chave de acesso** daquele
+documento. Sem isso, uma página de erro em HTML que comece com `<` passaria o
+teste de `fetchXmlContent` e seria gravada como cópia legal — arquivo que
+parece guardado e não serve em fiscalização nenhuma.
+
+**Estado medido (07/12).** Produção e staging: 7 documentos autorizados, todos
+com cópia, todos `provider: ""` (emissão simulada). Ou seja: o defeito nunca
+foi exercido, porque só morde com emissão real — que depende de B2. Fechá-lo
+agora é barato; fechá-lo depois de a emissão real começar é passivo fiscal.
+
+**Falta:** aplicar a migração em produção (aditiva, sem reescrita de dado).
+Documentos emitidos antes dela aparecem como "sem endereço", que é o correto:
+para eles o endereço realmente não existe mais, e dizer isso é melhor que
+inventar um.
+
+```powershell
+npx prisma migrate deploy
+npx tsx --env-file=.env scripts/recapturar-xml-fiscal.mts
+```
+
+---
 ## Dívida técnica registrada
 
 ### T1 · `billing-service.ts` numera fatura por `count()+1` ⚠️ ✅ RESOLVIDO (07/12)

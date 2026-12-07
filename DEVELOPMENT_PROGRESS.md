@@ -616,3 +616,34 @@ sabia gravar e não sabia ler nem apagar, e a migração de XML (1.11) precisa d
 três. Ver D42, D43, D44, D45.
 
 1027 testes, typecheck limpo, lint sem regressão, build de produção limpo.
+
+### 07/12 · A cópia legal do XML podia não existir — e não havia como buscá-la ✅
+`prisma/schema.prisma` · `lib/endurance/fiscal-xml.ts` · `lib/endurance/fiscal-service.ts`
+`scripts/recapturar-xml-fiscal.mts` · 13 testes novos
+
+Fui fazer 1.11 (migração de XML para storage) e medi primeiro: produção tem 9
+linhas de XML somando **40 KB**, num banco de 18 MB — e os XMLs não estão em
+`public/`, estão em colunas do Postgres. Migração destrutiva de dado fiscal
+para mover 40 KB, contra um bucket ainda não verificado, é risco sem retorno.
+
+Medindo a mesma área apareceu o defeito que importa: a captura do XML na
+emissão é best-effort (e tem de ser — a nota já está autorizada na SEFAZ
+quando o download roda), mas o **endereço** do XML no provedor era usado uma
+vez e descartado. `danfeUrl` era gravado; o do XML, não. Documento que
+falhasse o download ficava sem cópia legal **e sem como buscá-la**, com uma
+linha de `warn` como único vestígio. A obrigação é de 5 anos.
+
+Corrigido: coluna `xmlUrlProvider` (migração aditiva), gravação na emissão,
+`warn` → `error`, e `recapturar-xml-fiscal.mts` para voltar depois. Com uma
+segunda tranca: o texto baixado tem de conter a **chave de acesso** do
+documento, senão uma página de erro em HTML viraria "cópia legal" — arquivo
+que parece guardado e não serve em fiscalização.
+
+**Estado medido:** produção e staging têm 7 documentos autorizados, todos com
+cópia, todos em emissão simulada. O defeito é latente — só morde com emissão
+real (B2). Fechar hoje custa uma coluna; fechar depois custa passivo fiscal.
+
+Migração aplicada no **staging**; script rodado lá (7/7 com cópia, saída 0).
+Produção aguarda autorização para `migrate deploy` (aditiva). Ver B11, D46, D47.
+
+1051 testes, typecheck e lint limpos.

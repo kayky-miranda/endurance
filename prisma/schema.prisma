@@ -900,6 +900,12 @@ model FiscalDocument {
   provider        String    @default("") // "" | "focusnfe"
   providerRef     String    @default("") // referência idempotente enviada ao provedor
   danfeUrl        String    @default("") // URL do DANFE/cupom no provedor
+  /// Endereço do XML no provedor. É o PONTEIRO para a cópia legal, e existe
+  /// porque a captura do XML é best-effort: se o download falhar na emissão,
+  /// `xml` fica vazio e sem esta coluna não há como tentar de novo — o único
+  /// endereço do documento era descartado junto com a resposta do provedor.
+  /// Guardar o XML é obrigação de 5 anos; perder o ponteiro é perder o prazo.
+  xmlUrlProvider  String    @default("")
   dataEmissao     DateTime  @default(now())
   dataAutorizacao DateTime?
   dataCancel      DateTime?
