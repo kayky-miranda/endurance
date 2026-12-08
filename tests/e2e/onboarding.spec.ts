@@ -1,8 +1,8 @@
 import { expect, test } from "@playwright/test";
-import { uniqueEmail, presetCookieConsent } from "./helpers";
+import { uniqueEmail, presetCookieConsent, preencherCartaoDeTeste } from "./helpers";
 
 /**
- * Fluxo 1 — Onboarding em duas etapas → workspace.
+ * Fluxo 1 — Onboarding: conta → empresa → plano → cartão → workspace.
  *
  * Etapa 1 cria conta e empresa; etapa 2 lê a descrição, mostra o que foi
  * entendido e liga os módulos. A conta passa a existir ANTES da análise: quem
@@ -23,7 +23,8 @@ test("onboarding em duas etapas cria o workspace com os módulos do nicho", asyn
   ).toBeVisible();
 
   await page.locator("#ownerName").fill("Dono E2E");
-  await page.locator("#email").fill(uniqueEmail());
+  const email = uniqueEmail();
+  await page.locator("#email").fill(email);
   await page.locator("#password").fill("segredo123");
   await page.locator("#passwordConfirm").fill("segredo123");
   await page.locator("#razaoSocial").fill("Mercadinho E2E LTDA");
@@ -52,6 +53,18 @@ test("onboarding em duas etapas cria o workspace com os módulos do nicho", asyn
   await expect(page.getByText(/Estoque/).first()).toBeVisible();
 
   await page.getByRole("button", { name: /Ir para a plataforma/ }).click();
+
+  // ---- Plano -------------------------------------------------------------
+  await page.waitForURL(/\/onboarding\/plano$/, { timeout: 60_000 });
+  await expect(page.getByRole("heading", { name: "Escolha seu plano" })).toBeVisible();
+  await page.getByRole("button", { name: /^Começar com o / }).first().click();
+
+  // ---- Cartão: a tela tem de dizer que hoje não cobra e quando cobra ------
+  await page.waitForURL(/\/onboarding\/pagamento$/, { timeout: 60_000 });
+  await expect(page.getByText(/Nenhuma cobrança hoje\. Primeira cobrança em/)).toBeVisible();
+  await preencherCartaoDeTeste(page, email);
+  await page.getByRole("button", { name: /dias grátis/ }).click();
+  await page.getByRole("link", { name: "Entrar no sistema" }).click({ timeout: 60_000 });
 
   // ---- Espaço criado, com o menu montado --------------------------------
   await page.waitForURL(/\/espaco\/[^/?#]+$/, { timeout: 60_000 });

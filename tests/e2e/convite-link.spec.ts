@@ -56,7 +56,7 @@ test("convite por link — aceitar cria membro e loga no espaço", async ({
 
   // No sucesso, a sessão é criada no servidor e o form redireciona pra "/".
   // (O texto "Cadastro concluído" é transitório — some no redirect de 800ms.)
-  await guest.waitForURL("http://localhost:3000/", { timeout: 30_000 });
+  await guest.waitForURL((u) => u.pathname === "/", { timeout: 30_000 });
 
   // ---- 4. Link é single-use -------------------------------------------------
   await guest.goto(`/convite/${token}`);

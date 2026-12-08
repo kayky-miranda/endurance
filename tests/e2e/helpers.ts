@@ -86,6 +86,21 @@ export async function signupWorkspace(
   });
   await page.getByRole("button", { name: /Ir para a plataforma/ }).click();
 
+  // ---- Etapa 3: plano ----------------------------------------------------
+  // O cadastro termina na contratação (AGENTS.md §5.2): sem plano e cartão a
+  // conta fica "incomplete" e o layout do espaço devolve para cá.
+  await page.waitForURL(/\/onboarding\/plano$/, { timeout: 60_000 });
+  await page.getByRole("button", { name: /^Começar com o / }).first().click();
+
+  // ---- Etapa 4: cartão (sandbox do Asaas) ---------------------------------
+  // O playwright.config só repassa a chave ao servidor se ela for de sandbox.
+  await page.waitForURL(/\/onboarding\/pagamento$/, { timeout: 60_000 });
+  await preencherCartaoDeTeste(page, email);
+  await page.getByRole("button", { name: /dias grátis/ }).click();
+  const entrar = page.getByRole("link", { name: "Entrar no sistema" });
+  await expect(entrar).toBeVisible({ timeout: 60_000 });
+  await entrar.click();
+
   await page.waitForURL(/\/espaco\/[^/?#]+$/, { timeout: 60_000 });
   const slug = new URL(page.url()).pathname.split("/")[2];
   return opts?.withCredentials ? { slug, email, password } : slug;
@@ -164,4 +179,21 @@ export async function sellOneInCash(
   await page.getByRole("button", { name: "Dinheiro", exact: true }).click();
   await page.getByRole("button", { name: /Finalizar venda/ }).click();
   await expect(page.getByText(/Venda finalizada/)).toBeVisible();
+}
+
+/**
+ * Cartão de TESTE do sandbox do Asaas (o mesmo de check-contratacao-asaas.mts).
+ * O sandbox aprova qualquer cartão válido e nunca cobra (B3).
+ */
+export async function preencherCartaoDeTeste(page: Page, email: string): Promise<void> {
+  await page.getByLabel("Nome impresso no cartão").fill("DONO E2E");
+  await page.getByLabel("Número do cartão").fill("4539656048392220");
+  await page.getByLabel("Mês").fill("12");
+  await page.getByLabel("Ano").fill(String(new Date().getFullYear() + 3));
+  await page.getByLabel("CVV").fill("123");
+  await page.getByLabel("CPF ou CNPJ do responsável").fill("11144477735");
+  await page.getByLabel("E-mail").fill(email);
+  await page.getByLabel("Telefone").fill("1933334444");
+  await page.getByLabel("CEP").fill("13010001");
+  await page.getByLabel("Número", { exact: true }).fill("100");
 }

@@ -39,7 +39,10 @@ Notas de infraestrutura:
   no ambiente do servidor — o onboarding usa o classificador offline e os
   painéis de IA caem nas heurísticas, então os testes são determinísticos e
   não fazem chamadas externas.
-- Os testes usam o banco do `DATABASE_URL` do `.env`. Cada fluxo cria a sua
+- Os testes usam o banco do **`.env.staging.local`** e **recusam** o do `.env`,
+  que é produção (`e2e/banco-alvo.ts`, D58). O cadastro passa pelas cinco
+  etapas com o cartão de teste do **sandbox** do Asaas — sem chave de sandbox
+  no `.env.staging.local`, ele para na etapa do cartão. Cada fluxo cria a sua
   própria organização (dono com e-mail `@e2e.endurance.test`) e o
   `global-teardown` apaga essas organizações ao final (cascade limpa vendas,
   documentos, financeiro etc.).

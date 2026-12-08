@@ -18,7 +18,8 @@ const ROTAS = [
   "m/relatorios",
   "m/financeiro",
   "m/crm",
-  "m/marketing",
+  // "m/marketing" fica de fora: o módulo está `indisponivel` (Fase 0, B4) e a
+  // rota responde 404 de propósito até a renderização funcionar em produção.
   "m/notificacoes",
   "m/importacao",
   "m/pdv",
