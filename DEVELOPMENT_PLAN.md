@@ -62,6 +62,54 @@ autorização. Ver B8.
 publicado (`85bef9b`), vitrine conferida no ar com 0 falhas. Flex, Growth e
 Scale estão à venda. Ver B1.
 
+## Checklist consolidada (atualizada em 08/12/2026)
+
+Marcado = feito e verificado (testes + staging/sandbox). "Local" = commitado,
+ainda não publicado: publicar depende de autorização (ver "Falta").
+
+### Plano aprovado
+- [x] Fase 0 — módulos que não entregam deixam de ser vendidos
+- [x] 1.1 Motor de preço
+- [x] 1.2 Catálogo de planos versionado
+- [x] 1.3 Medição de uso
+- [x] 1.4 Fechamento de ciclo + fatura detalhada
+- [x] 1.5 Franquia fiscal + pool do fornecedor
+- [x] 1.6 Créditos de IA unificados
+- [x] 1.7 Portal do cliente
+- [x] 1.8 Painel administrativo
+- [x] 1.9 Cobrança da fatura no Asaas — código e sandbox (local, nasce desligada)
+- [ ] 1.9 Cobrança da fatura no Asaas — produção (migrar, publicar, ligar `BILLING_CHARGE_INVOICES`)
+- [x] 1.10 Landing e onboarding com os planos novos
+- [x] 1.11 Verificação do bucket rodando no app (local)
+- [ ] 1.11 Ler o resultado do bucket depois de publicar (B5)
+- [x] 1.12 Redis e Sentry
+- [x] 1.13 Ensaio de restore escrito e testado
+- [ ] 1.13 Rodar o ensaio num branch do Neon (autorização, B8)
+
+### Correções e entregas fora do plano (08/12, local)
+- [x] Hora da NFC-e no fuso de Brasília (publicado)
+- [x] Tokens do Focus NFe validados (homologação e produção)
+- [x] RLS: cron de fechamento, webhooks do PIX e do WhatsApp com escopo de empresa
+- [x] Dependências: vulnerabilidades críticas do Next e do Sentry fechadas
+- [x] Suíte E2E longe da produção e funcionando de novo (15/15 no staging)
+- [x] Tela de assinatura mostra cartão e primeira cobrança
+- [x] Landing deixa de anunciar Produção e Logística
+- [x] Nota cancelada não é mais apagada ao reemitir (ABR-02)
+- [x] Recibo de atendimento (clínica, nutrição, psicologia)
+- [x] Agenda e Comissões do salão
+- [x] Fuso horário: "hoje", gráficos, .ics e planilhas no horário de Brasília (T5)
+
+### Falta — depende de você
+- [ ] 🔴 `npx prisma migrate deploy` em produção (conserta o Fiscal no ar; vem antes do push)
+- [ ] Autorizar o push dos commits locais (`git push endurance main`)
+- [ ] Depois do deploy: verificação do bucket (B5), regras C4, ligar `BILLING_CHARGE_INVOICES`
+- [ ] Ligar o RLS na Vercel, primeiro no Preview (B7)
+- [ ] `NEXT_PUBLIC_SENTRY_DSN` e os segredos dos webhooks de PIX e WhatsApp na Vercel
+- [ ] Conta WhatsApp Business na Meta — destrava confirmação automática e lembrete (B12)
+- [ ] Primeira NFC-e autorizada, com o primeiro cliente real (B2)
+- [ ] Decisões comerciais: C1 créditos de IA · C2 saldo de quem cancela · C3 devolução de venda · C4 cobrança avulsa · C5 abrir salão e academia
+- [ ] Restante do fuso (T5): formatação no navegador, empresas fora de Brasília, migrar horários gravados — precisa de janela
+
 ## Dependências externas
 
 Registradas em `BLOCKERS.md`. **Atenção ao ler este resumo:** ele afirmou por
