@@ -94,8 +94,11 @@ export default function AgendaView({
   blocks,
   professionals,
   perfil = PERFIS_DE_AGENDA.agenda_consultas,
+  reciboAtivo = false,
 }: {
   slug: string;
+  /** O módulo Recibo está ligado no espaço. */
+  reciboAtivo?: boolean;
   /** Vocabulário e rota do nicho (clínica ou salão). */
   perfil?: AgendaPerfil;
   view: AgendaViewMode;
@@ -307,6 +310,7 @@ export default function AgendaView({
         <AppointmentModal
           slug={slug}
           perfil={perfil}
+          reciboAtivo={reciboAtivo}
           date={date}
           professionals={professionals}
           appointment={modal.mode === "edit" ? modal.appointment : null}

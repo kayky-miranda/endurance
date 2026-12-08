@@ -70,7 +70,22 @@ export default async function DocumentoPage({
     .filter((d) => d.payload !== null);
   if (docs.length === 0) notFound();
 
-  const backHref = `/espaco/${slug}/m/prontuario/${customerId}`;
+  // O recibo é aberto pelo id do ATENDIMENTO e assinado pelo profissional
+  // que atendeu — não por quem está imprimindo.
+  const recibo =
+    docs.length === 1 && docs[0].payload!.type === "recibo-atendimento"
+      ? docs[0].payload!.recibo
+      : null;
+  const assinatura = recibo?.profissionalId
+    ? await getSignature(
+        session.org,
+        recibo.profissionalId,
+        recibo.profissional,
+      )
+    : signature;
+  const backHref = recibo
+    ? `/espaco/${slug}/m/recibo`
+    : `/espaco/${slug}/m/prontuario/${customerId}`;
   // Nome do paciente para o subtítulo: qualquer payload serve.
   const first = docs[0].payload!;
   const patientName =
@@ -79,13 +94,21 @@ export default async function DocumentoPage({
   return (
     <div>
       <PrintActions backHref={backHref} />
+      {recibo && !letterhead.cnpj && (
+        <p className="mx-auto mb-4 max-w-3xl rounded-lg border border-amber-500/40 bg-amber-500/10 px-4 py-2 text-sm text-amber-700 print:hidden dark:text-amber-300">
+          Sem CNPJ no timbre: para servir à dedução de saúde no Imposto de
+          Renda, o recibo precisa identificar quem recebe. O CNPJ vem do
+          cadastro em Estabelecimento, e aparece se &quot;Mostrar CNPJ&quot;
+          estiver ligado em Configurações → Documentos.
+        </p>
+      )}
       {docs.map((d, i) => (
         <div key={d.def.id}>
           <DocumentShell
             letterhead={letterhead}
             title={d.def.title}
             subtitle={patientName}
-            signature={d.def.signed ? signature : null}
+            signature={d.def.signed ? assinatura : null}
           >
             {renderDocument(d.payload!)}
           </DocumentShell>

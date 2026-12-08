@@ -6,6 +6,8 @@ import { getPatientBriefing, type MetricTrend } from "./patient-briefing";
 import { getPatientPlansFull, type MealPlanFull } from "./planos";
 import { getPatientWorkoutsFull, type WorkoutFull } from "./treinos";
 import type { DocumentType } from "./document-catalog";
+import { valorPorExtenso } from "./valor-por-extenso";
+import { decimalParaCents } from "./usage-metering";
 
 /**
  * Dados de cada documento imprimível. Uma função por tipo, todas devolvendo um
@@ -79,7 +81,25 @@ export type DocumentPayload =
       patient: PatientLite;
       workout: WorkoutFull | null;
     }
-  | { type: "ficha-cadastral"; detail: PatientDetail };
+  | { type: "ficha-cadastral"; detail: PatientDetail }
+  | {
+      type: "recibo-atendimento";
+      patient: PatientLite;
+      recibo: ReciboAtendimento;
+    };
+
+/** O que o recibo de um atendimento afirma. Valor em CENTAVOS. */
+export interface ReciboAtendimento {
+  appointmentId: string;
+  valorCents: number;
+  valorPorExtenso: string;
+  servico: string;
+  /** Data e hora do atendimento (ISO). */
+  realizadoEm: string;
+  profissional: string;
+  /** Quem assina: o profissional do atendimento, não quem está logado. */
+  profissionalId: string | null;
+}
 
 const hhmm = (d: Date) =>
   d.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
@@ -116,6 +136,9 @@ export async function buildDocument(
   type: DocumentType,
   customerId: string,
 ): Promise<DocumentPayload | null> {
+  if (type === "recibo-atendimento")
+    return buildReciboAtendimento(org, customerId);
+
   if (type === "ficha-cadastral") {
     const detail = await getPatient(org, customerId);
     return detail ? { type, detail } : null;
@@ -253,4 +276,56 @@ export async function buildDocument(
       };
     }
   }
+}
+
+/**
+ * Recibo de UM atendimento. O id é o do atendimento, não o do paciente.
+ *
+ * Só sai de atendimento CONCLUÍDO e com valor: recibo afirma que um valor foi
+ * pago por um serviço prestado. Agendado, faltou ou sem preço devolve null
+ * (404) — um recibo de atendimento que não aconteceu é documento falso.
+ */
+async function buildReciboAtendimento(
+  org: string,
+  appointmentId: string,
+): Promise<DocumentPayload | null> {
+  const a = await prisma.appointment.findFirst({
+    where: { id: appointmentId, organizationId: org },
+    select: {
+      id: true,
+      status: true,
+      price: true,
+      service: true,
+      startsAt: true,
+      professional: true,
+      professionalId: true,
+      customerId: true,
+      customerName: true,
+    },
+  });
+  if (!a || a.status !== "atendido") return null;
+  const valorCents = decimalParaCents(a.price);
+  if (valorCents <= 0) return null;
+
+  const cadastro = a.customerId ? await patientLite(org, a.customerId) : null;
+  const patient: PatientLite = cadastro ?? {
+    name: a.customerName || "—",
+    cpf: "",
+    birthDate: null,
+    insuranceName: "",
+  };
+
+  return {
+    type: "recibo-atendimento",
+    patient,
+    recibo: {
+      appointmentId: a.id,
+      valorCents,
+      valorPorExtenso: valorPorExtenso(valorCents),
+      servico: a.service,
+      realizadoEm: a.startsAt.toISOString(),
+      profissional: a.professional,
+      profissionalId: a.professionalId,
+    },
+  };
 }

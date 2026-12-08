@@ -18,6 +18,7 @@ export const DOCUMENT_TYPES = [
   "evolucao",
   "plano-alimentar",
   "prescricao-treino",
+  "recibo-atendimento",
 ] as const;
 
 export type DocumentType = (typeof DOCUMENT_TYPES)[number];
@@ -32,6 +33,13 @@ export interface DocumentDef {
   signed: boolean;
   /** Módulo cuja permissão libera o documento (via MODULE_PERMISSION). */
   module: string;
+  /**
+   * O que o id da rota identifica. Quase todo documento é DO PACIENTE
+   * (`/documento/tipo/<customerId>`); o recibo é de UM atendimento
+   * (`<appointmentId>`). Documento de atendimento não entra na impressão em
+   * lote, que junta documentos do mesmo paciente.
+   */
+  chave?: "paciente" | "atendimento";
 }
 
 export const DOCUMENTS: DocumentDef[] = [
@@ -115,6 +123,15 @@ export const DOCUMENTS: DocumentDef[] = [
     signed: false,
     module: "pacientes",
   },
+  {
+    id: "recibo-atendimento",
+    label: "Recibo de atendimento",
+    title: "Recibo",
+    description: "Recibo do valor pago por um atendimento concluído.",
+    signed: true,
+    module: "recibo",
+    chave: "atendimento",
+  },
 ];
 
 const BY_ID = new Map(DOCUMENTS.map((d) => [d.id, d]));
@@ -130,7 +147,11 @@ const BY_ID = new Map(DOCUMENTS.map((d) => [d.id, d]));
 export function documentsFor(
   canAccess: (moduleId: string) => boolean,
 ): DocumentType[] {
-  return DOCUMENTS.filter((d) => canAccess(d.module)).map((d) => d.id);
+  // Só os do paciente: quem chama monta links com o id do PACIENTE, e o
+  // recibo é aberto pelo id do atendimento (na agenda e no módulo Recibo).
+  return DOCUMENTS.filter(
+    (d) => (d.chave ?? "paciente") === "paciente" && canAccess(d.module),
+  ).map((d) => d.id);
 }
 
 /** Documentos que "pertencem" a um módulo — os que ele imprime por natureza. */
@@ -155,5 +176,7 @@ export function parseDocSelection(raw: string | undefined): DocumentType[] {
       .map((s) => s.trim())
       .filter(isDocumentType),
   );
-  return DOCUMENTS.filter((d) => wanted.has(d.id)).map((d) => d.id);
+  return DOCUMENTS.filter(
+    (d) => wanted.has(d.id) && (d.chave ?? "paciente") === "paciente",
+  ).map((d) => d.id);
 }

@@ -515,7 +515,6 @@ export const MODULES: ModuleDef[] = [
     label: "Emissão de recibo",
     description: "Recibo de atendimento para o paciente.",
     scope: ["nutricionista", "psicologia", "clinica"],
-    availability: "em_desenvolvimento",
   },
   {
     id: "relatorios_clinica",

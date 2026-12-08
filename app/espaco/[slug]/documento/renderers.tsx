@@ -49,6 +49,8 @@ export function renderDocument(payload: DocumentPayload): React.ReactNode {
       return <PrescricaoTreino p={payload} />;
     case "ficha-cadastral":
       return <FichaCadastral p={payload} />;
+    case "recibo-atendimento":
+      return <ReciboAtendimentoDoc p={payload} />;
   }
 }
 
@@ -497,5 +499,47 @@ function PatientHeader({
         <DocField label="Convênio" value={patient.insuranceName} />
       )}
     </DocSection>
+  );
+}
+
+const brlCents = (c: number) =>
+  (c / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+
+/**
+ * Recibo de atendimento. Para servir à dedução de saúde no IR, o recibo traz
+ * quem pagou (nome e CPF), o valor em algarismos e por extenso, o serviço, a
+ * data e o profissional — o CNPJ de quem recebe vem do timbre, e o registro no
+ * conselho, da assinatura.
+ */
+function ReciboAtendimentoDoc({
+  p,
+}: {
+  p: Extract<DocumentPayload, { type: "recibo-atendimento" }>;
+}) {
+  const { patient, recibo } = p;
+  return (
+    <>
+      <p className="doc-paragraph" style={{ fontSize: "1.15em" }}>
+        <strong>Valor: {brlCents(recibo.valorCents)}</strong>
+      </p>
+      <p className="doc-paragraph">
+        Recebi(emos) de <strong>{patient.name}</strong>
+        {patient.cpf ? `, CPF ${formatCpf(patient.cpf)},` : ","} a importância
+        de <strong>{brlCents(recibo.valorCents)}</strong> (
+        {recibo.valorPorExtenso}), referente ao atendimento
+        {recibo.servico ? (
+          <>
+            {" "}
+            <strong>&quot;{recibo.servico}&quot;</strong>
+          </>
+        ) : null}
+        , realizado em <strong>{dtHour(recibo.realizadoEm)}</strong>
+        {recibo.profissional ? `, por ${recibo.profissional}` : ""}.
+      </p>
+      <p className="doc-paragraph">
+        Para clareza, firmo(amos) o presente recibo, dando plena quitação do
+        valor acima.
+      </p>
+    </>
   );
 }

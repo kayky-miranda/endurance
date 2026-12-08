@@ -30,7 +30,9 @@ describe("catálogo de documentos", () => {
   });
 
   it("documentsOfModule devolve o que o módulo imprime", () => {
-    expect(documentsOfModule("planos_alimentares")).toEqual(["plano-alimentar"]);
+    expect(documentsOfModule("planos_alimentares")).toEqual([
+      "plano-alimentar",
+    ]);
     expect(documentsOfModule("treinos")).toEqual(["prescricao-treino"]);
     expect(documentsOfModule("modulo_inexistente")).toEqual([]);
   });
@@ -80,5 +82,25 @@ describe("parseDocSelection (impressão em lote)", () => {
     expect(parseDocSelection("")).toEqual([]);
     expect(parseDocSelection(undefined)).toEqual([]);
     expect(parseDocSelection(",,,")).toEqual([]);
+  });
+});
+
+describe("recibo no catálogo de documentos", () => {
+  it("é um documento DE ATENDIMENTO, assinado, do módulo Recibo", () => {
+    const d = documentById("recibo-atendimento");
+    expect(d?.chave).toBe("atendimento");
+    expect(d?.signed).toBe(true);
+    expect(d?.module).toBe("recibo");
+  });
+
+  it("não aparece entre os documentos do paciente (o link usaria o id errado)", () => {
+    expect(documentsFor(() => true)).not.toContain("recibo-atendimento");
+    expect(documentsFor(() => true)).toContain("declaracao-comparecimento");
+  });
+
+  it("não entra na impressão em lote, que junta documentos do mesmo paciente", () => {
+    expect(parseDocSelection("anamnese,recibo-atendimento")).toEqual([
+      "anamnese",
+    ]);
   });
 });

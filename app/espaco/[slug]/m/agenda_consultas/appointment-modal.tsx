@@ -57,8 +57,11 @@ export default function AppointmentModal({
   onClose,
   onSaved,
   perfil = PERFIS_DE_AGENDA.agenda_consultas,
+  reciboAtivo = false,
 }: {
   slug: string;
+  /** O módulo Recibo está ligado: atendimento concluído com valor ganha "Recibo". */
+  reciboAtivo?: boolean;
   /** Vocabulário do nicho (clínica ou salão). */
   perfil?: AgendaPerfil;
   /** Data de referência (fallback quando não é edição nem slot clicado). */
@@ -457,6 +460,21 @@ export default function AppointmentModal({
                       <Printer className="h-4 w-4" /> Declaração
                     </a>
                   )}
+                  {/* Recibo: só de atendimento concluído e com valor — a mesma
+                  regra do documento, que recusaria os outros. */}
+                  {reciboAtivo &&
+                    appointment.status === "atendido" &&
+                    appointment.price > 0 && (
+                      <a
+                        href={`/espaco/${slug}/documento/recibo-atendimento/${appointment.id}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        title="Imprimir recibo do atendimento"
+                        className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 px-3 py-2.5 text-sm font-semibold text-slate-600 transition hover:border-brand-500 hover:text-brand-500 dark:border-ink-600 dark:text-slate-300"
+                      >
+                        <Printer className="h-4 w-4" /> Recibo
+                      </a>
+                    )}
                   <a
                     href={`/espaco/${slug}/agenda-ics/${appointment.id}`}
                     download

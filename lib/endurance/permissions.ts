@@ -439,6 +439,8 @@ export const MODULE_PERMISSION: Record<string, PermissionId> = {
   pacientes: "pacientes.manage",
   // Agenda do salão: mesma tela e mesmas ações da agenda da clínica.
   agenda: "agenda.manage",
+  // Recibo sai do atendimento: quem opera a agenda emite.
+  recibo: "agenda.manage",
   fornecedores: "suppliers.manage",
   // Suprimentos / Compras
   compras: "purchasing.manage",

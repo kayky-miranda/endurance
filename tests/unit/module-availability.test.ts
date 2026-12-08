@@ -30,7 +30,6 @@ const SEM_TELA = [
   "fidelidade",
   "lembrete_whatsapp",
   "confirmacao_auto",
-  "recibo",
 ];
 
 describe("situação comercial", () => {
@@ -39,7 +38,7 @@ describe("situação comercial", () => {
     expect(modulePodeSerAtivado("pdv")).toBe(true);
   });
 
-  it("os onze sem tela estão marcados e não podem ser ligados", () => {
+  it("os dez sem tela estão marcados e não podem ser ligados", () => {
     for (const id of SEM_TELA) {
       expect(moduleAvailability(id)).toBe("em_desenvolvimento");
       expect(modulePodeSerAtivado(id)).toBe(false);
@@ -52,6 +51,7 @@ describe("situação comercial", () => {
     for (const [id, pagina] of [
       ["agenda", "app/espaco/[slug]/m/agenda/page.tsx"],
       ["comissoes", "app/espaco/[slug]/m/comissoes/page.tsx"],
+      ["recibo", "app/espaco/[slug]/m/recibo/page.tsx"],
     ] as const) {
       expect(moduleAvailability(id)).toBe("disponivel");
       expect(modulePodeSerAtivado(id)).toBe(true);
