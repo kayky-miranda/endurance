@@ -10,8 +10,13 @@ Atualizado em 08/12/2026.
 - **Branch:** `main` (remoto `endurance`). Push na `main` = deploy em produção.
 - **Último commit:** ver `git log -1`. Commits locais à frente do remoto
   aguardam autorização de deploy — `git log endurance/main..HEAD`.
-- **Baseline verde:** 1118 testes, 108 arquivos, typecheck limpo, lint só com
-  avisos antigos, build ok
+- **Baseline verde:** 1142 testes unitários, 112 arquivos, typecheck limpo,
+  lint só com avisos antigos, build ok; E2E (Playwright, staging + sandbox
+  do Asaas) — ver a última entrada do histórico
+- **Produção atrás do repositório:** 3 migrações aditivas pendentes
+  (`migrate status`) e os commits de `git log endurance/main..HEAD`. Ordem:
+  migrar ANTES do push (DEPLOY §7). Uma das migrações conserta o Fiscal, que
+  está quebrado no ar (BLOCKERS, URGENTE).
 - **Do plano, resta:**
   - 1.9 — pronta e verificada no sandbox; produção aguarda publicar + migrar +
     ligar `BILLING_CHARGE_INVOICES` (B9) e as regras comerciais C4
@@ -813,3 +818,67 @@ Prova no staging pelo papel restrito: defeitos antigos reproduzidos e conserto
 com 0 falhas em 9 conferências, dados apagados no fim. Ver D56.
 
 1125 testes, typecheck limpo.
+
+### 08/12 · Dependências: 2 críticas fechadas (`npm audit fix`) ✅
+`package-lock.json` · `package.json` (`server-only` declarado) · D57
+
+`next` 15.5.19 → 15.5.29 (três RCE sem autenticação, confusão de cache, DoS
+em Server Actions) e `@sentry/nextjs` → 10.78.0, tudo dentro das faixas já
+declaradas. Restam 11 itens só de ferramenta de build, que pedem Next 16 /
+Prisma 7. Build servido contra o staging sem erro.
+
+**Efeito colateral achado e corrigido:** o `audit fix` podou um
+`node_modules/server-only` que nunca esteve no `package.json`, e todo script
+`tsx` que importa `lib/` quebrou. `server-only` agora é dependência; scripts
+rodam com `--conditions=react-server` (AGENTS armadilha 12). Comandos
+atualizados em 17 scripts e na documentação.
+
+### 08/12 · Suíte E2E: de 0/12 para 12/12, e longe da produção ✅
+`playwright.config.ts` · `tests/e2e/banco-alvo.ts` · `helpers.ts` ·
+`onboarding.spec.ts` · `rotas.spec.ts` · `global-teardown.ts` · D58
+
+A suíte lia o `.env` (produção) e o teardown apaga organizações: rodar
+`npm run test:e2e` escrevia e apagava em produção. Agora carrega o staging,
+recusa o host do `.env`, servidor próprio na 3400, tokens de Focus/MP/WhatsApp
+zerados. E estava parada desde o cadastro em cinco etapas: o helper passa por
+plano + cartão de teste do sandbox do Asaas, e o teardown cancela as
+assinaturas de sandbox. A varredura de rotas tirou `m/marketing`
+(`indisponivel`, 404 de propósito).
+
+Resultado no staging: primeira rodada 11/12 (falhou só a do marketing,
+corrigida); rodada completa final **12/12 em 4,4 min**, teardown com 12/12
+assinaturas de sandbox canceladas e 12 organizações removidas. A tela de
+assinatura nova foi conferida numa conta criada pela interface (captura em
+`test-results/assinatura-forma-de-pagamento.png`).
+
+Junto: `instrumentacao.test.ts` deixou de ser intermitente — o import do SDK do
+Sentry passava de 5 s com a máquina carregada (5.081 ms medidos).
+
+### 08/12 · Tela de assinatura mostra o cartão e a primeira cobrança ✅
+`lib/endurance/billing-card-text.ts` · `billing-client.tsx` ·
+`tests/unit/billing-card-text.test.ts` (8)
+
+Pendência antiga (AGENTS §6.4): o cadastro promete cartão, 7 dias e data da
+primeira cobrança, e depois a tela de assinatura não mostrava nada disso.
+Agora: "Visa final 4242", "Primeira cobrança em …" enquanto futura e, no
+teste, "Cancelando antes de …, nada é cobrado". Data no fuso de Brasília.
+
+### 08/12 · Landing deixa de oferecer Produção e Logística ✅
+`app/landing.tsx`
+
+O subtítulo do topo dizia "logística e produção num único ecossistema" e o
+card "Cresce junto" dizia que produção "entra quando a operação pedir". Os dois
+módulos não existem (os cards deles já diziam "Em breve"). É a regra da Fase 0
+aplicada ao texto: trocado por "vendas, estoque, compras, financeiro e fiscal".
+
+### 08/12 · ABR-02: reemitir não apaga mais a nota cancelada ✅ (staging) · produção aguarda migração
+`prisma/schema.prisma` · migração `20261208120000_…` · `lib/endurance/fiscal-archive.ts` ·
+`fiscal-service.ts` · `nfe-service.ts` · `prisma/rls/001-org-isolation.sql` ·
+`tests/unit/fiscal-archive.test.ts` (5) · `scripts/verificar-arquivo-fiscal.mts` · D59
+
+A reemissão numa venda com nota cancelada sobrescrevia chave, XML, protocolo e
+cancelamento — guarda obrigatória de 5 anos. A cancelada passa a ser copiada
+para `FiscalDocumentArchive` na mesma transação. Migração aditiva com RLS
+dentro, aplicada no staging; verificação pelo papel restrito: 11/11.
+
+1142 testes, typecheck limpo, build ok.

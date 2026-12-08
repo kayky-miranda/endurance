@@ -1280,6 +1280,110 @@ frente (`STATUS_ANTERIORES`). A Meta não garante ordem; um `delivered`
 atrasado rebaixava a mensagem já lida a "entregue".
 
 **Provado contra o banco, pelo papel restrito:**
-`DB_RLS=on npx tsx --env-file=.env.staging.local scripts/verificar-webhooks-rls.mts`
+`DB_RLS=on npx tsx --conditions=react-server --env-file=.env.staging.local scripts/verificar-webhooks-rls.mts`
 reproduz os dois defeitos antigos (0 linhas) e o conserto (9 conferências,
 0 falhas), inclusive que outra empresa não consegue alterar a cobrança.
+
+---
+
+## D57 · Dependências: `npm audit fix` dentro da faixa, sem versão maior
+
+**Medido em 08/12** (`npm audit --omit=dev`): 20 vulnerabilidades, 2
+críticas. A do `next` 15.5.19 incluía três execuções remotas de código sem
+autenticação (otimização de imagem com AVIF/SVG; servidor Windows), confusão
+de cache entre requisições e negação de serviço por Server Actions. A do
+`@sentry/nextjs` era crítica por dependência.
+
+**Decisão.** `npm audit fix` **sem** `--force`: só o `package-lock.json` muda,
+tudo dentro das faixas que o `package.json` já declarava. `next` 15.5.29,
+`@sentry/nextjs` 10.78.0, `zod` 4.6.7; o resto transitivo. Depois: typecheck
+limpo, 1.125 testes, build de produção ok, e o build servido contra o staging
+(`/api/health`, `/precos`, `/entrar`, `/onboarding`, `/status`, `/termos`,
+`/sitemap.xml` em 200, sem erro no servidor nem no console).
+
+**O que sobrou, e por que fica:** 11 itens (6 altos, nenhum crítico), todos
+de ferramenta de build: o `postcss` embutido no `next` e o `@prisma/config`
+da CLI do Prisma (`effect`, `deepmerge-ts`). Eles processam arquivos do
+próprio repositório no build, nunca entrada de usuário em tempo de execução.
+A correção exige versão maior — Next 16 e Prisma 7 —, que é migração com
+quebra de API e merece etapa própria, não carona num `audit fix`.
+
+**Só entra no ar com o próximo deploy autorizado.**
+
+---
+
+## D58 · A suíte E2E roda no staging, nunca no banco do `.env`
+
+**O achado (08/12).** O `playwright.config.ts` carregava o `.env` — que neste
+projeto é PRODUÇÃO — e o teardown apaga toda organização cujo dono tem e-mail
+`@e2e.endurance.test`. Um `npm run test:e2e` cadastrava empresas em produção
+e depois as apagava lá. Além disso: `reuseExistingServer: true` na porta 3000
+faria a suíte escrever através de qualquer `npm run dev` aberto (que lê o
+`.env`), e o servidor de teste herdava do `.env` tokens reais de Focus NFe e
+Mercado Pago.
+
+**Decisão.**
+- `tests/e2e/banco-alvo.ts` carrega `.env.staging.local` antes do `.env` e
+  **recusa** (no config e de novo no teardown, que é o passo que apaga) se o
+  host do banco for o do `.env`. `DATABASE_URL` no processo continua mandando,
+  para apontar outro banco de teste.
+- Servidor próprio na porta 3400, sem reaproveitar.
+- Tokens de Focus, Mercado Pago e WhatsApp zerados no servidor de teste.
+
+**A suíte estava parada desde o cadastro em cinco etapas.** O helper ainda ia
+de "Ir para a plataforma" direto ao espaço; hoje a conta nasce `incomplete` e
+só entra depois de plano + cartão, e sem gateway a etapa do cartão recusa
+("Gateway de cobrança não configurado"). Os 12 specs falhavam no cadastro.
+Agora o cadastro passa pelas cinco etapas com o cartão de teste do **sandbox**
+do Asaas. A chave só chega ao servidor se for `$aact_hmlg` com
+`ASAAS_ENV=sandbox`, lida direto do arquivo e repassada como
+`ASAAS_API_KEY_B64` — o `loadEnvConfig` do Next expande `$aact_…` como
+variável e a esvazia. O teardown cancela no sandbox as assinaturas criadas
+antes de apagar as empresas.
+
+**Por que sandbox e não pular a etapa escrevendo no banco:** o cadastro com
+cartão é o único caminho para uma conta ficar utilizável (AGENTS §6.1). Um
+atalho direto no banco faria a suíte passar com o caminho de verdade quebrado.
+
+---
+
+## D59 · Reemitir depois de cancelar arquiva a nota cancelada (ABR-02)
+
+**O defeito.** `FiscalDocument.saleId` é único — uma venda, um documento. A
+emissão (NFC-e real, NFC-e simulada e NF-e) gravava com `upsert` por
+`saleId`; numa venda cuja nota tinha sido cancelada, a reemissão escrevia por
+cima. Chave, XML, protocolo, motivo e data do cancelamento sumiam. São
+documentos que a empresa precisa guardar por 5 anos e que o fisco pode pedir.
+Hoje não há nota real em produção (B2), então nada se perdeu ainda.
+
+**Por que não tirar o `@unique`.** Seria a forma "certa" no modelo, mas é
+migração não-aditiva (remove restrição) e mexe em toda leitura
+`sale.fiscalDoc`, que assume um documento por venda — PDV, DANFE, financeiro,
+conciliação. O risco não cabe no problema.
+
+**Decisão.** Tabela nova, aditiva, `FiscalDocumentArchive`: cópia integral da
+linha cancelada, com `originalId`, `substituidoEm` e `substituidoPorChave`.
+Toda gravação de emissão passa por `gravarDocumentoFiscal`
+(`fiscal-archive.ts`): numa transação `orgTx`, arquiva se a linha atual
+estiver cancelada e só então faz o `upsert`. Se a cópia falhar, a nova
+emissão não é gravada. `saleId` no arquivo sem chave estrangeira: a cópia
+legal não vai embora se a venda for apagada.
+
+**RLS na própria migração.** Os privilégios padrão do schema dão `SELECT` ao
+`endurance_app` em toda tabela nova; sem política, o arquivo nasceria legível
+por qualquer empresa até alguém rodar `apply-rls`. A migração cria a política
+quando a função `current_org` existe, e `001-org-isolation.sql` foi
+regenerado (84 tabelas).
+
+**Efeito na medição (D6), desejado:** a nota cancelada e reemitida deixa de
+descontar o faturamento, porque a venda continuou de pé — a medição lê só
+`FiscalDocument`. Caso de borda aceito: cancelada num ciclo e reemitida no
+seguinte, o primeiro ciclo já foi faturado com o desconto.
+
+**Provado no staging pelo papel restrito:**
+`DB_RLS=on npx tsx --conditions=react-server --env-file=.env.staging.local scripts/verificar-arquivo-fiscal.mts`
+— 11 conferências, 0 falhas (política existe, cópia integral, medição,
+isolamento entre empresas e sem escopo).
+
+**Produção:** a migração `20261208120000_arquivo_de_documento_fiscal_substituido`
+entra no mesmo `migrate deploy` das outras pendentes, ANTES do push.

@@ -25,13 +25,16 @@ cliente que abrir, abre um erro.
 08/12 e o controle de permissões bloqueou — produção é decisão sua:
 
 ```powershell
-npx prisma migrate deploy        # aplica as 2 pendentes; o .env JÁ é produção
+npx prisma migrate deploy        # aplica as 3 pendentes; o .env JÁ é produção
 ```
 
-São só `ADD COLUMN IF NOT EXISTS` com default — não apagam nem reescrevem dado,
-são instantâneas no Postgres e reversíveis (`DROP COLUMN`). A segunda migração
-pendente (cobrança avulsa, 1.9) é igualmente aditiva, não é usada pelo código
-no ar, e **precisa** estar aplicada antes do próximo deploy.
+As duas primeiras são só `ADD COLUMN IF NOT EXISTS` com default — não apagam
+nem reescrevem dado, são instantâneas no Postgres e reversíveis (`DROP
+COLUMN`). A segunda (cobrança avulsa, 1.9) não é usada pelo código no ar. A
+terceira (08/12, D59) **cria** uma tabela nova, `FiscalDocumentArchive`, com
+a política de RLS — também aditiva, não toca em tabela existente. As duas
+últimas **precisam** estar aplicadas antes do próximo deploy (conferido no
+staging: 3/3 aplicadas, verificadores com 0 falhas).
 
 **A regra que este caso ensina:** migração aditiva vai para produção ANTES do
 código que a usa. Deploy de código com coluna nova e migração "aguardando"
@@ -194,7 +197,7 @@ Não consigo rodá-lo: `vercel env pull` devolve vazio para variável sensível,
 os valores não estão no `.env` local.
 
 ```powershell
-npx tsx --env-file=.env scripts/check-storage.mts
+npx tsx --conditions=react-server --env-file=.env scripts/check-storage.mts
 ```
 
 Esperado: `OK: o bucket grava, devolve e apaga.`
@@ -393,7 +396,7 @@ inventar um.
 
 ```powershell
 npx prisma migrate deploy
-npx tsx --env-file=.env scripts/recapturar-xml-fiscal.mts
+npx tsx --conditions=react-server --env-file=.env scripts/recapturar-xml-fiscal.mts
 ```
 
 ---
@@ -638,12 +641,12 @@ em produção, então pede autorização explícita.
 **Sequência pronta para rodar, nesta ordem:**
 
 ```
-npx tsx --env-file=.env scripts/corrigir-espelho-legado.mts
-npx tsx --env-file=.env scripts/corrigir-espelho-legado.mts --aplicar --ator=<e-mail>
-npx tsx --env-file=.env scripts/check-catalogo.mts
-npx tsx --env-file=.env scripts/fixar-assinaturas-na-versao.mts
-npx tsx --env-file=.env scripts/fixar-assinaturas-na-versao.mts --aplicar
-npx tsx --env-file=.env scripts/check-catalogo.mts
+npx tsx --conditions=react-server --env-file=.env scripts/corrigir-espelho-legado.mts
+npx tsx --conditions=react-server --env-file=.env scripts/corrigir-espelho-legado.mts --aplicar --ator=<e-mail>
+npx tsx --conditions=react-server --env-file=.env scripts/check-catalogo.mts
+npx tsx --conditions=react-server --env-file=.env scripts/fixar-assinaturas-na-versao.mts
+npx tsx --conditions=react-server --env-file=.env scripts/fixar-assinaturas-na-versao.mts --aplicar
+npx tsx --conditions=react-server --env-file=.env scripts/check-catalogo.mts
 ```
 
 Esperado ao fim: 3 versões corrigidas, 4 assinaturas fixadas, 1 pulada

@@ -231,7 +231,7 @@ Pasta da assinatura, em detalhe:
 
 ### 3.6 `scripts/`
 
-Rodam com `npx tsx --env-file=.env scripts/<nome>.mts` (ou `node` para `.mjs`).
+Rodam com `npx tsx --conditions=react-server --env-file=.env scripts/<nome>.mts` (ou `node` para `.mjs`).
 
 **Desta etapa:** `verificar-cartao.mts` (máquina de estados do teste com
 cartão), `demo-ajustar.mts` (ajusta dados de demonstração; `--desfazer` reverte
@@ -365,7 +365,7 @@ diziam 7).
 
 ## 6. Pendências, por ordem de risco
 
-1. 🟡 **A contratação nunca rodou contra o Asaas.**
+1. ✅ **Exercitada no sandbox (08/12)** — a suíte E2E cadastra cada empresa pelas cinco etapas, com cartão de teste no sandbox do Asaas, pela interface real (D58); o teardown cancela as assinaturas. A recusa continua não simulável no sandbox (B3). Texto original: ~~A contratação nunca rodou contra o Asaas.~~
    A tokenização separada foi **removida**: `POST /creditCard/tokenize` exige
    habilitação manual pelo gerente de contas em produção, então depender dele
    faria o cadastro funcionar em sandbox e falhar no ar. Em vez disso o cartão
@@ -391,7 +391,7 @@ diziam 7).
    Antes existia um `prisma/migrations/manual/` que o Prisma lia como uma
    migração quebrada e pendente; foi removido.
 
-3. ✅ **Resolvido** — o cadastro agora tem cinco etapas e termina na
+3. ✅ **Resolvido, e visto rodando (08/12, E2E)** — o cadastro agora tem cinco etapas e termina na
    contratação: dados → empresa (IA) → **plano** → **pagamento** → espaço.
    A ordem é decidida por `lib/endurance/cadastro-etapas.ts`, e o layout de
    `/espaco/[slug]` redireciona quem não terminou, o que fecha o acesso por URL
@@ -399,7 +399,7 @@ diziam 7).
    (`/onboarding/plano`, `/onboarding/pagamento`) passam no typecheck e no
    build, mas ninguém as viu rodando.
 
-4. 🟡 **A tela de assinatura não exibe o cartão cadastrado.** `temCartao`,
+4. ✅ **Resolvido (08/12)** — ~~A tela de assinatura não exibe o cartão cadastrado.~~ O resumo da assinatura ganhou "Forma de pagamento": bandeira e final do cartão, primeira cobrança enquanto futura e, no teste, "cancelando antes de <data>, nada é cobrado" (`lib/endurance/billing-card-text.ts`). Texto original: `temCartao`,
    `cardBrand`, `cardLast4` e `primeiraCobrancaEm` já chegam ao cliente pelo
    `BillingView`, mas `billing-client.tsx` não os mostra. Depois de cadastrar, o
    cliente não vê qual cartão está guardado nem quando será cobrado.
@@ -419,7 +419,7 @@ diziam 7).
    `DATABASE_URL_RLS` precisa ir para os secrets da Vercel.
 
 7. ⚪ Achados de auditoria ainda abertos:
-   - **ABR-02** — `FiscalDocument.saleId @unique`: risco de sobrescrita.
+   - ~~**ABR-02** — `FiscalDocument.saleId @unique`: risco de sobrescrita.~~ Resolvido (08/12): a cancelada vai para `FiscalDocumentArchive` antes da reemissão (D59).
    - **ABR-03** — `MERCADO_PAGO_WEBHOOK_SECRET` e `META_APP_SECRET` ausentes em
      produção (**urgente**, independe desta etapa).
    - **ABR-04** — Produção e Logística anunciados na landing, mas não existem.
@@ -429,7 +429,7 @@ diziam 7).
    - **ABR-06** — oráculo de enumeração em usuário bloqueado (deixado de
      propósito).
 
-8. ⚪ E-mail de boas-vindas e Termos não revisados para a regra nova.
+8. ✅ **Conferido (08/12)** — os Termos já dizem 7 dias, cartão no cadastro e cancelamento sem cobrança; não existe e-mail de boas-vindas com regra de teste (só verificação e convite), então não há texto a contradizer.
 
 ---
 
@@ -466,7 +466,7 @@ npm run build            # prisma generate && next build
 npx tsc --noEmit         # typecheck
 npm run lint
 npm test                 # Vitest
-npm run test:e2e         # Playwright
+npm run test:e2e         # Playwright — usa o STAGING e recusa o banco do .env (D58)
 npm run db:push          # sincroniza schema (dev)
 npm run db:studio
 ```
@@ -476,16 +476,16 @@ Específicos desta etapa:
 ```bash
 npx prisma generate                                   # depois de mexer no schema
 psql "$DATABASE_URL" -f prisma/migrations/manual/cartao-antes-do-teste.sql
-npx tsx --env-file=.env scripts/verificar-cartao.mts  # exige a migração aplicada
+npx tsx --conditions=react-server --env-file=.env scripts/verificar-cartao.mts  # exige a migração aplicada
 ```
 
 RLS:
 
 ```bash
-npx tsx --env-file=.env scripts/gen-rls-sql.mts
-npx tsx --env-file=.env scripts/apply-rls.mts
-npx tsx --env-file=.env scripts/check-rls.mts
-npx tsx --env-file=.env scripts/check-rls-app.mts
+npx tsx --conditions=react-server --env-file=.env scripts/gen-rls-sql.mts
+npx tsx --conditions=react-server --env-file=.env scripts/apply-rls.mts
+npx tsx --conditions=react-server --env-file=.env scripts/check-rls.mts
+npx tsx --conditions=react-server --env-file=.env scripts/check-rls-app.mts
 ```
 
 Deploy: push na `main` do remoto `endurance` — a Vercel publica automaticamente.
@@ -546,3 +546,22 @@ Custaram tempo nesta sessão. Não repita.
    `externalReference` que não tenha o prefixo `invoice:` é lida como `orgId`, e
    "active" confirma a assinatura. Cobrança nova no gateway tem de usar
    referência própria (ver `invoice-charge-ref.ts` e D51).
+
+10. **A suíte E2E escrevia em produção.** Até 08/12 o `playwright.config.ts`
+    lia o `.env` (produção): cada `npm run test:e2e` criava organizações lá, e o
+    teardown apagava as de dono `@e2e.endurance.test`. Agora a suíte carrega
+    `.env.staging.local`, recusa o host do `.env` (`tests/e2e/banco-alvo.ts`),
+    sobe o próprio servidor na porta 3400 sem reaproveitar um `npm run dev`
+    aberto, e zera os tokens de Focus, Mercado Pago e WhatsApp. Ver D58.
+
+11. **Webhook sem sessão e RLS.** Rota que chega sem sessão (webhook, cron)
+    não tem empresa no contexto; sob `DB_RLS=on` o client do app devolve vazio,
+    sem erro. Descubra a empresa com `prismaAdmin` e trabalhe em `comEscopo`.
+    Já pegou o cron de fechamento (D54) e os webhooks de PIX e WhatsApp (D56).
+
+12. **`tsx` e o `server-only`.** Todo `lib/` importa `"server-only"`, que em
+    Node puro LANÇA erro. Até 08/12 os scripts funcionavam por acaso: havia um
+    `node_modules/server-only` solto, fora do `package.json`, e o `npm audit fix`
+    o podou. Agora o pacote é dependência declarada e os scripts rodam com
+    `npx tsx --conditions=react-server ...`, que carrega a variante vazia dele.
+    Sem a flag: "This module cannot be imported from a Client Component".

@@ -39,4 +39,8 @@ Ao retomar, confira o repositório antes de confiar nos documentos:
 - **Verificar no real, não só em mock.** Os `scripts/check-*.mts` e
   `scripts/verificar-*.mts` existem para isso; teste verde não diz o que está no
   banco nem o que o gateway aceita.
+- **Scripts: `npx tsx --conditions=react-server ...`.** Sem a flag, o
+  `server-only` que todo `lib/` importa lança erro em Node puro.
+- **E2E (`npm run test:e2e`) roda no staging** e recusa o banco do `.env`;
+  o cadastro usa o sandbox do Asaas (D58).
 - **Documente ao terminar cada atividade:** progresso, decisão, bloqueio.
