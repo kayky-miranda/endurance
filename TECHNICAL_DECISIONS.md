@@ -1253,3 +1253,33 @@ apagada na hora, é o custo de saber.
 **O que a rota não devolve.** Nem o caminho do objeto nem o detalhe da falha,
 que pode conter o endpoint da conta. Isso vai para o log; a resposta diz só se
 passou e em que etapa parou.
+
+---
+
+## D56 · Webhooks PIX e WhatsApp ficariam cegos com o RLS ligado
+
+**O achado (varredura das entradas sem sessão, 08/12).** Toda rota autenticada
+abre o escopo no `getSession`; a API v1 abre no `apiAuth`; os crons e o webhook
+do Asaas já usavam `prismaAdmin` + `comEscopo`. Sobraram dois webhooks que
+usavam o client do app sem escopo:
+
+- `/api/pix/webhook` → `getChargeByProviderRef` com `prisma`: sob RLS devolvia
+  nulo e **todo PIX pago pelo PSP virava "cobrança ausente"**, resposta 200.
+- `/api/whatsapp/webhook` → `updateMessageStatusByRef` com `prisma.updateMany`:
+  alcançava 0 linhas e o status de entrega parava de andar.
+
+Nenhum dos dois dava erro — o mesmo tipo de defeito silencioso de D54.
+
+**Decisão.** O padrão de D54: a busca que DESCOBRE a empresa vai pelo papel
+dono (`prismaAdmin`, por `providerRef`); o trabalho roda em
+`comEscopo(empresaDona)` pelo client do app, e o `updateMany` do WhatsApp
+filtra também por `organizationId`. Com o RLS desligado nada muda.
+
+**Junto, porque mexia na mesma linha:** o status de entrega só anda para a
+frente (`STATUS_ANTERIORES`). A Meta não garante ordem; um `delivered`
+atrasado rebaixava a mensagem já lida a "entregue".
+
+**Provado contra o banco, pelo papel restrito:**
+`DB_RLS=on npx tsx --env-file=.env.staging.local scripts/verificar-webhooks-rls.mts`
+reproduz os dois defeitos antigos (0 linhas) e o conserto (9 conferências,
+0 falhas), inclusive que outra empresa não consegue alterar a cobrança.

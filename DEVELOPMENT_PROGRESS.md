@@ -794,3 +794,22 @@ permissões bloqueou: produção é decisão do usuário. Registrado no topo do
 `BLOCKERS.md` com o comando, e a regra "banco antes do código" entrou no
 `DEPLOY.md` (§7). Ela vale também para os commits locais de 1.9: a migração da
 cobrança avulsa tem de entrar em produção antes deles.
+
+### 08/12 · RLS: varredura das entradas sem sessão — dois webhooks cegos ✅
+`lib/endurance/pix-service.ts` · `lib/endurance/whatsapp-service.ts` ·
+`app/api/pix/webhook/route.ts` · `tests/unit/webhooks-rls.test.ts` (7) ·
+`scripts/verificar-webhooks-rls.mts`
+
+Retomada com o usuário ausente. O que resta do plano depende de autorização
+(produção não mudou: 2 migrações pendentes, 4 commits sem push — conferido
+só lendo). Fui ao que reduz o risco da virada do RLS (B7): revisar cada
+entrada que chega sem sessão. Sessão, API v1, crons, webhook do Asaas e fluxos
+de convite/senha/e-mail já abriam escopo. **PIX e WhatsApp não:** sob
+`DB_RLS=on` o PIX pago virava "cobrança ausente" e o status de entrega parava,
+sem erro. Corrigidos no padrão de D54 (descobre a empresa pelo papel dono,
+trabalha em `comEscopo`). O status do WhatsApp passou a só andar para a frente.
+
+Prova no staging pelo papel restrito: defeitos antigos reproduzidos e conserto
+com 0 falhas em 9 conferências, dados apagados no fim. Ver D56.
+
+1125 testes, typecheck limpo.

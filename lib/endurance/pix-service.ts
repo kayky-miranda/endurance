@@ -2,7 +2,7 @@ import "server-only";
 import crypto from "crypto";
 import QRCode from "qrcode";
 import type { PixCharge } from "@prisma/client";
-import { prisma } from "@/lib/db";
+import { prisma, prismaAdmin } from "@/lib/db";
 import { money } from "./money";
 import { buildPixBrCode, makeTxid } from "./pix-emv";
 import { resolvePixProvider, type PixDevice } from "./pix-provider";
@@ -343,12 +343,20 @@ export async function markPaid(
   });
 }
 
-/** Localiza a cobrança pelo id do PSP (entrada do webhook). */
+/**
+ * Localiza a cobrança pelo id do PSP (entrada do webhook).
+ *
+ * Usa o papel dono de propósito: o webhook não tem sessão, e é esta busca que
+ * DESCOBRE de qual empresa é a cobrança. Com o RLS ligado (DB_RLS=on) o client
+ * do app sem escopo devolvia nulo, e todo PIX pago virava "cobrança ausente" —
+ * sem erro. Quem chama continua o trabalho dentro de `comEscopo` da empresa
+ * dona (ver /api/pix/webhook).
+ */
 export async function getChargeByProviderRef(
   providerRef: string,
 ): Promise<PixCharge | null> {
   if (!providerRef) return null;
-  return prisma.pixCharge.findFirst({ where: { providerRef } });
+  return prismaAdmin.pixCharge.findFirst({ where: { providerRef } });
 }
 
 /** Reconsulta o PSP e persiste a transição de status, quando aplicável. */

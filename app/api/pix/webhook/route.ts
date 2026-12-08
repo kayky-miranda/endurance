@@ -5,6 +5,7 @@ import {
 import { verifyMercadoPagoSignature } from "@/lib/webhook-signature";
 import { hit, clientIp } from "@/lib/rate-limit";
 import { logger } from "@/lib/logger";
+import { comEscopo } from "@/lib/db-rls";
 
 export const runtime = "nodejs";
 
@@ -72,7 +73,10 @@ export async function POST(req: Request): Promise<Response> {
     if (!charge)
       return Response.json({ ok: true, ignored: "cobrança ausente" });
 
-    await refreshCharge(charge);
+    // A atualização roda no escopo da empresa dona: refreshCharge lê a
+    // configuração PIX e grava o status pelo client do app, que sob RLS
+    // precisa saber de quem é o request.
+    await comEscopo(charge.organizationId, () => refreshCharge(charge));
     logger.info("PIX webhook processado", {
       paymentId,
       verified: sig.verified,

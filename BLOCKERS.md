@@ -330,6 +330,13 @@ Com `DB_RLS=on`, fecharia **nenhum** ciclo, sem erro. Agora usa `prismaAdmin` +
 `comEscopo` + `orgTx`, e foi provado pelo papel restrito no staging (D54). Os
 outros crons já usavam `prismaAdmin`.
 
+**Varredura completa das entradas sem sessão (08/12):** mais dois achados,
+corrigidos e provados pelo papel restrito no staging — o webhook do PIX
+(todo PIX pago virava "cobrança ausente") e o do WhatsApp (status de entrega
+parado). Ver D56 e `scripts/verificar-webhooks-rls.mts`. As demais entradas
+(sessão, API v1, crons, webhook do Asaas, convite, recuperação de senha,
+verificação de e-mail) já abriam o escopo.
+
 ---
 
 ## B8 · Backup: retenção semanal, restore nunca ensaiado ⚠️

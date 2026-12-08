@@ -1,5 +1,6 @@
 import "server-only";
-import { prisma } from "@/lib/db";
+import { prisma, prismaAdmin } from "@/lib/db";
+import { comEscopo } from "@/lib/db-rls";
 import { resolveWhatsAppProvider } from "./whatsapp-provider";
 
 /**
@@ -160,16 +161,49 @@ async function logMessage(
   });
 }
 
-/** Atualiza o status de entrega de uma mensagem pelo id do provedor (webhook). */
+/**
+ * De quais estados cada status de entrega pode vir.
+ *
+ * A Meta não garante a ordem dos webhooks: um "delivered" atrasado pode chegar
+ * depois do "read". Sem esta tabela a mensagem lida voltava a "entregue". O
+ * status só anda para a frente; "falha" só vale antes da entrega.
+ */
+export const STATUS_ANTERIORES: Record<string, readonly string[]> = {
+  enviado: ["enfileirado"],
+  entregue: ["enfileirado", "enviado"],
+  lido: ["enfileirado", "enviado", "entregue"],
+  falha: ["enfileirado", "enviado"],
+};
+
+/**
+ * Atualiza o status de entrega de uma mensagem pelo id do provedor (webhook).
+ *
+ * O webhook não tem sessão, então não há empresa no contexto. Com o RLS ligado
+ * (DB_RLS=on) um `updateMany` direto alcançava ZERO linhas, sem erro — o status
+ * de entrega parava de andar em silêncio. A empresa dona é descoberta pelo papel
+ * dono e a escrita roda dentro do escopo dela, filtrando também pela empresa.
+ */
 export async function updateMessageStatusByRef(
   providerRef: string,
   status: string,
-): Promise<void> {
-  if (!providerRef) return;
-  const allowed = ["enviado", "entregue", "lido", "falha"];
-  if (!allowed.includes(status)) return;
-  await prisma.whatsAppMessage.updateMany({
+): Promise<number> {
+  if (!providerRef) return 0;
+  const anteriores = STATUS_ANTERIORES[status];
+  if (!anteriores) return 0;
+  const donas = await prismaAdmin.whatsAppMessage.findMany({
     where: { providerRef },
-    data: { status },
+    select: { organizationId: true },
+    distinct: ["organizationId"],
   });
+  let alteradas = 0;
+  for (const { organizationId } of donas) {
+    const r = await comEscopo(organizationId, () =>
+      prisma.whatsAppMessage.updateMany({
+        where: { providerRef, organizationId, status: { in: [...anteriores] } },
+        data: { status },
+      }),
+    );
+    alteradas += r.count;
+  }
+  return alteradas;
 }
