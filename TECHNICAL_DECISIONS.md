@@ -1424,3 +1424,47 @@ lembrete automático seguem em obra. Abrir a venda do ramo é decisão comercial
 — salão agenda um corte de R$ 80,00, conclui, define 40% e vê R$ 32,00 de
 comissão; e a clínica continua com "Paciente", "Consulta, sessão…" e a própria
 rota (regressão da tela compartilhada).
+
+---
+
+## D61 · Recibo de atendimento: o módulo "Em desenvolvimento" que clínicas já pagantes viam
+
+**Por que este antes dos módulos do salão.** O salão está fora da oferta; a
+clínica, a nutrição e a psicologia estão À VENDA, e o módulo "Emissão de
+recibo" aparecia para elas como "Em desenvolvimento". Recibo de consulta é o
+documento que o paciente pede para a dedução de saúde no Imposto de Renda.
+
+**Decisão.** Um tipo novo no catálogo de documentos, não uma rota solta:
+`recibo-atendimento`, com `chave: "atendimento"` — o id da rota é o do
+ATENDIMENTO, não o do paciente. Documento de atendimento fica fora de
+`documentsFor` (que monta links com o id do paciente) e da impressão em lote
+(que junta documentos do mesmo paciente).
+
+- **Só de atendimento concluído e com valor.** Agendado, faltou ou sem preço
+  devolve 404: recibo de atendimento que não aconteceu é documento falso. A
+  lista do módulo (`recibos.ts`) usa a mesma regra, para nunca oferecer o que
+  a impressão recusaria.
+- **Conteúdo para a dedução:** quem pagou (nome, CPF quando cadastrado), valor
+  em algarismos e por extenso, serviço, data e profissional; CNPJ de quem
+  recebe vem do timbre (Estabelecimento), o registro no conselho vem da
+  assinatura. Sem CNPJ, um aviso NA TELA (não impresso) diz onde preencher.
+- **Assina o profissional do atendimento**, não quem está imprimindo.
+- **Valor por extenso** (`valor-por-extenso.ts`) em centavos inteiros, com os
+  casos que costumam sair errados travados em teste ("mil e duzentos" ×
+  "mil duzentos e trinta", "um milhão de reais", "cem" × "cento e um").
+- Saída por dois caminhos: o módulo `m/recibo` (atendimentos do período) e o
+  botão "Recibo" no atendimento concluído da agenda. Permissão:
+  `agenda.manage` (quem opera a agenda emite).
+
+**Achado registrado, não corrigido aqui — fuso horário.** A produção não tem
+`TZ`; o servidor roda em UTC. A agenda grava e exibe a hora com o relógio do
+servidor (`new Date(ano, mês, dia, hora)` nas ações), então gravação e
+impressão concordam entre si — por isso o recibo usa os mesmos formatadores
+dos outros documentos, e forçar Brasília só nele o deslocaria 3 h. Mas "hoje",
+o início do dia e a exportação .ics dependem desse relógio. É ponto de análise
+própria (BLOCKERS T5), não de remendo por tela.
+
+**Provado pela interface, no staging:** `salao-agenda-comissoes.spec.ts`
+(teste "clínica: atendimento concluído gera o recibo") — lista vazia antes,
+atendimento de R$ 150,00 concluído, aparece no módulo, o documento sai com
+"cento e cinquenta reais", serviço, paciente e profissional.

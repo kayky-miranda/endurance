@@ -3,6 +3,13 @@ import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { money } from "./money";
 import { T } from "./sql";
+import {
+  FUSO_DA_AGENDA,
+  dataDeHojeNaAgenda,
+  inicioDoDiaReal,
+} from "./scheduling";
+
+const DIA_MS = 86_400_000;
 
 export interface SalesSummary {
   days: number;
@@ -34,12 +41,11 @@ export async function getSalesSummary(
    */
   sellerId?: string | null,
 ): Promise<SalesSummary> {
-  const since = new Date();
-  since.setHours(0, 0, 0, 0);
-  since.setDate(since.getDate() - (days - 1));
-
-  const startToday = new Date();
-  startToday.setHours(0, 0, 0, 0);
+  // Dia de BRASÍLIA, como instante real (T5). `createdAt` é carimbo do banco;
+  // com o servidor em UTC, `setHours(0)` fazia o dia virar às 21h e as vendas
+  // da noite caírem no dia seguinte. Sem horário de verão: dias de 24 h.
+  const startToday = inicioDoDiaReal();
+  const since = new Date(startToday.getTime() - (days - 1) * DIA_MS);
 
   // Filtro de vendedor para o Prisma e para o SQL cru (parametrizado nos dois).
   const sellerWhere = sellerId ? { userId: sellerId } : {};
@@ -89,7 +95,10 @@ export async function getSalesSummary(
         ORDER BY qty DESC
         LIMIT 5`,
       prisma.$queryRaw<{ date: string; total: number }[]>`
-        SELECT to_char(date_trunc('day', s."createdAt"), 'YYYY-MM-DD') AS date,
+        SELECT to_char(
+                 date_trunc('day', (s."createdAt" AT TIME ZONE 'UTC') AT TIME ZONE ${FUSO_DA_AGENDA}),
+                 'YYYY-MM-DD'
+               ) AS date,
                SUM(s."total")::float8                                  AS total
         FROM ${T("Sale")} s
         WHERE s."organizationId" = ${orgId} AND s."createdAt" >= ${since} ${sqlSeller}
@@ -127,10 +136,8 @@ export async function getSalesSummary(
   const span = Math.min(days, 14);
   const porDia: { date: string; total: number }[] = [];
   for (let i = span - 1; i >= 0; i--) {
-    const d = new Date();
-    d.setHours(0, 0, 0, 0);
-    d.setDate(d.getDate() - i);
-    const key = d.toISOString().slice(0, 10);
+    // Mesma data de Brasília que o SQL usou para agrupar.
+    const key = dataDeHojeNaAgenda(new Date(startToday.getTime() - i * DIA_MS));
     porDia.push({ date: key, total: round2(byDay.get(key) ?? 0) });
   }
 

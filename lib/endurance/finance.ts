@@ -2,6 +2,7 @@ import "server-only";
 import { prisma, type Tx } from "@/lib/db";
 import type { Prisma } from "@prisma/client";
 import { money } from "./money";
+import { hojeNaAgenda, inicioDoMesReal } from "./scheduling";
 import { PAGE_SIZE, clampPage, pageMeta, type PageMeta } from "./pagination";
 
 const round2 = (n: number) => Math.round(n * 100) / 100;
@@ -131,8 +132,7 @@ function toRow(e: {
   dueDate: Date;
   method: string;
 }): FinanceRow {
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
+  const today = hojeNaAgenda();
   return {
     id: e.id,
     description: e.description,
@@ -169,11 +169,10 @@ export async function getFinanceOverview(
     sort?: { field: string; dir: "asc" | "desc" };
   } = {},
 ): Promise<FinanceOverview> {
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-  const startMonth = new Date();
-  startMonth.setDate(1);
-  startMonth.setHours(0, 0, 0, 0);
+  // T5: vencimento é data gravada ao meio-dia (hora de parede), então "hoje"
+  // é a meia-noite de Brasília nessa convenção; paidAt é instante real.
+  const today = hojeNaAgenda();
+  const startMonth = inicioDoMesReal();
 
   // KPIs agregados no banco — nada de carregar todos os lançamentos.
   const [pendentes, pagosMes, vencidos, receberTotal, pagarTotal] =

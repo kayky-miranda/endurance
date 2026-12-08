@@ -1,6 +1,7 @@
 import "server-only";
 import { prisma } from "@/lib/db";
 import { gravarDocumentoFiscal } from "./fiscal-archive";
+import { inicioDoDiaReal, inicioDoMesReal } from "./scheduling";
 import { money } from "./money";
 import { PAGE_SIZE, clampPage, pageMeta, type PageMeta } from "./pagination";
 import {
@@ -193,11 +194,10 @@ export async function getNfeOverview(
     customer: { document: { not: "" } },
   } as const;
 
-  const startMonth = new Date();
-  startMonth.setDate(1);
-  startMonth.setHours(0, 0, 0, 0);
-  const startDay = new Date();
-  startDay.setHours(0, 0, 0, 0);
+  // Mês e dia de Brasília como instantes reais (T5): dataEmissao é carimbo
+  // de instante, e o servidor de produção roda em UTC.
+  const startMonth = inicioDoMesReal();
+  const startDay = inicioDoDiaReal();
 
   // KPIs agregados no banco (globais, não apenas da página atual).
   const [eligibleTotal, mes, emitidasHoje, pendentes] = await Promise.all([

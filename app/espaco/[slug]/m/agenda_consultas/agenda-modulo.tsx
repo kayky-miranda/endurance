@@ -12,12 +12,13 @@ import {
 import { listBlocksRange } from "@/lib/endurance/schedule-blocks";
 import { listWaitlist } from "@/lib/endurance/waitlist";
 import {
-  toDateInput,
+  dataDeHojeNaAgenda,
   startOfWeek,
   startOfMonth,
   monthGridDays,
   addDays,
 } from "@/lib/endurance/scheduling";
+import { getWorkspace } from "@/lib/endurance/workspace";
 import { loadModule, DeniedModule, ModuleHeader, KpiCard } from "../module-kit";
 import AgendaView, { type AgendaViewMode } from "./agenda-client";
 import {
@@ -50,6 +51,10 @@ export async function AgendaModulo({
 }) {
   const perfil = PERFIS_DE_AGENDA[moduleId];
   const { mod, session, denied } = await loadModule(slug, moduleId);
+  // Botão "Recibo" no atendimento concluído, só se o módulo estiver ligado.
+  const reciboAtivo = Boolean(
+    (await getWorkspace(slug))?.modules.some((m) => m.id === "recibo"),
+  );
   if (denied) return <DeniedModule slug={slug} mod={mod} />;
 
   const view: AgendaViewMode = (["dia", "semana", "mes"] as const).includes(
@@ -62,7 +67,7 @@ export async function AgendaModulo({
   const date =
     rawDate && /^\d{4}-\d{2}-\d{2}$/.test(rawDate)
       ? rawDate
-      : toDateInput(new Date());
+      : dataDeHojeNaAgenda();
   const anchor = parseDate(date);
   const prof = sp.prof || undefined;
 
@@ -133,6 +138,7 @@ export async function AgendaModulo({
             blocks={blocks}
             professionals={professionals}
             perfil={perfil}
+            reciboAtivo={reciboAtivo}
           />
 
           <WaitlistPanel

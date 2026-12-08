@@ -11,6 +11,7 @@ import { getProductivityReport } from "@/lib/endurance/productivity";
 import { getCommissionReport } from "@/lib/endurance/commissions";
 import { sessionHasPermission } from "@/lib/auth";
 import { parsePeriod, periodLabel } from "@/lib/endurance/period";
+import { agoraNaAgenda } from "@/lib/endurance/scheduling";
 import {
   loadModule,
   DeniedModule,
@@ -58,7 +59,8 @@ export default async function RelatoriosClinicaPage({
   }
 
   const days = parsePeriod(sp, 30);
-  const to = new Date();
+  // "Agora" na convenção de startsAt (hora de parede de Brasília — T5).
+  const to = agoraNaAgenda();
   const from = new Date(to.getTime() - days * 86_400_000);
   const label = periodLabel(days);
 

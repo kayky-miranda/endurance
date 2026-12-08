@@ -237,3 +237,75 @@ export function recurrenceDates(
   }
   return out;
 }
+
+// ---------------------------------------------------------------------------
+// Relógio da agenda (T5).
+//
+// A agenda grava HORA DE PAREDE com o relógio do processo: 10:00 digitado vira
+// `new Date(a, m, d, 10, 0)`. Num servidor em BRT isso é o instante certo; em
+// UTC (a Vercel) vira 10:00Z. Gravação e exibição concordam entre si, mas
+// "agora" e "hoje" vindos de `new Date()` são o RELÓGIO DO SERVIDOR: em UTC,
+// às 22h de Brasília "hoje" já é amanhã, e uma consulta às 10:00 parece ter
+// passado desde as 07:00. Estas funções leem a hora de Brasília e a devolvem
+// na MESMA convenção da agenda, para comparar com `startsAt` sem misturar.
+// ---------------------------------------------------------------------------
+
+export const FUSO_DA_AGENDA = "America/Sao_Paulo";
+
+/** Componentes de data/hora de um instante no fuso da agenda. */
+function partesEmBrasilia(instante: Date) {
+  const f = new Intl.DateTimeFormat("en-CA", {
+    timeZone: FUSO_DA_AGENDA,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+    hourCycle: "h23",
+  });
+  const p = Object.fromEntries(
+    f.formatToParts(instante).map((x) => [x.type, x.value]),
+  );
+  return {
+    ano: Number(p.year),
+    mes: Number(p.month) - 1,
+    dia: Number(p.day),
+    hora: Number(p.hour),
+    minuto: Number(p.minute),
+    segundo: Number(p.second),
+  };
+}
+
+/** "Agora" em hora de parede de Brasília — comparável com `startsAt`. */
+export function agoraNaAgenda(instante: Date = new Date()): Date {
+  const p = partesEmBrasilia(instante);
+  return new Date(p.ano, p.mes, p.dia, p.hora, p.minuto, p.segundo);
+}
+
+/** Meia-noite de hoje (Brasília) em hora de parede — limite para `startsAt`. */
+export function hojeNaAgenda(instante: Date = new Date()): Date {
+  const p = partesEmBrasilia(instante);
+  return new Date(p.ano, p.mes, p.dia);
+}
+
+/** "YYYY-MM-DD" de hoje no calendário de Brasília. */
+export function dataDeHojeNaAgenda(instante: Date = new Date()): string {
+  return toDateInput(hojeNaAgenda(instante));
+}
+
+/**
+ * Meia-noite de hoje em Brasília como INSTANTE REAL — para comparar com
+ * carimbos gravados pelo banco (`createdAt`), que são instantes, não hora de
+ * parede. Brasília é -03:00 o ano todo desde 2019.
+ */
+export function inicioDoDiaReal(instante: Date = new Date()): Date {
+  const p = partesEmBrasilia(instante);
+  return new Date(Date.UTC(p.ano, p.mes, p.dia, 3, 0, 0));
+}
+
+/** Primeiro dia do mês corrente (Brasília) como instante real. */
+export function inicioDoMesReal(instante: Date = new Date()): Date {
+  const p = partesEmBrasilia(instante);
+  return new Date(Date.UTC(p.ano, p.mes, 1, 3, 0, 0));
+}

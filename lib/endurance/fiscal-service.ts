@@ -2,10 +2,7 @@ import "server-only";
 import { prisma } from "@/lib/db";
 import { gravarDocumentoFiscal } from "./fiscal-archive";
 import { money } from "./money";
-import {
-  documentoCusta,
-  registrarDocumentoFiscal,
-} from "./fiscal-quota";
+import { documentoCusta, registrarDocumentoFiscal } from "./fiscal-quota";
 import { resolvePlanContext } from "./plan-limits";
 import { PAGE_SIZE, clampPage, pageMeta, type PageMeta } from "./pagination";
 import {
@@ -37,6 +34,7 @@ import {
 import { icmsCodigo, type TaxConfig } from "./tax-defaults";
 import { fetchXmlContent } from "./fiscal-xml";
 import { logger } from "@/lib/logger";
+import { inicioDoDiaReal, inicioDoMesReal } from "./scheduling";
 import type { Prisma } from "@prisma/client";
 
 export interface FiscalConfigView {
@@ -628,11 +626,10 @@ export async function getNfceOverview(
 ): Promise<NfceOverview> {
   const config = await getFiscalConfigView(org);
 
-  const startMonth = new Date();
-  startMonth.setDate(1);
-  startMonth.setHours(0, 0, 0, 0);
-  const startDay = new Date();
-  startDay.setHours(0, 0, 0, 0);
+  // Mês e dia de Brasília como instantes reais (T5): dataEmissao é carimbo
+  // de instante, e o servidor de produção roda em UTC.
+  const startMonth = inicioDoMesReal();
+  const startDay = inicioDoDiaReal();
 
   // KPIs agregados no banco (contagens/somas globais, não da página atual).
   const [salesTotal, mes, emitidasHoje, pendentes] = await Promise.all([

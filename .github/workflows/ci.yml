@@ -13,6 +13,9 @@ jobs:
       # mas o prisma generate e o next build exigem as envs presentes.
       DATABASE_URL: "postgresql://ci:ci@localhost:5432/ci?schema=public"
       AUTH_SECRET: "ci-secret-nao-usado-em-producao"
+      # Mesmo fuso da Vercel de produção. Teste que só passa em BRT esconde
+      # defeito de "hoje"/"agora" que só aparece no ar (BLOCKERS T5).
+      TZ: UTC
     steps:
       - uses: actions/checkout@v4
 

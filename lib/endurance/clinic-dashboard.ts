@@ -1,7 +1,14 @@
 import "server-only";
 import { prisma } from "@/lib/db";
 import { money } from "./money";
-import { isBlockingStatus, type AppointmentStatus } from "./scheduling";
+import {
+  isBlockingStatus,
+  type AppointmentStatus,
+  agoraNaAgenda,
+  hojeNaAgenda,
+  inicioDoDiaReal,
+  inicioDoMesReal,
+} from "./scheduling";
 
 /**
  * Painel da clínica (nichos de saúde): agrega a Agenda (Appointment) e o
@@ -98,8 +105,10 @@ export async function getClinicDashboard(
   opts: { periodDays?: number } = {},
 ): Promise<ClinicDashboard> {
   const periodDays = Math.min(180, Math.max(7, opts.periodDays ?? 30));
-  const now = new Date();
-  const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  // Hora de parede de Brasília, na convenção de `startsAt` (T5): o servidor
+  // de produção roda em UTC, e `new Date()` faria "hoje" virar amanhã às 21h.
+  const now = agoraNaAgenda();
+  const todayStart = hojeNaAgenda();
   const todayEnd = new Date(todayStart.getTime() + 86_400_000);
   const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
   const periodStart = new Date(todayEnd.getTime() - periodDays * 86_400_000);
@@ -136,10 +145,11 @@ export async function getClinicDashboard(
         _sum: { price: true },
       }),
       prisma.customer.count({
-        where: { organizationId: org, createdAt: { gte: monthStart } },
+        // createdAt é instante real (carimbo do banco), não hora de parede.
+        where: { organizationId: org, createdAt: { gte: inicioDoMesReal() } },
       }),
       prisma.customer.count({
-        where: { organizationId: org, createdAt: { gte: todayStart } },
+        where: { organizationId: org, createdAt: { gte: inicioDoDiaReal() } },
       }),
     ]);
 

@@ -55,6 +55,9 @@ export async function GET(
     summary,
     description: description || undefined,
     location: ws?.name || undefined,
+    // A agenda grava hora de parede com o relógio do servidor; sem isto o
+    // .ics saía em UTC e o calendário do cliente mostrava 3 h a menos.
+    horaDeParede: true,
   });
 
   return new NextResponse(ics, {

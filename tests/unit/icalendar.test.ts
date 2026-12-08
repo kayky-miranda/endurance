@@ -48,9 +48,42 @@ describe("buildIcs", () => {
 
 describe("icsFilename", () => {
   it("normaliza acentos e caracteres para um slug .ics", () => {
-    expect(icsFilename("Consulta — João Coração")).toBe("consulta-joao-coracao.ics");
+    expect(icsFilename("Consulta — João Coração")).toBe(
+      "consulta-joao-coracao.ics",
+    );
   });
   it("usa fallback quando vazio", () => {
     expect(icsFilename("")).toBe("atendimento.ics");
+  });
+});
+
+describe("buildIcs — hora de parede da agenda", () => {
+  // Como a agenda grava: hora de parede pelo relógio do processo.
+  const dezDaManha = new Date(2026, 11, 15, 10, 0, 0);
+  const ics = buildIcs({
+    uid: "appt-1@endurance",
+    start: dezDaManha,
+    durationMin: 45,
+    summary: "Corte",
+    stamp: new Date(Date.UTC(2026, 11, 8, 12, 0, 0)),
+    horaDeParede: true,
+  });
+
+  it("sai como 10:00 em Brasília, qualquer que seja o fuso do servidor", () => {
+    expect(ics).toContain("DTSTART;TZID=America/Sao_Paulo:20261215T100000");
+    expect(ics).toContain("DTEND;TZID=America/Sao_Paulo:20261215T104500");
+    expect(ics).not.toMatch(/DTSTART:\d{8}T\d{6}Z/);
+  });
+
+  it("declara o fuso (-03:00, sem horário de verão) antes do evento", () => {
+    expect(ics).toContain("BEGIN:VTIMEZONE");
+    expect(ics).toContain("TZOFFSETTO:-0300");
+    expect(ics.indexOf("END:VTIMEZONE")).toBeLessThan(
+      ics.indexOf("BEGIN:VEVENT"),
+    );
+  });
+
+  it("DTSTAMP continua em UTC, como manda a RFC 5545", () => {
+    expect(ics).toContain("DTSTAMP:20261208T120000Z");
   });
 });

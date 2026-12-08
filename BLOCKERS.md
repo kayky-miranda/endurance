@@ -590,6 +590,51 @@ B3 continua valendo: o sandbox não simula recusa de cartão.
 
 ---
 
+## T5 · Fuso horário: a produção roda em UTC e a agenda grava hora de parede ⚠️ (08/12)
+
+**Medido:** a Vercel de produção não tem `TZ` (`vercel env ls`, só nomes) e o
+código não fixa fuso em lugar nenhum. A agenda grava o horário com o relógio
+do servidor (`new Date(ano, mês, dia, hora)` em `agenda-actions.ts`) e o
+exibe com o mesmo relógio — então a tela, a impressão e a mensagem de
+WhatsApp concordam entre si: quem digitou 10:00 vê 10:00.
+
+**Onde isso quebrava, e foi corrigido (D61):** o `.ics` da agenda saía em UTC
+a partir do instante gravado (10:00Z), e o Google Agenda / Outlook do cliente
+mostrava **07:00**. Agora sai como hora de parede com `TZID=America/Sao_Paulo`;
+testado com o processo em BRT e em `TZ=UTC`.
+
+**Também corrigido (08/12) — "hoje" e "agora" no fuso de Brasília.**
+`scheduling.ts` ganhou o relógio da agenda: `agoraNaAgenda`/`hojeNaAgenda`
+(hora de parede, para comparar com `startsAt` e vencimentos) e
+`inicioDoDiaReal`/`inicioDoMesReal` (instante real, para `createdAt`,
+`paidAt`, `dataEmissao`). Aplicado em: data padrão da agenda, painel da
+clínica, relatórios da clínica, comissões, recibo, painel de vendas (KPI de
+hoje e série diária — o SQL agora agrupa por data de Brasília), KPIs de NFC-e
+e NF-e, e "vencidos"/"pagos no mês" do financeiro. Provado com
+`scripts/verificar-dia-das-vendas.mts` no staging com o processo em BRT e em
+UTC (venda às 22:30 fica em ontem; 00:30 em hoje), testes unitários do relógio
+em três fusos, e a CI passou a rodar com `TZ: UTC` explícito.
+
+**O que continua dependendo do relógio do servidor (medido, 08/12):**
+- Ainda com `setHours(0)`/meia-noite local: `cashflow.ts` (série por dia de
+  `paidAt`), `assistant.ts`, `no-show.ts`, `notifications.ts`,
+  `purchasing.ts`, `receiving.ts`, `approvals.ts`, `ai-telemetry.ts` e o
+  export de relatórios. Mesmo remédio, caso a caso (instante real ou hora de
+  parede), com o verificador cobrindo cada um.
+- Qualquer formatação de data feita no NAVEGADOR a partir do ISO gravado
+  (mostraria 3 h a menos).
+- Empresas fora de Brasília (Manaus, -04:00) — o app inteiro supõe Brasília.
+
+**Por que não corrigi tudo agora:** mudar a convenção de gravação (passar a
+gravar o instante real) exige migrar os horários já gravados e rever toda
+leitura de data — mudança de semântica de dado em produção, que precisa de
+plano e janela. O caminho recomendado: fixar `America/Sao_Paulo` nos
+formatadores e nos parsers de data/hora (uma função só, em `scheduling.ts`),
+com teste rodando em `TZ=UTC`, e migrar os horários existentes (+3 h) na
+mesma janela.
+
+---
+
 ## T4 · O comparativo DENTRO do app ainda lê o catálogo TypeScript ✅ RESOLVIDO (07/12)
 
 `/espaco/[slug]/assinatura` → "Escolha seu plano" continua montado sobre

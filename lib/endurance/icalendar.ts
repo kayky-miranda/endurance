@@ -14,7 +14,33 @@ export interface IcsEvent {
   location?: string;
   /** Momento de geração (default: agora) — vira o DTSTAMP. */
   stamp?: Date;
+  /**
+   * `start` é HORA DE PAREDE (o que a pessoa digitou na agenda), lida com o
+   * relógio do processo — é assim que a agenda grava (`new Date(a, m, d, h)`).
+   * Sai como `TZID=America/Sao_Paulo`, e não em UTC.
+   *
+   * Por que existe: a produção roda em UTC. Um horário de 10:00 era gravado
+   * como 10:00Z e o .ics dizia 10:00Z — o calendário do cliente mostrava 07:00.
+   * Lendo a hora de parede pelos getters locais, o .ics diz 10:00 em Brasília
+   * tanto num servidor em UTC quanto numa máquina em BRT.
+   */
+  horaDeParede?: boolean;
 }
+
+export const TZID_AGENDA = "America/Sao_Paulo";
+
+/** Brasília sem horário de verão (extinto em 2019): -03:00 o ano todo. */
+const VTIMEZONE_SAO_PAULO = [
+  "BEGIN:VTIMEZONE",
+  `TZID:${TZID_AGENDA}`,
+  "BEGIN:STANDARD",
+  "DTSTART:19700101T000000",
+  "TZOFFSETFROM:-0300",
+  "TZOFFSETTO:-0300",
+  "TZNAME:-03",
+  "END:STANDARD",
+  "END:VTIMEZONE",
+];
 
 /** Escapa texto para um valor de propriedade iCalendar (RFC 5545 §3.3.11). */
 function escapeText(v: string): string {
@@ -31,6 +57,15 @@ function toUtcStamp(d: Date): string {
   return (
     `${d.getUTCFullYear()}${p(d.getUTCMonth() + 1)}${p(d.getUTCDate())}` +
     `T${p(d.getUTCHours())}${p(d.getUTCMinutes())}${p(d.getUTCSeconds())}Z`
+  );
+}
+
+/** Hora de parede no formato compacto, sem Z: YYYYMMDDTHHMMSS (getters locais). */
+function toLocalStamp(d: Date): string {
+  const p = (n: number) => String(n).padStart(2, "0");
+  return (
+    `${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}` +
+    `T${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}`
   );
 }
 
@@ -62,11 +97,16 @@ export function buildIcs(event: IcsEvent): string {
     "PRODID:-//ENDURANCE//Agenda//PT-BR",
     "CALSCALE:GREGORIAN",
     "METHOD:PUBLISH",
+    ...(event.horaDeParede ? VTIMEZONE_SAO_PAULO : []),
     "BEGIN:VEVENT",
     `UID:${escapeText(event.uid)}`,
     `DTSTAMP:${toUtcStamp(stamp)}`,
-    `DTSTART:${toUtcStamp(event.start)}`,
-    `DTEND:${toUtcStamp(end)}`,
+    ...(event.horaDeParede
+      ? [
+          `DTSTART;TZID=${TZID_AGENDA}:${toLocalStamp(event.start)}`,
+          `DTEND;TZID=${TZID_AGENDA}:${toLocalStamp(end)}`,
+        ]
+      : [`DTSTART:${toUtcStamp(event.start)}`, `DTEND:${toUtcStamp(end)}`]),
     `SUMMARY:${escapeText(event.summary)}`,
     ...(event.description
       ? [`DESCRIPTION:${escapeText(event.description)}`]

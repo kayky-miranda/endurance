@@ -16,8 +16,10 @@ vi.mock("@/lib/db", () => ({ prisma }));
 import { getClinicDashboard, isHealthNiche } from "@/lib/endurance/clinic-dashboard";
 
 const ORG = "org1";
-// Relógio fixo: 2026-06-15 10:00 (local).
-const NOW = new Date(2026, 5, 15, 10, 0, 0);
+// "Agora" é o INSTANTE real de 10:00 em Brasília (13:00Z); os horários da
+// agenda (`at`) são hora de parede, como a agenda grava. Assim o teste vale em
+// qualquer fuso do processo — antes ele supunha servidor em BRT (T5).
+const NOW = new Date(Date.UTC(2026, 5, 15, 13, 0, 0));
 const at = (h: number, m = 0) => new Date(2026, 5, 15, h, m, 0);
 
 beforeEach(() => {
