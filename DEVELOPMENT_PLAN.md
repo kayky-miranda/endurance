@@ -64,8 +64,8 @@ Scale estão à venda. Ver B1.
 
 ## Checklist consolidada (atualizada em 08/12/2026)
 
-Marcado = feito e verificado (testes + staging/sandbox). "Local" = commitado,
-ainda não publicado: publicar depende de autorização (ver "Falta").
+Marcado = feito e verificado (testes + staging/sandbox). Desde 08/12 tudo o
+que está marcado está NO AR (`f01baae`), salvo onde diz o contrário.
 
 ### Plano aprovado
 - [x] Fase 0 — módulos que não entregam deixam de ser vendidos
@@ -77,16 +77,16 @@ ainda não publicado: publicar depende de autorização (ver "Falta").
 - [x] 1.6 Créditos de IA unificados
 - [x] 1.7 Portal do cliente
 - [x] 1.8 Painel administrativo
-- [x] 1.9 Cobrança da fatura no Asaas — código e sandbox (local, nasce desligada)
+- [x] 1.9 Cobrança da fatura no Asaas — código e sandbox (no ar desde 08/12, desligada)
 - [ ] 1.9 Cobrança da fatura no Asaas — produção (migrar, publicar, ligar `BILLING_CHARGE_INVOICES`)
 - [x] 1.10 Landing e onboarding com os planos novos
-- [x] 1.11 Verificação do bucket rodando no app (local)
+- [x] 1.11 Verificação do bucket rodando no app (no ar desde 08/12)
 - [ ] 1.11 Ler o resultado do bucket depois de publicar (B5)
 - [x] 1.12 Redis e Sentry
 - [x] 1.13 Ensaio de restore escrito e testado
 - [ ] 1.13 Rodar o ensaio num branch do Neon (autorização, B8)
 
-### Correções e entregas fora do plano (08/12, local)
+### Correções e entregas fora do plano (08/12, no ar em `f01baae`)
 - [x] Hora da NFC-e no fuso de Brasília (publicado)
 - [x] Tokens do Focus NFe validados (homologação e produção)
 - [x] RLS: cron de fechamento, webhooks do PIX e do WhatsApp com escopo de empresa
@@ -100,9 +100,11 @@ ainda não publicado: publicar depende de autorização (ver "Falta").
 - [x] Fuso horário: "hoje", gráficos, .ics e planilhas no horário de Brasília (T5)
 
 ### Falta — depende de você
-- [ ] 🔴 `npx prisma migrate deploy` em produção (conserta o Fiscal no ar; vem antes do push)
-- [ ] Autorizar o push dos commits locais (`git push endurance main`)
-- [ ] Depois do deploy: verificação do bucket (B5), regras C4, ligar `BILLING_CHARGE_INVOICES`
+- [x] `npx prisma migrate deploy` em produção — aplicado em 08/12, Fiscal voltou
+- [x] Push e deploy — `f01baae` no ar em 08/12 (o 1º build falhou e não afetou o ar; ver AGENTS armadilha 14)
+- [ ] Verificação do bucket (B5): roda sozinha no domingo, ou chamar com o `CRON_SECRET`
+- [ ] Regras C4 e ligar `BILLING_CHARGE_INVOICES`
+- [ ] Confirmar `ASAAS_ENV=production` + chave de produção + webhook no painel do Asaas
 - [ ] Ligar o RLS na Vercel, primeiro no Preview (B7)
 - [ ] `NEXT_PUBLIC_SENTRY_DSN` e os segredos dos webhooks de PIX e WhatsApp na Vercel
 - [ ] Conta WhatsApp Business na Meta — destrava confirmação automática e lembrete (B12)

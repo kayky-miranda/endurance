@@ -13,11 +13,9 @@ Atualizado em 08/12/2026.
 - **Baseline verde:** 1182 testes unitários (verdes em BRT e em UTC), typecheck limpo,
   lint só com avisos antigos, build ok; E2E (Playwright, staging + sandbox
   do Asaas) — ver a última entrada do histórico
-- **Produção atrás do repositório:** 3 migrações aditivas pendentes
-  (`migrate status`) e os commits de `git log endurance/main..HEAD`
-  — conte com esse comando. Ordem:
-  migrar ANTES do push (DEPLOY §7). Uma das migrações conserta o Fiscal, que
-  está quebrado no ar (BLOCKERS, URGENTE).
+- **Produção:** em dia desde 08/12 — banco migrado (`migrate status` limpo) e
+  código `f01baae` no ar. Regra para o próximo deploy: migrar ANTES do push
+  (DEPLOY §7).
 - **Do plano, resta:**
   - 1.9 — pronta e verificada no sandbox; produção aguarda publicar + migrar +
     ligar `BILLING_CHARGE_INVOICES` (B9) e as regras comerciais C4
@@ -931,3 +929,18 @@ a convenção de gravação da agenda, que pede migração de dado).
   entrega.
 - **C5:** módulos dos ramos salão e academia que faltam — ramos fora da oferta;
   investir neles é decisão de produto.
+
+### 08/12 · Deploy em produção (autorizado) ✅
+1. `prisma migrate deploy`: 3 migrações aditivas aplicadas; `migrate status`
+   limpo; consulta do Fiscal que falhava voltou; `FiscalDocumentArchive` com
+   RLS ligado e forçado + 1 política.
+2. Push `87ef72a..c4c156e`: **build falhou na Vercel** — `playwright.config.ts`
+   importa de `tests/`, que o `.vercelignore` tira do upload. Produção ficou
+   na versão anterior, sem queda. Corrigido (`.vercelignore`), conferido com
+   build numa cópia sem os caminhos ignorados, push `f01baae`.
+3. No ar: `/api/health` com `version: f01baae` e banco ok; páginas públicas
+   200; cron sem segredo responde 401; `check-vitrine-no-ar` 0 falhas; nenhum
+   erro nos logs da Vercel desde o deploy.
+4. Não feito: chamada manual do `storage-check` — puxar o `CRON_SECRET` da
+   Vercel foi bloqueado pelo controle de permissões. O cron roda sozinho no
+   domingo 03:30 UTC.

@@ -5,7 +5,13 @@ que foi feito para contornar enquanto não destrava.
 
 ---
 
-## 🔴 URGENTE (08/12) · Produção está com o módulo fiscal quebrado — falta uma coluna
+## ✅ RESOLVIDO (08/12) · Produção estava com o módulo fiscal quebrado — faltava uma coluna
+
+**Resolvido com autorização em 08/12:** `prisma migrate deploy` aplicou as 3
+migrações aditivas em produção; `migrate status` limpo, `findFirst` do
+`FiscalDocument` voltou a funcionar, a tabela `FiscalDocumentArchive` nasceu
+com RLS ligado e forçado e 1 política. Código publicado em seguida
+(`f01baae`). Texto original abaixo.
 
 **Medido em produção, só leitura:** a coluna `FiscalDocument.xmlUrlProvider`
 **não existe** no banco, mas o código que a usa está no ar desde o deploy de
