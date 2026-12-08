@@ -1,4 +1,5 @@
 import "server-only";
+import { hojeNaAgenda } from "./scheduling";
 import { prisma } from "@/lib/db";
 import { money } from "./money";
 import { getStockAlerts } from "./stock-alerts";
@@ -75,7 +76,8 @@ export async function getNotifications(
   // --- Financeiro ---
   for (const e of finance) {
     const venc = e.dueDate.toLocaleDateString("pt-BR");
-    const atrasada = e.dueDate < new Date(new Date().setHours(0, 0, 0, 0));
+    // Vencimento é hora de parede; "hoje" de Brasília na mesma convenção (T5).
+    const atrasada = e.dueDate < hojeNaAgenda();
     items.push({
       id: `fin-${e.id}`,
       type: "financeiro",

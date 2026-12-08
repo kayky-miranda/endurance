@@ -1,4 +1,5 @@
 import "server-only";
+import { inicioDoMesReal } from "./scheduling";
 import { prisma, orgTx } from "@/lib/db";
 import { getReplenishment } from "./replenishment";
 import { money } from "./money";
@@ -83,9 +84,8 @@ export async function getPurchasingOverview(
     getReplenishment(org),
   ]);
 
-  const startMonth = new Date();
-  startMonth.setDate(1);
-  startMonth.setHours(0, 0, 0, 0);
+  // Mês de Brasília como instante real (T5): comparado com carimbos do banco.
+  const startMonth = inicioDoMesReal();
 
   const orderRows: OrderRow[] = orders.map((o) => ({
     id: o.id,

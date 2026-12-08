@@ -309,3 +309,20 @@ export function inicioDoMesReal(instante: Date = new Date()): Date {
   const p = partesEmBrasilia(instante);
   return new Date(Date.UTC(p.ano, p.mes, 1, 3, 0, 0));
 }
+
+/**
+ * Data e hora de um INSTANTE real (createdAt, paidAt…) no relógio de Brasília,
+ * para exibir e exportar. `toISOString()` dá UTC: uma venda às 14:00 saía
+ * como 17:00 no CSV.
+ */
+export function dataHoraEmBrasilia(instante: Date): {
+  data: string;
+  hora: string;
+} {
+  const p = partesEmBrasilia(instante);
+  const z = (n: number) => String(n).padStart(2, "0");
+  return {
+    data: `${p.ano}-${z(p.mes + 1)}-${z(p.dia)}`,
+    hora: `${z(p.hora)}:${z(p.minuto)}`,
+  };
+}

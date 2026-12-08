@@ -1,4 +1,8 @@
 import { NextResponse } from "next/server";
+import {
+  dataHoraEmBrasilia,
+  inicioDoDiaReal,
+} from "@/lib/endurance/scheduling";
 import { prisma } from "@/lib/db";
 import { getSession } from "@/lib/auth";
 import { hasPermission } from "@/lib/endurance/permissions";
@@ -25,9 +29,8 @@ export async function GET(
     MAX_DAYS,
     Math.max(1, parseInt(url.searchParams.get("dias") ?? "90", 10) || 90),
   );
-  const since = new Date();
-  since.setHours(0, 0, 0, 0);
-  since.setDate(since.getDate() - (dias - 1));
+  // Dias de Brasília como instantes reais (T5).
+  const since = new Date(inicioDoDiaReal().getTime() - (dias - 1) * 86_400_000);
 
   const sales = await prisma.sale.findMany({
     where: { organizationId: session.org, createdAt: { gte: since } },
@@ -47,7 +50,7 @@ export async function GET(
     },
   });
 
-  const today = new Date().toISOString().slice(0, 10);
+  const today = dataHoraEmBrasilia(new Date()).data;
   return csvResponse(
     `vendas-${slug}-${dias}d-${today}.csv`,
     [
@@ -65,8 +68,9 @@ export async function GET(
     ],
     sales.map((s) => [
       `#${s.id.slice(-6).toUpperCase()}`,
-      s.createdAt.toISOString().slice(0, 10),
-      s.createdAt.toISOString().slice(11, 16),
+      // Relógio de Brasília: toISOString() punha a hora 3 h adiantada no CSV.
+      dataHoraEmBrasilia(s.createdAt).data,
+      dataHoraEmBrasilia(s.createdAt).hora,
       s.customer?.name ?? "",
       s.seller?.name ?? "",
       s.itemsCount,

@@ -1,4 +1,5 @@
 import "server-only";
+import { inicioDoMesReal } from "./scheduling";
 import { prisma, orgTx } from "@/lib/db";
 import { money } from "./money";
 import { PAGE_SIZE, clampPage, pageMeta, type PageMeta } from "./pagination";
@@ -65,9 +66,8 @@ export async function listPendingApprovals(
   const total = await prisma.purchaseApproval.count({ where });
   const page = clampPage(opts.page, total);
 
-  const startMonth = new Date();
-  startMonth.setDate(1);
-  startMonth.setHours(0, 0, 0, 0);
+  // Mês de Brasília como instante real (T5): comparado com carimbos do banco.
+  const startMonth = inicioDoMesReal();
 
   const [list, decided, pendingAll] = await Promise.all([
     prisma.purchaseApproval.findMany({

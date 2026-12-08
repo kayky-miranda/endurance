@@ -1,4 +1,5 @@
 import "server-only";
+import { hojeNaAgenda } from "./scheduling";
 import {
   GoogleGenAI,
   Type,
@@ -106,12 +107,45 @@ function mondayOf(d: Date): Date {
   return addDays(x, -wd);
 }
 
+/**
+ * Período no CALENDÁRIO DE BRASÍLIA (T5). A conta de calendário ("esta
+ * semana", "mês passado") é feita em hora de parede a partir de hoje em
+ * Brasília; daí saem duas versões do mesmo intervalo:
+ *   - `since`/`until`: instantes reais, para createdAt/paidAt;
+ *   - `sinceParede`/`untilParede`: hora de parede, para vencimentos.
+ * Antes tudo vinha de `new Date()` do servidor, que em produção é UTC: às 21h
+ * de Brasília "hoje" já era amanhã.
+ */
 function periodRange(period: PeriodId): {
+  since: Date;
+  until: Date;
+  sinceParede: Date;
+  untilParede: Date;
+  label: string;
+} {
+  const p = periodoNaParede(period);
+  return {
+    since: paredeParaInstante(p.since),
+    until: paredeParaInstante(p.until),
+    sinceParede: p.since,
+    untilParede: p.until,
+    label: p.label,
+  };
+}
+
+/** Meia-noite de um dia em hora de parede → o instante real dessa meia-noite em Brasília. */
+function paredeParaInstante(d: Date): Date {
+  return new Date(
+    Date.UTC(d.getFullYear(), d.getMonth(), d.getDate(), 3, 0, 0),
+  );
+}
+
+function periodoNaParede(period: PeriodId): {
   since: Date;
   until: Date;
   label: string;
 } {
-  const today = startOfDay(new Date());
+  const today = hojeNaAgenda();
   switch (period) {
     case "hoje":
       return { since: today, until: addDays(today, 1), label: "hoje" };
@@ -228,13 +262,15 @@ const TOOLS: Record<
 
   async consultar_lucro(org, args) {
     const period = (args.period as PeriodId) || "este_mes";
-    const { since, until, label } = periodRange(period);
+    const { since, until, sinceParede, untilParede, label } =
+      periodRange(period);
     const m = await salesMetrics(org, since, until);
     const payables = await prisma.financialEntry.findMany({
       where: {
         organizationId: org,
         kind: "pagar",
-        dueDate: { gte: since, lt: until },
+        // Vencimento é hora de parede: mesma data, outra convenção.
+        dueDate: { gte: sinceParede, lt: untilParede },
       },
       select: { amount: true },
     });
@@ -350,7 +386,7 @@ const TOOLS: Record<
   async melhores_clientes(org, args) {
     const days = Math.min(Math.max(Number(args.days) || 30, 1), 365);
     const limit = Math.min(Math.max(Number(args.limit) || 5, 1), 20);
-    const since = addDays(startOfDay(new Date()), -(days - 1));
+    const since = paredeParaInstante(addDays(hojeNaAgenda(), -(days - 1)));
     const sales = await prisma.sale.findMany({
       where: {
         organizationId: org,
@@ -468,7 +504,7 @@ const TOOLS: Record<
   async contas_a_vencer(org, args) {
     const when = (args.when as string) || "hoje"; // hoje | atrasadas | proximos_7_dias
     const kind = (args.kind as string) || "pagar"; // pagar | receber | ambos
-    const today = startOfDay(new Date());
+    const today = hojeNaAgenda(); // vencimento é hora de parede (T5)
     let range: { gte?: Date; lt?: Date; lte?: Date } = {};
     let title = "Contas a pagar de hoje";
     if (when === "atrasadas") {

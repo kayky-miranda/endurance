@@ -6,6 +6,7 @@ import {
   inicioDoDiaReal,
   inicioDoMesReal,
   toDateInput,
+  dataHoraEmBrasilia,
 } from "@/lib/endurance/scheduling";
 
 /**
@@ -52,5 +53,12 @@ describe("relógio da agenda", () => {
     expect(inicioDoMesReal(virada).toISOString()).toBe(
       "2026-12-01T03:00:00.000Z",
     );
+  });
+
+  it("instante real formatado para exportação: venda às 14:00 sai 14:00, não 17:00", () => {
+    const venda = new Date(Date.UTC(2026, 11, 8, 17, 0, 0)); // 14:00 em Brasília
+    expect(dataHoraEmBrasilia(venda)).toEqual({ data: "2026-12-08", hora: "14:00" });
+    // E perto da meia-noite, a data é a de Brasília.
+    expect(dataHoraEmBrasilia(NOITE_EM_BRASILIA)).toEqual({ data: "2026-12-08", hora: "22:30" });
   });
 });

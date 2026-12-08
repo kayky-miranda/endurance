@@ -615,12 +615,15 @@ e NF-e, e "vencidos"/"pagos no mês" do financeiro. Provado com
 UTC (venda às 22:30 fica em ontem; 00:30 em hoje), testes unitários do relógio
 em três fusos, e a CI passou a rodar com `TZ: UTC` explícito.
 
-**O que continua dependendo do relógio do servidor (medido, 08/12):**
-- Ainda com `setHours(0)`/meia-noite local: `cashflow.ts` (série por dia de
-  `paidAt`), `assistant.ts`, `no-show.ts`, `notifications.ts`,
-  `purchasing.ts`, `receiving.ts`, `approvals.ts`, `ai-telemetry.ts` e o
-  export de relatórios. Mesmo remédio, caso a caso (instante real ou hora de
-  parede), com o verificador cobrindo cada um.
+**Segunda passada (08/12), também corrigidos:** `cashflow.ts` (série diária
+por data de Brasília), `assistant.ts` (períodos "hoje", "esta semana", "mês
+passado" no calendário de Brasília, com versão de instante real para vendas e
+de hora de parede para vencimentos), `no-show.ts`, `notifications.ts`,
+`purchasing.ts`, `receiving.ts`, `approvals.ts`, `ai-telemetry.ts` e o CSV
+de vendas — que punha a hora em UTC (venda das 14:00 saía 17:00) em QUALQUER
+ambiente, não só no ar.
+
+**O que continua dependendo do relógio do servidor:**
 - Qualquer formatação de data feita no NAVEGADOR a partir do ISO gravado
   (mostraria 3 h a menos).
 - Empresas fora de Brasília (Manaus, -04:00) — o app inteiro supõe Brasília.

@@ -1,4 +1,5 @@
 import "server-only";
+import { dataHoraEmBrasilia, inicioDoDiaReal } from "./scheduling";
 import { prisma } from "@/lib/db";
 import { money } from "./money";
 
@@ -32,15 +33,18 @@ export interface CashflowReport {
  * Fluxo de caixa (entradas x saídas realizadas, por dia) + DRE simplificado,
  * unindo as vendas (receita/CMV) e o financeiro (recebido/pago e despesas).
  */
+const DIA_MS = 86_400_000;
+
 export async function getCashflow(
   org: string,
   days = 30,
   chartDays = 14,
 ): Promise<CashflowReport> {
   const now = new Date();
-  const start = new Date();
-  start.setDate(start.getDate() - days + 1);
-  start.setHours(0, 0, 0, 0);
+  // Dias de Brasília como instantes reais (T5): paidAt é carimbo do banco, e
+  // o servidor de produção roda em UTC.
+  const hoje = inicioDoDiaReal();
+  const start = new Date(hoje.getTime() - (days - 1) * DIA_MS);
 
   // --- Fluxo de caixa realizado (por paidAt) ---
   const paid = await prisma.financialEntry.findMany({
@@ -48,23 +52,19 @@ export async function getCashflow(
     select: { kind: true, amount: true, paidAt: true },
   });
 
-  const chartStart = new Date();
-  chartStart.setDate(chartStart.getDate() - chartDays + 1);
-  chartStart.setHours(0, 0, 0, 0);
+  const chartStart = new Date(hoje.getTime() - (chartDays - 1) * DIA_MS);
 
   const byDay = new Map<string, { entradas: number; saidas: number }>();
   const series: CashflowDay[] = [];
   for (let i = 0; i < chartDays; i++) {
-    const d = new Date(chartStart);
-    d.setDate(d.getDate() + i);
-    const key = d.toISOString().slice(0, 10);
+    // Chave = data de Brasília; o pagamento cai no dia em que aconteceu aqui.
+    const key = dataHoraEmBrasilia(
+      new Date(chartStart.getTime() + i * DIA_MS),
+    ).data;
     const entry = { entradas: 0, saidas: 0 };
     byDay.set(key, entry);
     series.push({
-      label: d.toLocaleDateString("pt-BR", {
-        day: "2-digit",
-        month: "2-digit",
-      }),
+      label: `${key.slice(8, 10)}/${key.slice(5, 7)}`,
       entradas: 0,
       saidas: 0,
     });
@@ -77,7 +77,7 @@ export async function getCashflow(
     const amount = money(e.amount);
     if (e.kind === "receber") totalEntradas += amount;
     else totalSaidas += amount;
-    const key = e.paidAt.toISOString().slice(0, 10);
+    const key = dataHoraEmBrasilia(e.paidAt).data;
     const slot = byDay.get(key);
     if (slot) {
       if (e.kind === "receber") slot.entradas += amount;
@@ -86,9 +86,10 @@ export async function getCashflow(
   }
   // Aplica os acumulados diários à série ordenada.
   for (let i = 0; i < series.length; i++) {
-    const d = new Date(chartStart);
-    d.setDate(d.getDate() + i);
-    const slot = byDay.get(d.toISOString().slice(0, 10))!;
+    const key = dataHoraEmBrasilia(
+      new Date(chartStart.getTime() + i * DIA_MS),
+    ).data;
+    const slot = byDay.get(key)!;
     series[i].entradas = round2(slot.entradas);
     series[i].saidas = round2(slot.saidas);
   }

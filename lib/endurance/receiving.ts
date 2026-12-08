@@ -1,4 +1,5 @@
 import "server-only";
+import { inicioDoMesReal } from "./scheduling";
 import { prisma, orgTx } from "@/lib/db";
 import { resolveUserLocation } from "./locations";
 import { money } from "./money";
@@ -66,9 +67,8 @@ export async function listReceivableOrders(
   const total = await prisma.purchaseOrder.count({ where });
   const page = clampPage(opts.page, total);
 
-  const startMonth = new Date();
-  startMonth.setDate(1);
-  startMonth.setHours(0, 0, 0, 0);
+  // Mês de Brasília como instante real (T5): comparado com carimbos do banco.
+  const startMonth = inicioDoMesReal();
 
   const [list, parciais, recebidosMes] = await Promise.all([
     prisma.purchaseOrder.findMany({
@@ -233,103 +233,105 @@ export async function receiveOrder(
   for (let tentativa = 0; ; tentativa++) {
     try {
       result = await orgTx(org, async (tx) => {
-    const seq = await tx.receipt.count({ where: { organizationId: org } });
-    const number = `RC-${String(seq + 1).padStart(5, "0")}`;
+        const seq = await tx.receipt.count({ where: { organizationId: org } });
+        const number = `RC-${String(seq + 1).padStart(5, "0")}`;
 
-    const rejected = clean.filter((l) => !l.qualityOk).length;
-    const receiptStatus =
-      rejected === 0
-        ? "aprovado"
-        : rejected === clean.length
-          ? "rejeitado"
-          : "parcial";
+        const rejected = clean.filter((l) => !l.qualityOk).length;
+        const receiptStatus =
+          rejected === 0
+            ? "aprovado"
+            : rejected === clean.length
+              ? "rejeitado"
+              : "parcial";
 
-    const receipt = await tx.receipt.create({
-      data: {
-        organizationId: org,
-        orderId,
-        number,
-        status: receiptStatus,
-        receivedById: receiver.id,
-        receivedByName: receiver.name,
-        note: str(note, 300),
-        items: {
-          create: clean.map((l) => ({
-            orderItemId: l.item.id,
-            productId: l.item.productId,
-            name: l.item.name,
-            qtyOrdered: l.item.quantity,
-            qtyReceived: l.qty,
-            qualityOk: l.qualityOk,
-            note: l.note,
-          })),
-        },
-      },
-    });
-
-    let payable = 0;
-    for (const l of clean) {
-      // Atualiza o recebido do item SEMPRE (mesmo reprovado conta como conferido).
-      await tx.purchaseOrderItem.update({
-        where: { id: l.item.id },
-        data: { receivedQty: { increment: l.qty } },
-      });
-      // Só entra no estoque + financeiro o que passou na qualidade.
-      if (l.qualityOk) {
-        payable += l.qty * money(l.item.unitCost);
-        if (l.item.productId) {
-          // Entrada no estoque pelo RAZÃO central (saldo anterior→posterior,
-          // documento = recebimento, responsável).
-          await applyStockMovement(tx, {
+        const receipt = await tx.receipt.create({
+          data: {
             organizationId: org,
-            productId: l.item.productId,
-            delta: l.qty,
-            reason: "recebimento",
-            refType: "receipt",
-            refId: receipt.id,
-            actor: { id: receiver.id, name: receiver.name },
-            locationId,
-            note: `${number} · ${code(orderId)}`,
+            orderId,
+            number,
+            status: receiptStatus,
+            receivedById: receiver.id,
+            receivedByName: receiver.name,
+            note: str(note, 300),
+            items: {
+              create: clean.map((l) => ({
+                orderItemId: l.item.id,
+                productId: l.item.productId,
+                name: l.item.name,
+                qtyOrdered: l.item.quantity,
+                qtyReceived: l.qty,
+                qualityOk: l.qualityOk,
+                note: l.note,
+              })),
+            },
+          },
+        });
+
+        let payable = 0;
+        for (const l of clean) {
+          // Atualiza o recebido do item SEMPRE (mesmo reprovado conta como conferido).
+          await tx.purchaseOrderItem.update({
+            where: { id: l.item.id },
+            data: { receivedQty: { increment: l.qty } },
+          });
+          // Só entra no estoque + financeiro o que passou na qualidade.
+          if (l.qualityOk) {
+            payable += l.qty * money(l.item.unitCost);
+            if (l.item.productId) {
+              // Entrada no estoque pelo RAZÃO central (saldo anterior→posterior,
+              // documento = recebimento, responsável).
+              await applyStockMovement(tx, {
+                organizationId: org,
+                productId: l.item.productId,
+                delta: l.qty,
+                reason: "recebimento",
+                refType: "receipt",
+                refId: receipt.id,
+                actor: { id: receiver.id, name: receiver.name },
+                locationId,
+                note: `${number} · ${code(orderId)}`,
+              });
+            }
+          }
+        }
+
+        // Recalcula o status do pedido a partir das quantidades atualizadas.
+        const fresh = await tx.purchaseOrderItem.findMany({
+          where: { orderId },
+        });
+        const allReceived = fresh.every((it) => it.receivedQty >= it.quantity);
+        const anyReceived = fresh.some((it) => it.receivedQty > 0);
+        const newStatus = allReceived
+          ? "recebido"
+          : anyReceived
+            ? "parcial"
+            : order.status;
+        await tx.purchaseOrder.update({
+          where: { id: orderId },
+          data: {
+            status: newStatus,
+            receivedAt: allReceived ? new Date() : order.receivedAt,
+          },
+        });
+
+        // Conta a pagar pelo valor efetivamente recebido (qualidade aprovada).
+        payable = round2(payable);
+        if (payable > 0) {
+          const due = new Date(Date.now() + dueDays * 86400000);
+          await tx.financialEntry.create({
+            data: {
+              organizationId: org,
+              kind: "pagar",
+              description: `Recebimento ${number} · ${order.supplier.name} (${code(orderId)})`,
+              category: "Mercadorias",
+              amount: payable,
+              status: "pendente",
+              dueDate: due,
+            },
           });
         }
-      }
-    }
 
-    // Recalcula o status do pedido a partir das quantidades atualizadas.
-    const fresh = await tx.purchaseOrderItem.findMany({ where: { orderId } });
-    const allReceived = fresh.every((it) => it.receivedQty >= it.quantity);
-    const anyReceived = fresh.some((it) => it.receivedQty > 0);
-    const newStatus = allReceived
-      ? "recebido"
-      : anyReceived
-        ? "parcial"
-        : order.status;
-    await tx.purchaseOrder.update({
-      where: { id: orderId },
-      data: {
-        status: newStatus,
-        receivedAt: allReceived ? new Date() : order.receivedAt,
-      },
-    });
-
-    // Conta a pagar pelo valor efetivamente recebido (qualidade aprovada).
-    payable = round2(payable);
-    if (payable > 0) {
-      const due = new Date(Date.now() + dueDays * 86400000);
-      await tx.financialEntry.create({
-        data: {
-          organizationId: org,
-          kind: "pagar",
-          description: `Recebimento ${number} · ${order.supplier.name} (${code(orderId)})`,
-          category: "Mercadorias",
-          amount: payable,
-          status: "pendente",
-          dueDate: due,
-        },
-      });
-    }
-
-    return { receiptId: receipt.id, status: newStatus, payable };
+        return { receiptId: receipt.id, status: newStatus, payable };
       });
       break;
     } catch (e) {

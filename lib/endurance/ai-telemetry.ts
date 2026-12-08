@@ -1,4 +1,5 @@
 import "server-only";
+import { inicioDoDiaReal } from "./scheduling";
 import { prisma } from "@/lib/db";
 import type { AiFeatureId } from "./ai-features";
 
@@ -78,9 +79,8 @@ export async function getAiUsageSummary(
   org: string,
   days = 30,
 ): Promise<AiUsageSummary> {
-  const since = new Date();
-  since.setDate(since.getDate() - (days - 1));
-  since.setHours(0, 0, 0, 0);
+  // Dia de Brasília como instante real (T5).
+  const since = new Date(inicioDoDiaReal().getTime() - (days - 1) * 86_400_000);
   const where = { organizationId: org, createdAt: { gte: since } };
 
   const [totals, byFeature, errors, fallbacks] = await Promise.all([

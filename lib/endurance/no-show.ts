@@ -1,4 +1,5 @@
 import "server-only";
+import { hojeNaAgenda } from "./scheduling";
 import { prisma } from "@/lib/db";
 
 /**
@@ -29,8 +30,8 @@ const hhmm = (d: Date) =>
  * Ordenadas por taxa desc. Considera só o histórico ANTERIOR (exclui o dia).
  */
 export async function getNoShowRisk(org: string): Promise<NoShowRisk[]> {
-  const now = new Date();
-  const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  // startsAt é hora de parede: "hoje" de Brasília na mesma convenção (T5).
+  const todayStart = hojeNaAgenda();
   const todayEnd = new Date(todayStart.getTime() + 86_400_000);
 
   const todays = await prisma.appointment.findMany({
