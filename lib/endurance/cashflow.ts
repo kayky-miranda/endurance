@@ -2,6 +2,7 @@ import "server-only";
 import { dataHoraEmBrasilia, inicioDoDiaReal } from "./scheduling";
 import { prisma } from "@/lib/db";
 import { money } from "./money";
+import { T } from "./sql";
 
 const round2 = (n: number) => Math.round(n * 100) / 100;
 
@@ -46,11 +47,40 @@ export async function getCashflow(
   const hoje = inicioDoDiaReal();
   const start = new Date(hoje.getTime() - (days - 1) * DIA_MS);
 
-  // --- Fluxo de caixa realizado (por paidAt) ---
-  const paid = await prisma.financialEntry.findMany({
-    where: { organizationId: org, status: "pago", paidAt: { gte: start } },
-    select: { kind: true, amount: true, paidAt: true },
-  });
+  // Tudo numa onda só, e as somas da DRE feitas NO BANCO. Antes: quatro
+  // consultas em fila, e todas as vendas do período com todos os itens (mais o
+  // catálogo inteiro) trazidos para a memória só para somar receita e CMV.
+  const [paid, receitaAgg, cmvRows, despesasAgg] = await Promise.all([
+    // --- Fluxo de caixa realizado (por paidAt) ---
+    prisma.financialEntry.findMany({
+      where: { organizationId: org, status: "pago", paidAt: { gte: start } },
+      select: { kind: true, amount: true, paidAt: true },
+    }),
+    // --- DRE (competência) ---
+    prisma.sale.aggregate({
+      where: { organizationId: org, createdAt: { gte: start } },
+      _sum: { total: true },
+      _count: true,
+    }),
+    // CMV = Σ quantidade × custo ATUAL do produto. Produto apagado entra com
+    // custo zero — a mesma regra da versão anterior, que só enxergava os
+    // produtos não apagados.
+    prisma.$queryRaw<{ cmv: number | null }[]>`
+      SELECT SUM(i."quantity" * p."cost")::float8 AS cmv
+      FROM ${T("SaleItem")} i
+      JOIN ${T("Sale")} s ON s."id" = i."saleId"
+      JOIN ${T("Product")} p ON p."id" = i."productId" AND p."deletedAt" IS NULL
+      WHERE s."organizationId" = ${org} AND s."createdAt" >= ${start}`,
+    // Despesas operacionais: contas a pagar com vencimento no período.
+    prisma.financialEntry.aggregate({
+      where: {
+        organizationId: org,
+        kind: "pagar",
+        dueDate: { gte: start, lte: now },
+      },
+      _sum: { amount: true },
+    }),
+  ]);
 
   const chartStart = new Date(hoje.getTime() - (chartDays - 1) * DIA_MS);
 
@@ -94,41 +124,12 @@ export async function getCashflow(
     series[i].saidas = round2(slot.saidas);
   }
 
-  // --- DRE (competência) ---
-  const sales = await prisma.sale.findMany({
-    where: { organizationId: org, createdAt: { gte: start } },
-    select: { total: true, items: true },
-  });
-  const products = await prisma.product.findMany({
-    where: { organizationId: org },
-    select: { id: true, cost: true },
-  });
-  const costById = new Map(products.map((p) => [p.id, money(p.cost)]));
-
-  let receita = 0;
-  let cmv = 0;
-  for (const s of sales) {
-    receita += money(s.total);
-    for (const it of s.items) {
-      const c = it.productId ? (costById.get(it.productId) ?? 0) : 0;
-      cmv += c * it.quantity;
-    }
-  }
-  receita = round2(receita);
-  cmv = round2(cmv);
+  const receita = round2(money(receitaAgg._sum.total ?? 0));
+  const cmv = round2(cmvRows[0]?.cmv ?? 0);
   const lucroBruto = round2(receita - cmv);
   const margemBruta = receita > 0 ? round2((lucroBruto / receita) * 100) : 0;
 
-  // Despesas operacionais: contas a pagar com vencimento no período.
-  const payables = await prisma.financialEntry.findMany({
-    where: {
-      organizationId: org,
-      kind: "pagar",
-      dueDate: { gte: start, lte: now },
-    },
-    select: { amount: true },
-  });
-  const despesas = round2(payables.reduce((a, p) => a + money(p.amount), 0));
+  const despesas = round2(money(despesasAgg._sum.amount ?? 0));
   const resultado = round2(lucroBruto - despesas);
 
   return {
@@ -137,6 +138,6 @@ export async function getCashflow(
     totalSaidas: round2(totalSaidas),
     saldo: round2(totalEntradas - totalSaidas),
     dre: { receita, cmv, lucroBruto, margemBruta, despesas, resultado },
-    hasData: paid.length > 0 || sales.length > 0,
+    hasData: paid.length > 0 || receitaAgg._count > 0,
   };
 }

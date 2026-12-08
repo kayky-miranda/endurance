@@ -35,6 +35,8 @@ function digest(input: ClinicInsightInput) {
 
 export async function generateClinicInsights(
   input: ClinicInsightInput,
+  /** `false` = só a análise automática (heurística): sem IA, sem custo. */
+  opts: { usarIa?: boolean } = {},
 ): Promise<{ insights: Insight[]; source: "ai" | "heuristic" }> {
   const { report, periodLabel } = input;
   if (report.rows.length === 0 || report.totalAtendidos === 0) {
@@ -65,7 +67,7 @@ export async function generateClinicInsights(
     .join("; ")}`;
 
   const apiKey = process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY;
-  if (apiKey) {
+  if (apiKey && opts.usarIa !== false) {
     try {
       const ai = new GoogleGenAI({ apiKey });
       const schema = {

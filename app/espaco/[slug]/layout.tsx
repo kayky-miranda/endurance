@@ -24,7 +24,24 @@ export default async function EspacoLayout({
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = await params;
-  const session = await requireOrgAccess(slug);
+  // DESEMPENHO: duas ondas em vez de cinco esperas em fila. A sessão e a
+  // empresa não dependem uma da outra; o estado do cadastro, o tema e o plano
+  // só dependem da sessão. Cada espera é uma ida ao banco — na produção, ~115
+  // ms cada uma — e este layout roda em toda carga de página inteira.
+  // `requireOrgAccess` continua decidindo primeiro: se negar, o redirect dele
+  // rejeita o Promise.all e nada abaixo roda.
+  const [session, ws] = await Promise.all([
+    requireOrgAccess(slug),
+    getWorkspace(slug),
+  ]);
+  const [cadastro, theme, planCtx] = await Promise.all([
+    estadoDoCadastro(session.org),
+    // Tema white-label da org (cacheado por request via React cache()).
+    resolveTheme(session.org),
+    // O plano é resolvido UMA vez para toda a navegação (o gate por módulo em
+    // loadModule repete a checagem na página, mas ali é por request de rota).
+    resolvePlanContext(session.org),
+  ]);
 
   // PORTÃO DO CADASTRO — antes de qualquer coisa que custe consulta.
   //
@@ -35,14 +52,10 @@ export default async function EspacoLayout({
   //
   // A pergunta é respondida no banco, nunca pela sessão: o JWT foi assinado
   // antes da contratação e continuaria dizendo o que dizia.
-  const cadastro = await estadoDoCadastro(session.org);
   if (cadastro.pendente) redirect(ROTA_DA_ETAPA[cadastro.pendente]);
 
-  const ws = await getWorkspace(slug);
   if (!ws) notFound();
 
-  // Tema white-label da org (cacheado por request via React cache()).
-  const theme = await resolveTheme(session.org);
   const themeCss = themeToCss(theme);
 
   // Permissões efetivas (OWNER/ADMIN têm tudo). Fonte única do RBAC de
@@ -51,10 +64,6 @@ export default async function EspacoLayout({
     effectivePermissions(session.role, session.permissions),
   );
   const canViewDashboard = perms.has("dashboard.view");
-
-  // O plano é resolvido UMA vez para toda a navegação (o gate por módulo em
-  // loadModule repete a checagem na página, mas ali é por request de rota).
-  const planCtx = await resolvePlanContext(session.org);
 
   // Módulo sem permissão SOME (o perfil não pode resolver isso sozinho).
   // Módulo sem plano FICA, com cadeado: é vitrine de upgrade — esconder faria o

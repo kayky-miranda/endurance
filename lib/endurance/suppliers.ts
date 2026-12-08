@@ -157,24 +157,29 @@ export async function listSuppliers(
       : {}),
   };
 
-  const total = await prisma.supplier.count({ where });
-  const page = clampPage(opts.page, total);
-
-  const [list, kpiRows] = await Promise.all([
+  // Contagem, página pedida e KPIs numa onda só. A página só dependia do total
+  // para ser ajustada — refaz-se a consulta só se a pedida passar do fim.
+  const listar = (p: number) =>
     prisma.supplier.findMany({
       where,
       orderBy: { name: "asc" },
-      skip: (page - 1) * PAGE_SIZE,
+      skip: (p - 1) * PAGE_SIZE,
       take: PAGE_SIZE,
       include: {
         _count: { select: { orders: true, productLinks: true } },
       },
-    }),
+    });
+  const pedida = clampPage(opts.page, Number.MAX_SAFE_INTEGER);
+  const [total, listaPedida, kpiRows] = await Promise.all([
+    prisma.supplier.count({ where }),
+    listar(pedida),
     prisma.supplier.findMany({
       where: { organizationId: org },
       select: { status: true, leadTimeDays: true },
     }),
   ]);
+  const page = clampPage(opts.page, total);
+  const list = page === pedida ? listaPedida : await listar(page);
 
   const ativos = kpiRows.filter((s) => s.status === "ativo").length;
   const leadTimes = kpiRows.filter((s) => s.leadTimeDays > 0);

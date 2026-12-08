@@ -27,12 +27,23 @@ import { generatePricingAdvice } from "@/lib/endurance/pricing-advice";
  * linguagem natural, não a informação.
  */
 
-export async function salesInsightsAction(): Promise<
+export async function salesInsightsAction(opts?: {
+  /** Pedido explícito do usuário: chama a IA e gasta 1 crédito. */
+  ia?: boolean;
+}): Promise<
   { ok: true; insights: Insight[]; source: "ai" | "heuristic" } | { ok: false }
 > {
   const s = await getSession();
   if (!s) return { ok: false };
   const summary = await getSalesSummary(s.org, 30);
+
+  // Sem pedido explícito: análise automática, sem IA e sem crédito. Abrir a
+  // tela não pode gastar o saldo do cliente nem esperar a resposta do modelo.
+  if (!opts?.ia)
+    return {
+      ok: true,
+      ...(await generateSalesInsights(summary, { usarIa: false })),
+    };
 
   const out = await withAiCredit(s.org, "sales_insights", async () => {
     const r = await generateSalesInsights(summary);
@@ -49,12 +60,23 @@ export async function salesInsightsAction(): Promise<
   return { ok: true, ...fallback };
 }
 
-export async function stockAdviceAction(): Promise<
+export async function stockAdviceAction(opts?: {
+  /** Pedido explícito do usuário: chama a IA e gasta 1 crédito. */
+  ia?: boolean;
+}): Promise<
   { ok: true; text: string; source: "ai" | "heuristic" } | { ok: false }
 > {
   const s = await getSession();
   if (!s) return { ok: false };
   const alerts = await getStockAlerts(s.org, 14);
+
+  // Sem pedido explícito: análise automática, sem IA e sem crédito. Abrir a
+  // tela não pode gastar o saldo do cliente nem esperar a resposta do modelo.
+  if (!opts?.ia)
+    return {
+      ok: true,
+      ...(await generateStockAdvice(alerts, { usarIa: false })),
+    };
 
   const out = await withAiCredit(s.org, "stock_advice", async () => {
     const r = await generateStockAdvice(alerts);
@@ -70,12 +92,20 @@ export async function stockAdviceAction(): Promise<
   return { ok: true, ...fallback };
 }
 
-export async function crmCampaignsAction(): Promise<
+export async function crmCampaignsAction(opts?: {
+  /** Pedido explícito do usuário: chama a IA e gasta 1 crédito. */
+  ia?: boolean;
+}): Promise<
   { ok: true; campaigns: Insight[]; source: "ai" | "heuristic" } | { ok: false }
 > {
   const s = await getSession();
   if (!s) return { ok: false };
   const ci = await getCustomerInsights(s.org);
+
+  // Sem pedido explícito: análise automática, sem IA e sem crédito. Abrir a
+  // tela não pode gastar o saldo do cliente nem esperar a resposta do modelo.
+  if (!opts?.ia)
+    return { ok: true, ...(await generateCrmCampaigns(ci, { usarIa: false })) };
 
   const out = await withAiCredit(s.org, "crm_campaigns", async () => {
     const r = await generateCrmCampaigns(ci);
@@ -91,12 +121,20 @@ export async function crmCampaignsAction(): Promise<
   return { ok: true, ...fallback };
 }
 
-export async function pricingAdviceAction(): Promise<
+export async function pricingAdviceAction(opts?: {
+  /** Pedido explícito do usuário: chama a IA e gasta 1 crédito. */
+  ia?: boolean;
+}): Promise<
   { ok: true; tips: Insight[]; source: "ai" | "heuristic" } | { ok: false }
 > {
   const s = await getSession();
   if (!s) return { ok: false };
   const a = await getPricingAnalysis(s.org, 30);
+
+  // Sem pedido explícito: análise automática, sem IA e sem crédito. Abrir a
+  // tela não pode gastar o saldo do cliente nem esperar a resposta do modelo.
+  if (!opts?.ia)
+    return { ok: true, ...(await generatePricingAdvice(a, { usarIa: false })) };
 
   const out = await withAiCredit(s.org, "pricing_advice", async () => {
     const r = await generatePricingAdvice(a);

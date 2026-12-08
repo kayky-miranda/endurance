@@ -20,13 +20,30 @@ export async function suggestCrossSell(
   orgId: string,
   cartProductIds: string[],
 ): Promise<Suggestion[]> {
+  return (await sugerirComOrigem(orgId, cartProductIds)).suggestions;
+}
+
+/**
+ * Igual a `suggestCrossSell`, dizendo de onde veio a sugestão. Só a da IA
+ * custa crédito: a heurística por categoria é conta local. Antes o PDV cobrava
+ * o crédito sempre que havia sugestão — inclusive quando a IA falhava e a
+ * heurística respondia.
+ */
+export async function sugerirComOrigem(
+  orgId: string,
+  cartProductIds: string[],
+): Promise<{ suggestions: Suggestion[]; source: "ai" | "heuristic" }> {
+  // Só as colunas usadas: roda a cada mudança do carrinho, e o catálogo
+  // inteiro com todas as colunas pesava à toa.
   const products = await prisma.product.findMany({
     where: { organizationId: orgId },
+    select: { id: true, name: true, category: true, price: true, stock: true },
   });
   const inCart = new Set(cartProductIds);
   const cartProducts = products.filter((p) => inCart.has(p.id));
   const candidates = products.filter((p) => !inCart.has(p.id) && p.stock > 0);
-  if (cartProducts.length === 0 || candidates.length === 0) return [];
+  if (cartProducts.length === 0 || candidates.length === 0)
+    return { suggestions: [], source: "heuristic" };
 
   const apiKey = process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY;
   if (apiKey) {
@@ -86,7 +103,7 @@ export async function suggestCrossSell(
             }
             if (out.length >= 3) break;
           }
-          if (out.length) return out;
+          if (out.length) return { suggestions: out, source: "ai" };
           break;
         } catch (e) {
           if (isRetryableError(e)) continue;
@@ -102,10 +119,13 @@ export async function suggestCrossSell(
   const cats = new Set(cartProducts.map((p) => p.category).filter(Boolean));
   const diff = candidates.filter((c) => !cats.has(c.category));
   const pick = (diff.length ? diff : candidates).slice(0, 3);
-  return pick.map((p) => ({
-    id: p.id,
-    name: p.name,
-    price: money(p.price),
-    reason: "Leve também",
-  }));
+  return {
+    source: "heuristic",
+    suggestions: pick.map((p) => ({
+      id: p.id,
+      name: p.name,
+      price: money(p.price),
+      reason: "Leve também",
+    })),
+  };
 }

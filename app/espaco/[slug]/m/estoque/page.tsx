@@ -57,7 +57,9 @@ export default async function EstoquePage({
         }
       : {}),
   };
-  const [rows, total, agg] = session
+  // Lista, contagem, totais, locais e reposição numa onda só (antes, locais e
+  // reposição esperavam a lista terminar, e depois um ao outro).
+  const [rows, total, agg, locations, replen] = session
     ? await Promise.all([
         prisma.product.findMany({
           where,
@@ -71,8 +73,16 @@ export default async function EstoquePage({
           _count: true,
           _sum: { stock: true },
         }),
+        listLocations(session.org),
+        getReplenishment(session.org),
       ])
-    : [[], 0, { _count: 0, _sum: { stock: 0 } }];
+    : [
+        [],
+        0,
+        { _count: 0, _sum: { stock: 0 } },
+        [],
+        { items: [], totalCost: 0, needing: 0 },
+      ];
   const products: Product[] = rows.map((p) => ({
     id: p.id,
     name: p.name,
@@ -88,11 +98,7 @@ export default async function EstoquePage({
   const totalProdutos = agg._count;
 
   // Distribuição do estoque por local (só faz sentido com mais de um).
-  const locations = session ? await listLocations(session.org) : [];
   const multiLocal = locations.filter((l) => l.active).length > 1;
-  const replen = session
-    ? await getReplenishment(session.org)
-    : { items: [], totalCost: 0, needing: 0 };
 
   return (
     <div className="space-y-6">

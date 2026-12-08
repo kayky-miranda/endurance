@@ -7,6 +7,8 @@ import { GEMINI_MODELS, isRetryableError } from "./gemini";
 /** Sugestões de campanhas de fidelização/recompra (IA + heurística). */
 export async function generateCrmCampaigns(
   ci: CrmInsights,
+  /** `false` = só a análise automática (heurística): sem IA, sem custo. */
+  opts: { usarIa?: boolean } = {},
 ): Promise<{ campaigns: Insight[]; source: "ai" | "heuristic" }> {
   if (ci.total === 0)
     return {
@@ -23,7 +25,7 @@ export async function generateCrmCampaigns(
   const summary = `Base de clientes: ${ci.total} no total. Segmentos: ${ci.counts.ativo} ativos, ${ci.counts.em_risco} em risco (30-60d sem comprar), ${ci.counts.inativo} inativos (>60d), ${ci.counts.novo} sem compras. Ticket médio por cliente: R$${ci.ticketMedio}. Previstos para recompra agora: ${ci.dueCount}.`;
 
   const apiKey = process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY;
-  if (apiKey) {
+  if (apiKey && opts.usarIa !== false) {
     try {
       const ai = new GoogleGenAI({ apiKey });
       const schema = {

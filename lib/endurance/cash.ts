@@ -73,34 +73,32 @@ async function computeBreakdown(
   sessionId: string,
   openingAmount: number,
 ): Promise<CashBreakdown> {
-  const movements = await prisma.cashMovement.findMany({
-    where: { sessionId },
-  });
-  const suprimentos = round2(
-    movements
-      .filter((m) => m.type === "suprimento")
-      .reduce((a, m) => a + money(m.amount), 0),
-  );
-  const sangrias = round2(
-    movements
-      .filter((m) => m.type === "sangria")
-      .reduce((a, m) => a + money(m.amount), 0),
-  );
-
-  const sales = await prisma.sale.findMany({
-    where: { cashSessionId: sessionId },
-    include: { payments: true },
-  });
-  let cashSales = 0;
-  let salesTotal = 0;
-  for (const s of sales) {
-    salesTotal += money(s.total);
-    for (const p of s.payments) {
-      if (p.method === "dinheiro") cashSales += money(p.amount);
-    }
-  }
-  cashSales = round2(cashSales);
-  salesTotal = round2(salesTotal);
+  // Somas feitas NO BANCO e em paralelo. Antes: duas consultas em fila, e
+  // todas as vendas do turno com os pagamentos trazidas para a memória só para
+  // somar três números — com centenas de vendas por dia, centenas de linhas.
+  const [porTipo, vendas, dinheiro] = await Promise.all([
+    prisma.cashMovement.groupBy({
+      by: ["type"],
+      where: { sessionId },
+      _sum: { amount: true },
+    }),
+    prisma.sale.aggregate({
+      where: { cashSessionId: sessionId },
+      _sum: { total: true },
+      _count: true,
+    }),
+    prisma.salePayment.aggregate({
+      where: { method: "dinheiro", sale: { cashSessionId: sessionId } },
+      _sum: { amount: true },
+    }),
+  ]);
+  const somaDo = (tipo: string) =>
+    round2(money(porTipo.find((t) => t.type === tipo)?._sum.amount ?? 0));
+  const suprimentos = somaDo("suprimento");
+  const sangrias = somaDo("sangria");
+  const cashSales = round2(money(dinheiro._sum.amount ?? 0));
+  const salesTotal = round2(money(vendas._sum.total ?? 0));
+  const salesCount = vendas._count;
 
   const expected = round2(openingAmount + cashSales + suprimentos - sangrias);
   return {
@@ -110,7 +108,7 @@ async function computeBreakdown(
     sangrias,
     expected,
     salesTotal,
-    salesCount: sales.length,
+    salesCount,
   };
 }
 
@@ -121,24 +119,55 @@ export async function getCaixaOverview(
 ): Promise<CaixaOverview> {
   const isManager = role === "OWNER" || role === "ADMIN";
 
-  // Mapa de nomes de operadores da org (para exibir quem abriu cada caixa).
-  const users = await prisma.user.findMany({
-    where: { organizationId: org },
-    select: { id: true, name: true },
-  });
+  // 1ª onda: tudo que só depende da org — em PARALELO. Antes eram cinco
+  // consultas em fila (operadores → caixa aberto → outros caixas → histórico),
+  // e cada ida ao banco custa a distância até ele.
+  const [users, open, otherOpen, closed] = await Promise.all([
+    // Mapa de nomes de operadores da org (para exibir quem abriu cada caixa).
+    prisma.user.findMany({
+      where: { organizationId: org },
+      select: { id: true, name: true },
+    }),
+    getOpenSession(org, userId),
+    // Caixas de outros operadores ainda abertos (visível apenas para gestores).
+    isManager
+      ? prisma.cashSession.findMany({
+          where: {
+            organizationId: org,
+            status: "aberto",
+            userId: { not: userId },
+          },
+          orderBy: { openedAt: "desc" },
+        })
+      : Promise.resolve([]),
+    prisma.cashSession.findMany({
+      where: { organizationId: org, status: "fechado" },
+      orderBy: { closedAt: "desc" },
+      take: 15,
+    }),
+  ]);
   const nameById = new Map(users.map((u) => [u.id, u.name]));
 
-  const open = await getOpenSession(org, userId);
+  // 2ª onda: o que depende dos caixas abertos — também em paralelo, inclusive
+  // o resumo de cada caixa de outro operador (antes, um por vez: N+1).
+  const [openDetail, otherBreakdowns] = await Promise.all([
+    open
+      ? Promise.all([
+          computeBreakdown(open.id, money(open.openingAmount)),
+          prisma.cashMovement.findMany({
+            where: { sessionId: open.id },
+            orderBy: { createdAt: "desc" },
+          }),
+        ])
+      : Promise.resolve(null),
+    Promise.all(
+      otherOpen.map((o) => computeBreakdown(o.id, money(o.openingAmount))),
+    ),
+  ]);
+
   let openView: OpenSessionView | null = null;
-  if (open) {
-    const breakdown = await computeBreakdown(
-      open.id,
-      money(open.openingAmount),
-    );
-    const movements = await prisma.cashMovement.findMany({
-      where: { sessionId: open.id },
-      orderBy: { createdAt: "desc" },
-    });
+  if (open && openDetail) {
+    const [breakdown, movements] = openDetail;
     openView = {
       id: open.id,
       openedBy: open.userId ? (nameById.get(open.userId) ?? "—") : "—",
@@ -163,19 +192,10 @@ export async function getCaixaOverview(
     };
   }
 
-  // Caixas de outros operadores ainda abertos (visível apenas para gestores).
   const others: OtherOpenSession[] = [];
-  if (isManager) {
-    const otherOpen = await prisma.cashSession.findMany({
-      where: {
-        organizationId: org,
-        status: "aberto",
-        userId: { not: userId },
-      },
-      orderBy: { openedAt: "desc" },
-    });
-    for (const o of otherOpen) {
-      const b = await computeBreakdown(o.id, money(o.openingAmount));
+  {
+    for (const [i, o] of otherOpen.entries()) {
+      const b = otherBreakdowns[i];
       others.push({
         id: o.id,
         operator: o.userId ? (nameById.get(o.userId) ?? "—") : "—",
@@ -190,11 +210,6 @@ export async function getCaixaOverview(
     }
   }
 
-  const closed = await prisma.cashSession.findMany({
-    where: { organizationId: org, status: "fechado" },
-    orderBy: { closedAt: "desc" },
-    take: 15,
-  });
   const history: ClosedSessionRow[] = closed.map((s) => ({
     id: s.id,
     operator: s.userId ? (nameById.get(s.userId) ?? "—") : "—",

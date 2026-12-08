@@ -944,3 +944,28 @@ a convenção de gravação da agenda, que pede migração de dado).
 4. Não feito: chamada manual do `storage-check` — puxar o `CRON_SECRET` da
    Vercel foi bloqueado pelo controle de permissões. O cron roda sozinho no
    domingo 03:30 UTC.
+
+### 08/12 · Desempenho da navegação entre módulos ✅ (local) · produção aguarda deploy
+`vercel.json` (`regions: ["gru1"]`) · `lib/db.ts` (diagnóstico: `DB_QUERY_LOG`,
+`DB_LATENCIA_SIMULADA_MS`) · `app/espaco/[slug]/layout.tsx` · `m/module-kit.tsx` ·
+`lib/endurance/cash.ts` · `cashflow.ts` · `fiscal-service.ts` · `finance.ts` ·
+`stock-ledger.ts` · `suppliers.ts` · `crosssell.ts` · cinco geradores de IA e seus
+painéis/ações · `m/{nfce,estoque,relatorios}/page.tsx` · `instrumentation-client.ts` ·
+`lib/report-error.ts` · `playwright.perf.config.ts` · `tests/perf/navegacao.spec.ts` ·
+`scripts/verificar-agregados.mts` · D62
+
+Medido na build de produção, contra o staging, com a distância da produção
+simulada: navegação de 719 ms → 472 ms (média) só com código, 312 ms com a
+região `gru1`; mediana da 1ª visita 648 → 329 ms; LCP 904 → 352 ms; JS
+compartilhado 226 → 103 kB. Causas: função em Washington com banco em São
+Paulo (115 ms por consulta), consultas em fila e N+1, somas feitas na memória,
+IA chamada (e cobrada) ao abrir cinco telas, SDK do Sentry em todas as telas.
+
+Testado e desfeito: tirar os `loading.tsx` (navegação a 130 ms, mas o roteador
+travava Compras sem erro). Os ~300 ms restantes são o piso do React com
+skeleton — o servidor responde em ~30 ms.
+
+Testes: 1183 unitários (BRT e UTC), E2E 14/15 + varredura de rotas 27/27 em
+duas execuções isoladas, `verificar-agregados` 13/13 no código novo e no
+anterior. Com `DB_RLS=on` o cadastro falha — defeito pré-existente, registrado
+em B7.

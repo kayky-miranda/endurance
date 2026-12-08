@@ -57,8 +57,18 @@ describe("servidor: onRequestError", () => {
 describe("navegador: instrumentation-client", () => {
   it("exporta onRouterTransitionStart — navegação do App Router", () => {
     const s = ler("instrumentation-client.ts");
-    expect(s).toMatch(/export\s+const\s+onRouterTransitionStart/);
+    expect(s).toMatch(/export\s+(const|function)\s+onRouterTransitionStart/);
     expect(s).toMatch(/captureRouterTransitionStart/);
+  });
+
+  it("o SDK NÃO entra estático no pacote do navegador (desempenho)", () => {
+    // Import estático punha ~130 kB comprimidos (SDK + Replay) em TODAS as
+    // telas, mesmo sem DSN. O SDK só pode chegar por import dinâmico, sob DSN.
+    for (const arq of ["instrumentation-client.ts", "lib/report-error.ts"]) {
+      const s = ler(arq);
+      expect(s).not.toMatch(/^import\s+\*\s+as\s+Sentry\s+from\s+"@sentry\/nextjs"/m);
+      expect(s).toMatch(/import\("@sentry\/nextjs"\)/);
+    }
   });
 
   it("captureRouterTransitionStart existe no entry do NAVEGADOR", () => {

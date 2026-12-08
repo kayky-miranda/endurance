@@ -6,6 +6,8 @@ import { GEMINI_MODELS, isRetryableError } from "./gemini";
 /** Recomendação em linguagem natural sobre reposição (IA + heurística). */
 export async function generateStockAdvice(
   alerts: StockAlert[],
+  /** `false` = só a análise automática (heurística): sem IA, sem custo. */
+  opts: { usarIa?: boolean } = {},
 ): Promise<{ text: string; source: "ai" | "heuristic" }> {
   if (alerts.length === 0)
     return {
@@ -23,7 +25,7 @@ export async function generateStockAdvice(
     .join("; ");
 
   const apiKey = process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY;
-  if (apiKey) {
+  if (apiKey && opts.usarIa !== false) {
     try {
       const ai = new GoogleGenAI({ apiKey });
       const sys = `Você é um analista de estoque de varejo. Dada a lista de produtos em risco de ruptura, escreva uma recomendação curta (2 a 3 frases, em português do Brasil) priorizando o que repor primeiro e por quê, citando os prazos. Direto e prático, sem listar tudo — destaque os mais urgentes.`;

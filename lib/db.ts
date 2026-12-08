@@ -52,6 +52,23 @@ function urlRestrita(): string {
   return u;
 }
 
+/**
+ * Diagnóstico de desempenho: `DB_LATENCIA_SIMULADA_MS=110` faz cada consulta
+ * esperar esse tempo antes de rodar — reproduz, numa máquina perto do banco, a
+ * distância que a produção paga (função em Washington, banco em São Paulo:
+ * ~115 ms por ida e volta). Serve para medir antes/depois no regime real.
+ * Sem a variável (o normal, e sempre na Vercel), não existe.
+ */
+const latenciaSimulada = Number(process.env.DB_LATENCIA_SIMULADA_MS ?? 0);
+const comLatenciaSimulada = Prisma.defineExtension({
+  query: {
+    async $allOperations({ args, query }) {
+      await new Promise((r) => setTimeout(r, latenciaSimulada));
+      return query(args);
+    },
+  },
+});
+
 /** Extensão do soft-delete, compartilhada pelo client do app e pelo do dono. */
 const softDelete = Prisma.defineExtension({
   query: {
@@ -77,11 +94,40 @@ const softDelete = Prisma.defineExtension({
   },
 });
 
+/**
+ * Diagnóstico de desempenho: `DB_QUERY_LOG=1` imprime cada consulta com a
+ * duração, para contar quantas um request faz e quantas vêm em sequência.
+ * Desligado (o normal), não registra nada e não custa nada.
+ */
+const logDeConsultas = process.env.DB_QUERY_LOG === "1";
+
+function comLogDeConsultas(c: PrismaClient): PrismaClient {
+  if (logDeConsultas)
+    (
+      c as unknown as {
+        $on: (e: string, cb: (q: Prisma.QueryEvent) => void) => void;
+      }
+    ).$on("query", (q) =>
+      console.log(
+        `[db] ${q.duration}ms ${q.query.replace(/s+/g, " ").slice(0, 140)}`,
+      ),
+    );
+  return c;
+}
+
 function makeClient() {
-  const base = rlsLigado
-    ? new PrismaClient({ datasources: { db: { url: urlRestrita() } } })
-    : new PrismaClient();
-  const comSoftDelete = base.$extends(softDelete);
+  const log = logDeConsultas
+    ? [{ emit: "event" as const, level: "query" as const }]
+    : undefined;
+  const base = comLogDeConsultas(
+    rlsLigado
+      ? new PrismaClient({ datasources: { db: { url: urlRestrita() } }, log })
+      : new PrismaClient({ log }),
+  );
+  const comSoftDelete =
+    latenciaSimulada > 0
+      ? base.$extends(comLatenciaSimulada).$extends(softDelete)
+      : base.$extends(softDelete);
 
   if (!rlsLigado) return comSoftDelete;
 
@@ -169,9 +215,9 @@ function makeClient() {
 
         return base.$transaction(async (tx) => {
           await tx.$executeRawUnsafe(SQL_SET_ESCOPO, escopo.orgId);
-          const chamar = (tx as unknown as Record<string, (a: unknown) => unknown>)[
-            operation
-          ];
+          const chamar = (
+            tx as unknown as Record<string, (a: unknown) => unknown>
+          )[operation];
           if (!chamar) return query(args);
           return chamar.call(tx, args);
         });

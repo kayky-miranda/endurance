@@ -418,23 +418,28 @@ export async function listStockMovements(
       : {}),
   };
 
-  const total = await prisma.stockMovement.count({ where });
-  const page = clampPage(opts.page, total);
-
-  const [list, allTypes] = await Promise.all([
+  // Contagem, página pedida e resumo por tipo numa onda só; refaz a lista só
+  // se a página pedida passar do fim (antes: contagem e lista em fila).
+  const listar = (p: number) =>
     prisma.stockMovement.findMany({
       where,
       orderBy: { createdAt: "desc" },
-      skip: (page - 1) * PAGE_SIZE,
+      skip: (p - 1) * PAGE_SIZE,
       take: PAGE_SIZE,
       include: { product: { select: { name: true } } },
-    }),
+    });
+  const pedida = clampPage(opts.page, Number.MAX_SAFE_INTEGER);
+  const [total, listaPedida, allTypes] = await Promise.all([
+    prisma.stockMovement.count({ where }),
+    listar(pedida),
     prisma.stockMovement.groupBy({
       by: ["type"],
       where: { organizationId: org },
       _count: { _all: true },
     }),
   ]);
+  const page = clampPage(opts.page, total);
+  const list = page === pedida ? listaPedida : await listar(page);
 
   const countOf = (t: string) =>
     allTypes.find((g) => g.type === t)?._count._all ?? 0;

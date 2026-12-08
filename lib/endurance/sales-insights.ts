@@ -24,6 +24,8 @@ function brl(n: number) {
 /** Gera insights gerenciais a partir do resumo de vendas (IA + heurística). */
 export async function generateSalesInsights(
   s: SalesSummary,
+  /** `false` = só a análise automática (heurística): sem IA, sem custo. */
+  opts: { usarIa?: boolean } = {},
 ): Promise<{ insights: Insight[]; source: "ai" | "heuristic" }> {
   if (s.vendas === 0) {
     return {
@@ -47,7 +49,7 @@ export async function generateSalesInsights(
 - Vendedores: ${s.vendedores.map((v) => `${v.name} ${brl(v.total)}`).join("; ") || "—"}`;
 
   const apiKey = process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY;
-  if (apiKey) {
+  if (apiKey && opts.usarIa !== false) {
     try {
       const ai = new GoogleGenAI({ apiKey });
       const schema = {

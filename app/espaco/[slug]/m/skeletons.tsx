@@ -76,7 +76,7 @@ export function ListModuleSkeleton({
   toolbar?: boolean;
 }) {
   return (
-    <div className="animate-pulse space-y-6">
+    <div aria-busy="true" aria-label="Carregando" className="animate-pulse space-y-6">
       <HeaderBlock />
       {kpis > 0 && <KpiRow count={kpis} />}
       <TableBlock rows={rows} toolbar={toolbar} />
@@ -87,7 +87,7 @@ export function ListModuleSkeleton({
 /** Painel analítico: KPIs + blocos de gráfico. */
 export function DashboardModuleSkeleton() {
   return (
-    <div className="animate-pulse space-y-6">
+    <div aria-busy="true" aria-label="Carregando" className="animate-pulse space-y-6">
       <HeaderBlock />
       <KpiRow count={4} />
       <div className="grid gap-4 lg:grid-cols-2">
@@ -102,7 +102,7 @@ export function DashboardModuleSkeleton() {
 /** Formulário/painel de ação no topo + lista abaixo. */
 export function FormModuleSkeleton({ rows = 6 }: { rows?: number }) {
   return (
-    <div className="animate-pulse space-y-6">
+    <div aria-busy="true" aria-label="Carregando" className="animate-pulse space-y-6">
       <HeaderBlock />
       <div className={`p-5 ${CARD}`}>
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -120,7 +120,7 @@ export function FormModuleSkeleton({ rows = 6 }: { rows?: number }) {
 /** PDV: catálogo à esquerda, carrinho à direita. */
 export function PdvSkeleton() {
   return (
-    <div className="animate-pulse space-y-4">
+    <div aria-busy="true" aria-label="Carregando" className="animate-pulse space-y-4">
       <HeaderBlock />
       <div className="grid gap-4 lg:grid-cols-[1fr_380px]">
         <div className="space-y-3">
@@ -140,7 +140,7 @@ export function PdvSkeleton() {
 /** Cartões (marketing, notificações, integrações). */
 export function CardsModuleSkeleton({ count = 6 }: { count?: number }) {
   return (
-    <div className="animate-pulse space-y-6">
+    <div aria-busy="true" aria-label="Carregando" className="animate-pulse space-y-6">
       <HeaderBlock />
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {Array.from({ length: count }).map((_, i) => (

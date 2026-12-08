@@ -10,6 +10,8 @@ const brl = (n: number) =>
 /** Sugestões de preço/promoção a partir da análise de margem (IA + heurística). */
 export async function generatePricingAdvice(
   a: PricingAnalysis,
+  /** `false` = só a análise automática (heurística): sem IA, sem custo. */
+  opts: { usarIa?: boolean } = {},
 ): Promise<{ tips: Insight[]; source: "ai" | "heuristic" }> {
   if (a.rows.length === 0)
     return {
@@ -32,7 +34,7 @@ export async function generatePricingAdvice(
     .join("; ");
 
   const apiKey = process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY;
-  if (apiKey) {
+  if (apiKey && opts.usarIa !== false) {
     try {
       const ai = new GoogleGenAI({ apiKey });
       const schema = {

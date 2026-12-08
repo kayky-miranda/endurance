@@ -1,7 +1,7 @@
 /** Skeleton do espaço — imita o layout padrão (header + KPIs + painel). */
 export default function EspacoLoading() {
   return (
-    <div className="animate-pulse space-y-6">
+    <div aria-busy="true" aria-label="Carregando" className="animate-pulse space-y-6">
       <div className="space-y-2">
         <div className="h-7 w-56 rounded-lg bg-slate-200 dark:bg-ink-800" />
         <div className="h-4 w-80 rounded-lg bg-slate-100 dark:bg-ink-800/60" />

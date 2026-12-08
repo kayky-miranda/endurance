@@ -10,7 +10,7 @@ import {
   ProductSchema,
   firstError,
 } from "@/lib/validation";
-import { suggestCrossSell, type Suggestion } from "@/lib/endurance/crosssell";
+import { sugerirComOrigem, type Suggestion } from "@/lib/endurance/crosssell";
 import { getOpenSession } from "@/lib/endurance/cash";
 import { resolveUserLocation } from "@/lib/endurance/locations";
 import { logActivity } from "@/lib/endurance/activity-log";
@@ -370,9 +370,14 @@ export async function suggestCrossSellAction(
   if (!s) return { ok: false };
   const ids = (cartProductIds ?? []).filter((x) => typeof x === "string");
   const out = await withAiCredit(s.org, "crosssell", async () => {
-    const r = await suggestCrossSell(s.org, ids);
-    // A heurística por categoria é local e não custa chamada ao modelo.
-    return { value: r, delivered: r.length > 0, fallback: false };
+    const r = await sugerirComOrigem(s.org, ids);
+    // Só cobra o que a IA entregou. A heurística por categoria é conta local:
+    // antes, se a IA falhava e a heurística respondia, o crédito era cobrado.
+    return {
+      value: r.suggestions,
+      delivered: r.source === "ai" && r.suggestions.length > 0,
+      fallback: r.source !== "ai",
+    };
   });
   // Sem crédito, o caixa segue funcionando sem sugestão — nunca trava a venda.
   const suggestions = out.ok ? out.value : [];

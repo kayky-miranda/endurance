@@ -47,10 +47,13 @@ export default async function RelatoriosPage({
     !hasPermission(session.role, session.permissions, "sales.view_all")
       ? session.sub
       : null;
-  const summary = session
-    ? await getSalesSummary(session.org, days, scopedSeller)
-    : null;
-  const cashflow = session ? await getCashflow(session.org, days) : null;
+  // Independentes: em paralelo (eram duas esperas em fila).
+  const [summary, cashflow] = session
+    ? await Promise.all([
+        getSalesSummary(session.org, days, scopedSeller),
+        getCashflow(session.org, days),
+      ])
+    : [null, null];
 
   return (
     <div className="space-y-6">

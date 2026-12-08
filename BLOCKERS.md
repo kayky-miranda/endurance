@@ -339,6 +339,18 @@ Com `DB_RLS=on`, fecharia **nenhum** ciclo, sem erro. Agora usa `prismaAdmin` +
 `comEscopo` + `orgTx`, e foi provado pelo papel restrito no staging (D54). Os
 outros crons já usavam `prismaAdmin`.
 
+**🔴 Achado em 08/12 — o CADASTRO não funciona com o RLS ligado.** Rodando a
+suíte E2E com `DB_RLS=on` no staging, os 6 fluxos testados param no mesmo
+ponto: a etapa de plano/cartão do cadastro (`tests/e2e/helpers.ts:93`). O
+log do servidor mostra também `new row violates row-level security policy
+for table "AiUsage"` — a telemetria de IA grava fora do escopo da empresa.
+Conferido no código ANTERIOR às otimizações de 08/12 (mesma falha, mesma
+linha): é defeito pré-existente, não regressão. **Consequência: ligar
+`DB_RLS=on` em produção hoje quebraria o cadastro de clientes novos.** Antes
+da virada, investigar o caminho do cadastro sob o papel restrito e o
+`recordAiUsage` (provavelmente fora de `comEscopo`), e rodar a suíte E2E
+inteira com `DB_RLS=on` até passar.
+
 **Varredura completa das entradas sem sessão (08/12):** mais dois achados,
 corrigidos e provados pelo papel restrito no staging — o webhook do PIX
 (todo PIX pago virava "cobrança ausente") e o do WhatsApp (status de entrega

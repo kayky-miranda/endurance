@@ -624,51 +624,60 @@ export async function getNfceOverview(
   org: string,
   rawPage = 1,
 ): Promise<NfceOverview> {
-  const config = await getFiscalConfigView(org);
-
   // Mês e dia de Brasília como instantes reais (T5): dataEmissao é carimbo
   // de instante, e o servidor de produção roda em UTC.
   const startMonth = inicioDoMesReal();
   const startDay = inicioDoDiaReal();
 
+  // UMA onda: configuração, KPIs e a página pedida da lista. Antes eram três
+  // em fila (config → KPIs → lista). A lista só esperava o total para ajustar
+  // a página; refazer a consulta só vale no caso raro de a página pedida
+  // passar do fim.
+  const listar = (p: number) =>
+    prisma.sale.findMany({
+      where: { organizationId: org },
+      orderBy: { createdAt: "desc" },
+      skip: (p - 1) * PAGE_SIZE,
+      take: PAGE_SIZE,
+      include: { fiscalDoc: true, customer: true },
+    });
+  const pedida = clampPage(rawPage, Number.MAX_SAFE_INTEGER);
+
   // KPIs agregados no banco (contagens/somas globais, não da página atual).
-  const [salesTotal, mes, emitidasHoje, pendentes] = await Promise.all([
-    prisma.sale.count({ where: { organizationId: org } }),
-    prisma.fiscalDocument.aggregate({
-      where: {
-        organizationId: org,
-        status: "autorizada",
-        dataEmissao: { gte: startMonth },
-      },
-      _count: true,
-      _sum: { valorTotal: true },
-    }),
-    prisma.fiscalDocument.count({
-      where: {
-        organizationId: org,
-        status: "autorizada",
-        dataEmissao: { gte: startDay },
-      },
-    }),
-    prisma.sale.count({
-      where: {
-        organizationId: org,
-        OR: [
-          { fiscalDoc: { is: null } },
-          { fiscalDoc: { status: "cancelada" } },
-        ],
-      },
-    }),
-  ]);
+  const [config, salesTotal, mes, emitidasHoje, pendentes, salesPedida] =
+    await Promise.all([
+      getFiscalConfigView(org),
+      prisma.sale.count({ where: { organizationId: org } }),
+      prisma.fiscalDocument.aggregate({
+        where: {
+          organizationId: org,
+          status: "autorizada",
+          dataEmissao: { gte: startMonth },
+        },
+        _count: true,
+        _sum: { valorTotal: true },
+      }),
+      prisma.fiscalDocument.count({
+        where: {
+          organizationId: org,
+          status: "autorizada",
+          dataEmissao: { gte: startDay },
+        },
+      }),
+      prisma.sale.count({
+        where: {
+          organizationId: org,
+          OR: [
+            { fiscalDoc: { is: null } },
+            { fiscalDoc: { status: "cancelada" } },
+          ],
+        },
+      }),
+      listar(pedida),
+    ]);
 
   const page = clampPage(rawPage, salesTotal);
-  const sales = await prisma.sale.findMany({
-    where: { organizationId: org },
-    orderBy: { createdAt: "desc" },
-    skip: (page - 1) * PAGE_SIZE,
-    take: PAGE_SIZE,
-    include: { fiscalDoc: true, customer: true },
-  });
+  const sales = page === pedida ? salesPedida : await listar(page);
 
   const rows: NfceRow[] = sales.map((s) => {
     const d = s.fiscalDoc;

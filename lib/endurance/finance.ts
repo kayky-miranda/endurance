@@ -174,44 +174,6 @@ export async function getFinanceOverview(
   const today = hojeNaAgenda();
   const startMonth = inicioDoMesReal();
 
-  // KPIs agregados no banco — nada de carregar todos os lançamentos.
-  const [pendentes, pagosMes, vencidos, receberTotal, pagarTotal] =
-    await Promise.all([
-      prisma.financialEntry.groupBy({
-        by: ["kind"],
-        where: { organizationId: org, status: "pendente" },
-        _sum: { amount: true },
-      }),
-      prisma.financialEntry.groupBy({
-        by: ["kind"],
-        where: {
-          organizationId: org,
-          status: "pago",
-          paidAt: { gte: startMonth },
-        },
-        _sum: { amount: true },
-      }),
-      prisma.financialEntry.count({
-        where: {
-          organizationId: org,
-          status: "pendente",
-          dueDate: { lt: today },
-        },
-      }),
-      prisma.financialEntry.count({
-        where: { organizationId: org, kind: "receber" },
-      }),
-      prisma.financialEntry.count({
-        where: { organizationId: org, kind: "pagar" },
-      }),
-    ]);
-  const sumOf = (rows: typeof pendentes, kind: string) =>
-    money(rows.find((r) => r.kind === kind)?._sum.amount);
-  const aReceber = sumOf(pendentes, "receber");
-  const aPagar = sumOf(pendentes, "pagar");
-
-  const receberPage = clampPage(pages.receber, receberTotal);
-  const pagarPage = clampPage(pages.pagar, pagarTotal);
   // Ordenação escolhida pelo usuário; sem ela, pendentes primeiro por
   // vencimento (o que precisa de ação aparece no topo).
   const sortField = FINANCE_SORT_FIELDS.includes(
@@ -230,9 +192,63 @@ export async function getFinanceOverview(
       skip: (page - 1) * PAGE_SIZE,
       take: PAGE_SIZE,
     });
+  // KPIs agregados no banco — nada de carregar todos os lançamentos.
+  // Uma onda só: KPIs, contagens e as páginas pedidas das duas listas. As
+  // listas só esperavam as contagens para ajustar a página — refaz-se a
+  // consulta só se a pedida passar do fim (antes: duas ondas em fila).
+  const pedidaReceber = clampPage(pages.receber, Number.MAX_SAFE_INTEGER);
+  const pedidaPagar = clampPage(pages.pagar, Number.MAX_SAFE_INTEGER);
+  const [
+    pendentes,
+    pagosMes,
+    vencidos,
+    receberTotal,
+    pagarTotal,
+    receberPedida,
+    pagarPedida,
+  ] = await Promise.all([
+    prisma.financialEntry.groupBy({
+      by: ["kind"],
+      where: { organizationId: org, status: "pendente" },
+      _sum: { amount: true },
+    }),
+    prisma.financialEntry.groupBy({
+      by: ["kind"],
+      where: {
+        organizationId: org,
+        status: "pago",
+        paidAt: { gte: startMonth },
+      },
+      _sum: { amount: true },
+    }),
+    prisma.financialEntry.count({
+      where: {
+        organizationId: org,
+        status: "pendente",
+        dueDate: { lt: today },
+      },
+    }),
+    prisma.financialEntry.count({
+      where: { organizationId: org, kind: "receber" },
+    }),
+    prisma.financialEntry.count({
+      where: { organizationId: org, kind: "pagar" },
+    }),
+    list("receber", pedidaReceber),
+    list("pagar", pedidaPagar),
+  ]);
+  const sumOf = (rows: typeof pendentes, kind: string) =>
+    money(rows.find((r) => r.kind === kind)?._sum.amount);
+  const aReceber = sumOf(pendentes, "receber");
+  const aPagar = sumOf(pendentes, "pagar");
+
+  const receberPage = clampPage(pages.receber, receberTotal);
+  const pagarPage = clampPage(pages.pagar, pagarTotal);
   const [receberRows, pagarRows] = await Promise.all([
-    list("receber", receberPage),
-    list("pagar", pagarPage),
+    receberPage === pedidaReceber
+      ? receberPedida
+      : list("receber", receberPage),
+    pagarPage === pedidaPagar ? pagarPedida : list("pagar", pagarPage),
   ]);
 
   return {

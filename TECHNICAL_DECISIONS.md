@@ -1468,3 +1468,59 @@ própria (BLOCKERS T5), não de remendo por tela.
 (teste "clínica: atendimento concluído gera o recibo") — lista vazia antes,
 atendimento de R$ 150,00 concluído, aparece no módulo, o documento sai com
 "cento e cinquenta reais", serviço, paciente e profissional.
+
+---
+
+## D62 · Navegação entre módulos: a distância até o banco, consultas em fila e IA na abertura
+
+**Como foi medido.** \`playwright.perf.config.ts\` + \`tests/perf/navegacao.spec.ts\`:
+build de produção (\`next start\`) contra o staging, cadastro pela interface,
+10 módulos clicados no menu, duas voltas; o tempo é medido DENTRO do navegador
+(do clique até a tela nova sem área carregando). \`DB_QUERY_LOG=1\` conta as
+consultas; \`DB_LATENCIA_SIMULADA_MS\` reproduz a distância da produção.
+Cenários: A = código anterior com +100 ms por consulta (a produção de hoje:
+função em Washington, banco em São Paulo, 115 ms medidos por ida e volta);
+B = código novo, mesma latência; C = código novo sem latência extra (função
+em São Paulo, \`gru1\`).
+
+| | A (antes) | B (código) | C (código + região) |
+|---|---|---|---|
+| 1ª visita — média | 719 ms | 472 ms | **312 ms** |
+| 1ª visita — mediana | 648 ms | 329 ms | 327 ms |
+| volta — mediana | 661 ms | 333 ms | 326 ms |
+| LCP da carga inteira | 904 ms | 688 ms | **352 ms** |
+| JS compartilhado | 226 kB | 103 kB | 103 kB |
+
+**Causas e o que foi feito.**
+1. **Região.** \`x-vercel-id: gru1::iad1\` — a borda em São Paulo, a função em
+   Washington, o banco em São Paulo: 115 ms por consulta. \`vercel.json\` passa a
+   fixar \`regions: ["gru1"]\`. É a maior parte do ganho em produção (C).
+2. **Consultas em fila.** \`loadModule\` (empresa → módulos → sessão), o layout do
+   espaço (cinco esperas), Caixa (cinco em fila + um por caixa aberto: N+1),
+   NFC-e (três blocos em fila, a lista esperando a contagem), Estoque,
+   Relatórios, Financeiro, Fornecedores e Movimentações viraram uma ou duas
+   ondas de \`Promise.all\`. Listas paginadas buscam a página pedida junto da
+   contagem e só refazem se a página passar do fim.
+3. **Somas feitas na memória.** O resumo do caixa trazia todas as vendas do
+   turno com pagamentos; a DRE trazia todas as vendas do período com itens e o
+   catálogo inteiro. Agora \`aggregate\`/\`groupBy\` e um \`SUM\` em SQL.
+   \`scripts/verificar-agregados.mts\` confere os números contra o código
+   anterior: 13/13 iguais nos dois.
+4. **IA na abertura da tela.** Estoque, CRM, Relatórios, Precificação e
+   Relatórios da clínica chamavam a IA em \`useEffect\` a CADA visita — gastando
+   1 crédito do cliente e esperando o Gemini. Agora abrem com a análise
+   automática (heurística, sem custo) e a IA só sob clique ("Analisar com IA ·
+   1 crédito"). E o PDV cobrava crédito da sugestão mesmo quando a IA falhava e
+   a heurística respondia — corrigido (\`sugerirComOrigem\`).
+5. **SDK do Sentry no pacote de todas as telas.** ~130 kB comprimidos (com o
+   Replay) baixados em cada carga, inerte sem DSN (o caso da produção). Import
+   dinâmico só com DSN: 226 kB → 103 kB compartilhados.
+
+**O que foi testado e DESFEITO.** O \`loading.tsx\` impõe um piso: com o
+skeleton na tela, o React só revela o conteúdo 300 ms depois
+(\`globalMostRecentFallbackTime + 300\`, no react-dom). Sem os \`loading.tsx\` a
+navegação caiu para 130 ms — mas o roteador passou a travar a transição em
+Compras (sempre) e em NFC-e (às vezes), sem erro, com o payload RSC íntegro.
+Navegação que pode congelar em silêncio não vai para produção: os 54
+\`loading.tsx\` voltaram. Os 300 ms do C são esse piso, não o servidor (28 ms
+de média).

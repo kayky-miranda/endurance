@@ -46,11 +46,12 @@ export async function loadModule(
   slug: string,
   moduleId: string,
 ): Promise<ModuleContext> {
-  const ws = await getWorkspace(slug);
+  // Em paralelo: a empresa (2 consultas) e a sessão (1) não dependem uma da
+  // outra. Em fila eram 3 idas ao banco antes de qualquer dado do módulo.
+  const [ws, session] = await Promise.all([getWorkspace(slug), getSession()]);
   if (!ws) notFound();
   const mod = ws.modules.find((m) => m.id === moduleId);
   if (!mod) notFound();
-  const session = await getSession();
   const denied = Boolean(
     session && !canAccessModule(session.role, session.permissions, moduleId),
   );

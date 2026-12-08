@@ -34,11 +34,15 @@ export default async function NfcePage({
   const { mod, session, denied } = await loadModule(slug, "nfce");
   if (denied) return <DeniedModule slug={slug} mod={mod} />;
 
-  const data = session
-    ? await getNfceOverview(session.org, parsePage(sp.pagina))
-    : null;
-  const imported = session ? await getImportedInvoices(session.org) : [];
-  const readiness = session ? await getFiscalReadiness(session.org) : null;
+  // Os três blocos são independentes: em paralelo, não em fila (eram três
+  // esperas seguidas, cada uma com suas idas ao banco).
+  const [data, imported, readiness] = session
+    ? await Promise.all([
+        getNfceOverview(session.org, parsePage(sp.pagina)),
+        getImportedInvoices(session.org),
+        getFiscalReadiness(session.org),
+      ])
+    : [null, [], null];
 
   return (
     <div className="space-y-6">

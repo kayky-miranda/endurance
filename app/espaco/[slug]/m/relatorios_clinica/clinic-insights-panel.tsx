@@ -36,9 +36,11 @@ export default function ClinicInsightsPanel({ days }: { days: number }) {
   const [source, setSource] = useState<"ai" | "heuristic" | null>(null);
   const [loading, setLoading] = useState(true);
 
-  async function load(d: number) {
+  async function load(d: number, ia = false) {
     setLoading(true);
-    const res = await clinicInsightsAction(d === 30 ? undefined : String(d));
+    const res = await clinicInsightsAction(d === 30 ? undefined : String(d), {
+      ia,
+    });
     if (res.ok) {
       setInsights(res.insights);
       setSource(res.source);
@@ -63,18 +65,28 @@ export default function ClinicInsightsPanel({ days }: { days: number }) {
             </span>
           )}
         </h2>
-        <button
-          onClick={() => load(days)}
-          disabled={loading}
-          className="grid h-8 w-8 place-items-center rounded-lg text-slate-400 transition hover:text-brand-500 disabled:opacity-40"
-          title="Recarregar insights"
-        >
-          {loading ? (
-            <Loader2 className="h-4 w-4 animate-spin" />
-          ) : (
-            <RefreshCw className="h-4 w-4" />
-          )}
-        </button>
+        <div className="flex items-center gap-1.5">
+          <button
+            onClick={() => load(days, true)}
+            disabled={loading}
+            title="Gera a análise com IA — usa 1 crédito de IA"
+            className="inline-flex items-center gap-1 rounded-lg border border-brand-500/40 px-2.5 py-1 text-xs font-medium text-brand-600 transition hover:bg-brand-500/10 disabled:opacity-40 dark:text-brand-300"
+          >
+            <Sparkles className="h-3.5 w-3.5" /> Analisar com IA · 1 crédito
+          </button>
+          <button
+            onClick={() => load(days)}
+            disabled={loading}
+            className="grid h-8 w-8 place-items-center rounded-lg text-slate-400 transition hover:text-brand-500 disabled:opacity-40"
+            title="Recarregar insights"
+          >
+            {loading ? (
+              <Loader2 className="h-4 w-4 animate-spin" />
+            ) : (
+              <RefreshCw className="h-4 w-4" />
+            )}
+          </button>
+        </div>
       </div>
 
       {loading && insights.length === 0 ? (

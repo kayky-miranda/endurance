@@ -16,13 +16,14 @@
  * servidor vai para o log do Vercel e no navegador do cliente vai para lugar
  * nenhum.
  *
- * `Sentry.captureException` é seguro de chamar sem DSN: fica inerte. Por isso
- * esta função não pergunta se o Sentry está configurado — chamar sempre é mais
- * barato que manter um `if` que alguém vai esquecer de atualizar quando a
- * credencial chegar.
+ * Sem DSN não há para onde reportar: o SDK nem é baixado (ver abaixo). Com
+ * DSN, o reporte vai assim que o SDK termina de carregar.
  */
 
-import * as Sentry from "@sentry/nextjs";
+// Import DINÂMICO e só com DSN: o estático punha o SDK inteiro no pacote de
+// todas as telas (ver instrumentation-client.ts). Sem DSN o Sentry seria
+// inerte de qualquer forma — agora ele simplesmente não é baixado.
+const dsn = process.env.NEXT_PUBLIC_SENTRY_DSN;
 
 /**
  * @param origem  de onde veio, no formato `error-boundary:<escopo>` — é o que
@@ -37,11 +38,14 @@ export function reportarErro(
   // desenvolvimento é a única coisa que existe.
   console.error(`[${origem}]`, error);
 
-  Sentry.captureException(error, {
-    tags: { origem },
-    // O digest é o que o cliente lê na tela ("Código: abc123") e o único
-    // identificador que ele consegue repetir no suporte. Sem ele no painel,
-    // ligar o relato à falha é impossível.
-    extra: error.digest ? { digest: error.digest } : undefined,
-  });
+  if (!dsn) return;
+  void import("@sentry/nextjs").then((Sentry) =>
+    Sentry.captureException(error, {
+      tags: { origem },
+      // O digest é o que o cliente lê na tela ("Código: abc123") e o único
+      // identificador que ele consegue repetir no suporte. Sem ele no painel,
+      // ligar o relato à falha é impossível.
+      extra: error.digest ? { digest: error.digest } : undefined,
+    }),
+  );
 }
