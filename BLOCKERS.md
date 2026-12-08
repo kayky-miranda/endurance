@@ -51,6 +51,23 @@ apresentada como real é problema fiscal do cliente.
 painel do Focus, trocar o token de homologação pelo de produção, definir as duas
 variáveis. Roteiro pronto em artefato (primeira emissão real).
 
+**Atualização 2026-12-07:** plano do Focus contratado. `FOCUS_NFE_TOKEN_HOMOLOGACAO`
+e `FOCUS_NFE_TOKEN_PRODUCAO` estão no `.env` local e foram validados (cada um
+aceito só no próprio servidor). Uma NFC-e de homologação enviada pelo adapter
+real chegou ao Focus e voltou "CNPJ do emitente não autorizado" — esperado,
+porque nenhum espaço tem os dados de uma empresa real. O mesmo teste achou o
+horário de emissão 3 h no futuro (UTC rotulado como -03:00), que a SEFAZ recusa
+com a rejeição 703; corrigido em `fiscal-datetime.ts`.
+
+O dono do projeto não tem empresa emissora própria, e o Focus exige certificado
+A1 até em homologação. **Decisão: a primeira nota autorizada sai com o primeiro
+cliente real.** Roteiro: (1) o cliente preenche a aba Fiscal (CNPJ, IE, regime,
+CSC de homologação) e envia o certificado A1 pelo app; (2) primeira NFC-e em
+homologação numa venda de baixo valor; (3) se vier autorizada, o cliente gera o
+CSC de produção e troca o ambiente, e só então `FOCUS_NFE_ALLOW_PRODUCTION=true`
+na Vercel. A primeira nota real é feita pelo cliente, numa venda de verdade.
+Os tokens ainda **não** estão nas variáveis da Vercel.
+
 ---
 
 ## B3 · Asaas sandbox não simula recusa de cartão ⚠️

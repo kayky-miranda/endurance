@@ -2,6 +2,7 @@ import "server-only";
 import crypto from "crypto";
 import { icmsCodigo } from "./tax-defaults";
 import { nfceQrUrl } from "./nfce-qr-urls";
+import { dhEmiBrasilia } from "./fiscal-datetime";
 
 /**
  * Camada fiscal — NFC-e (Nota Fiscal de Consumidor Eletrônica, modelo 65).
@@ -220,7 +221,7 @@ export function buildNfceXml(i: XmlInput): string {
     `<ICMS><${grupo}><orig>${esc(origem)}</orig>` +
     `<${tag}>${esc(codigo)}</${tag}></${grupo}></ICMS>`;
   const id = i.chave;
-  const dh = i.emissao.toISOString().replace(/\.\d{3}Z$/, "-03:00");
+  const dh = dhEmiBrasilia(i.emissao);
   const det = i.itens
     .map((it, idx) => {
       const vProd = it.quantidade * it.valorUnit;

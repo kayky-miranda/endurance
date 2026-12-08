@@ -6,6 +6,7 @@ import type {
   NfceStatus,
 } from "../fiscal-provider";
 import { icmsCodigo } from "../tax-defaults";
+import { dhEmiBrasilia } from "../fiscal-datetime";
 
 /**
  * Adapter do Focus NFe (https://focusnfe.com.br) para NFC-e (modelo 65).
@@ -26,7 +27,7 @@ const PAG_TPAG: Record<string, string> = {
 
 const digits = (s: string) => (s ?? "").replace(/\D/g, "");
 const round2 = (n: number) => Math.round(n * 100) / 100;
-const emissaoISO = (d: Date) => d.toISOString().replace(/\.\d{3}Z$/, "-03:00");
+const emissaoISO = dhEmiBrasilia;
 
 export interface FocusNfcePayload {
   cnpj_emitente: string;
