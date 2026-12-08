@@ -945,7 +945,7 @@ a convenção de gravação da agenda, que pede migração de dado).
    Vercel foi bloqueado pelo controle de permissões. O cron roda sozinho no
    domingo 03:30 UTC.
 
-### 08/12 · Desempenho da navegação entre módulos ✅ (local) · produção aguarda deploy
+### 08/12 · Desempenho da navegação entre módulos ✅ · no ar (`5a09e79`)
 `vercel.json` (`regions: ["gru1"]`) · `lib/db.ts` (diagnóstico: `DB_QUERY_LOG`,
 `DB_LATENCIA_SIMULADA_MS`) · `app/espaco/[slug]/layout.tsx` · `m/module-kit.tsx` ·
 `lib/endurance/cash.ts` · `cashflow.ts` · `fiscal-service.ts` · `finance.ts` ·
@@ -953,6 +953,11 @@ a convenção de gravação da agenda, que pede migração de dado).
 painéis/ações · `m/{nfce,estoque,relatorios}/page.tsx` · `instrumentation-client.ts` ·
 `lib/report-error.ts` · `playwright.perf.config.ts` · `tests/perf/navegacao.spec.ts` ·
 `scripts/verificar-agregados.mts` · D62
+
+No ar (push autorizado pelo usuário): `x-vercel-id` `gru1::gru1` (antes
+`gru1::iad1`); `/api/health` com o banco a 3–4 ms por consulta (antes ~115 ms) e
+resposta em 7–14 ms com a instância quente; a primeira chamada de instância nova
+levou 324 ms (partida a frio). Home: TTFB 65 ms quente.
 
 Medido na build de produção, contra o staging, com a distância da produção
 simulada: navegação de 719 ms → 472 ms (média) só com código, 312 ms com a
