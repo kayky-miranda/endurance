@@ -1,5 +1,6 @@
 import "server-only";
 import { prisma } from "@/lib/db";
+import { gravarDocumentoFiscal } from "./fiscal-archive";
 import { money } from "./money";
 import { PAGE_SIZE, clampPage, pageMeta, type PageMeta } from "./pagination";
 import {
@@ -115,7 +116,7 @@ export async function emitNfe(
   const protocolo = buildProtocolo(cfg.uf, emissao);
 
   try {
-    const doc = await prisma.fiscalDocument.upsert({
+    const doc = await gravarDocumentoFiscal(org, {
       where: { saleId },
       create: {
         organizationId: org,

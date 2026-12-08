@@ -1,5 +1,6 @@
 import "server-only";
 import { prisma } from "@/lib/db";
+import { gravarDocumentoFiscal } from "./fiscal-archive";
 import { money } from "./money";
 import {
   documentoCusta,
@@ -393,7 +394,7 @@ async function emitNfceViaProvider(
     dataAutorizacao: new Date(),
   };
   try {
-    const doc = await prisma.fiscalDocument.upsert({
+    const doc = await gravarDocumentoFiscal(org, {
       where: { saleId: sale.id },
       create: data,
       update: { ...data, motivoCancel: "", dataCancel: null },
@@ -492,7 +493,7 @@ async function emitNfceSimulated(
   const protocolo = buildProtocolo(cfg.uf, emissao);
 
   try {
-    const doc = await prisma.fiscalDocument.upsert({
+    const doc = await gravarDocumentoFiscal(org, {
       where: { saleId: sale.id },
       create: {
         organizationId: org,

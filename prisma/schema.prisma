@@ -33,6 +33,7 @@ model Organization {
   fiscalConfig         FiscalConfig?
   companyContacts      CompanyContact[]
   fiscalDocs           FiscalDocument[]
+  fiscalDocsArquivados FiscalDocumentArchive[]
   cashSessions         CashSession[]
   finEntries           FinancialEntry[]
   suppliers            Supplier[]
@@ -939,6 +940,50 @@ model FiscalDocument {
   @@index([organizationId])
   /// Medição de uso: soma o que foi cancelado DENTRO do ciclo.
   @@index([organizationId, status, dataCancel])
+}
+
+/// Documento fiscal CANCELADO que foi substituído por uma nova emissão na
+/// mesma venda.
+///
+/// `FiscalDocument.saleId` é único: uma venda tem um documento. Reemitir depois
+/// de cancelar fazia `upsert` por cima do cancelado, e a chave, o XML, o
+/// protocolo e a data do cancelamento sumiam — documentos que a empresa é
+/// obrigada a guardar por 5 anos. Antes da sobrescrita, a linha inteira é
+/// copiada para cá (ver `fiscal-archive.ts`, D59).
+///
+/// `saleId` sem chave estrangeira de propósito: a cópia legal não pode ir
+/// embora junto com a venda.
+model FiscalDocumentArchive {
+  id                  String    @id @default(cuid())
+  organizationId      String
+  /// Id que a linha tinha em FiscalDocument (a nova emissão reaproveita a linha).
+  originalId          String
+  saleId              String
+  modelo              String
+  serie               Int
+  numero              Int
+  chave               String    @unique
+  status              String
+  ambiente            String
+  protocolo           String    @default("")
+  qrCode              String    @default("")
+  xml                 String    @default("")
+  valorTotal          Decimal   @db.Decimal(12, 2)
+  motivoCancel        String    @default("")
+  provider            String    @default("")
+  providerRef         String    @default("")
+  danfeUrl            String    @default("")
+  xmlUrlProvider      String    @default("")
+  dataEmissao         DateTime
+  dataAutorizacao     DateTime?
+  dataCancel          DateTime?
+  /// Quando foi substituído, e pela chave de qual documento.
+  substituidoEm       DateTime  @default(now())
+  substituidoPorChave String    @default("")
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId, saleId])
 }
 
 // Cliente do negócio (CRM). Pode ser cadastrado na hora da venda no PDV.
