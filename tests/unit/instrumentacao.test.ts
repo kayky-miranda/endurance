@@ -42,7 +42,10 @@ describe("servidor: onRequestError", () => {
     // linha acima continuaria lá, e continuaria não funcionando.
     const Sentry = await import("@sentry/nextjs");
     expect(typeof Sentry.captureRequestError).toBe("function");
-  });
+    // Importar o SDK inteiro custa ~1 s sozinho e passou de 5 s com a máquina
+    // carregada (medido: 5.081 ms durante a suíte E2E). O limite é do import,
+    // não do comportamento; o padrão de 5 s tornava o teste intermitente.
+  }, 30_000);
 
   it("register() carrega o config de cada runtime", () => {
     const s = ler("instrumentation.ts");
