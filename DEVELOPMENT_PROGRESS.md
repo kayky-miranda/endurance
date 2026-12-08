@@ -15,7 +15,7 @@ Atualizado em 08/12/2026.
   do Asaas) — ver a última entrada do histórico
 - **Produção atrás do repositório:** 3 migrações aditivas pendentes
   (`migrate status`) e os commits de `git log endurance/main..HEAD`
-  (18 em 08/12). Ordem:
+  — conte com esse comando. Ordem:
   migrar ANTES do push (DEPLOY §7). Uma das migrações conserta o Fiscal, que
   está quebrado no ar (BLOCKERS, URGENTE).
 - **Do plano, resta:**
