@@ -273,6 +273,12 @@ PDV / fatura / contagem num deploy de preview, e só então em Production. É
 reversível a qualquer momento removendo `DB_RLS` — o código volta a conectar
 como dono no deploy seguinte.
 
+**Um caminho que teria ficado cego foi achado e corrigido (08/12):** o cron
+`close-cycles` listava as assinaturas sem escopo e usava `prisma.$transaction`.
+Com `DB_RLS=on`, fecharia **nenhum** ciclo, sem erro. Agora usa `prismaAdmin` +
+`comEscopo` + `orgTx`, e foi provado pelo papel restrito no staging (D54). Os
+outros crons já usavam `prismaAdmin`.
+
 ---
 
 ## B8 · Backup: retenção semanal, restore nunca ensaiado ⚠️
@@ -370,6 +376,22 @@ Registrar devolução com valor exige decidir o fluxo no PDV (estorno parcial?
 nota de devolução? crédito em conta?) e mexe em estoque e fiscal. É escopo
 próprio, não cabe dentro do fechamento de ciclo.
 
+### C4 · Regras da cobrança avulsa que são decisão comercial ❓
+
+A cobrança da parte variável (D51) funciona, mas quatro escolhas são de
+negócio, não de engenharia. Ficaram com o comportamento mais conservador
+possível até alguém decidir:
+
+| Pergunta | Hoje | Por que assim |
+|---|---|---|
+| Valor abaixo do mínimo do Asaas (R$ 5,00) | **Não cobra**; a fatura fica com `chargeSkipReason = abaixo_do_minimo` | Perdoar ou acumular para o mês seguinte muda o que o cliente paga |
+| Cliente não paga a cobrança avulsa | **Nada acontece** além de log; a assinatura não vira inadimplente | Suspender a conta por R$ 10 de participação é decisão de produto |
+| Prazo de pagamento | **5 dias** (`PRAZO_DE_PAGAMENTO_DIAS`) | Valor razoável, mas não definido em lugar nenhum |
+| Faturas pendentes com mais de 35 dias | **Não são cobradas sozinhas** | Ligar a cobrança não pode mandar meses de uma vez sem aviso |
+
+Também em aberto: guardar o token do cartão (hoje descartado) para debitar a
+parte avulsa sem o cliente precisar abrir o link.
+
 ---
 
 ## T2 · Trilha de auditoria do painel fica na organização do administrador ✅ RESOLVIDO (07/12)
@@ -412,7 +434,7 @@ zero para eles. A regra está escrita no schema, ao lado do campo.
 
 ---
 
-## B9 · Plano híbrido: a parte variável não é cobrada automaticamente ⚠️
+## B9 · Plano híbrido: a parte variável não é cobrada automaticamente ⚠️ 🔄 código pronto e verificado no sandbox (08/12); produção aguarda você
 
 A assinatura recorrente do gateway carrega **um valor fixo**
 (`createSubscription({ valueMonthly })`). No Flex, a mensalidade de R$ 149,90
@@ -470,6 +492,40 @@ ainda exige a credencial de homologação de verdade.
 
 Enquanto isso, vender Flex é uma decisão comercial consciente: a diferença
 fica a receber.
+
+### Atualização 08/12 — as três peças estão escritas e verificadas no sandbox 🔄
+
+A credencial de sandbox existia o tempo todo (`$aact_hmlg…` no
+`.env.staging.local`), e sandbox não move dinheiro real. Com isso a peça 3 deixou
+de ser "código não verificado":
+
+1. `BillingProvider.chargeInvoice` — cobrança de valor calculado, idempotente
+   pela fatura (D51);
+2. o stub `manual` implementando o mesmo contrato, com o mesmo mínimo;
+3. o adaptador Asaas, o serviço `invoice-charge.ts` e o cron `close-cycles`
+   chamando a cobrança depois do fechamento.
+
+`scripts/verificar-cobranca-avulsa.mts` rodou o caminho inteiro contra staging
++ sandbox, com o RLS desligado e ligado: fechamento, cobrança só da parte
+avulsa (R$ 10,00, não a mensalidade), segunda tentativa recusada, **uma**
+cobrança no gateway, pagamento marcando a fatura paga com a assinatura
+intocada. 0 falhas nas duas rodadas, tudo apagado no fim.
+
+Dois defeitos encontrados no caminho e corrigidos: o crédito abatia a
+mensalidade que o gateway cobra cheia (D52), e o webhook girava o período e
+fazia o cron pular o fechamento do mês (D53).
+
+**O que falta, e é seu:**
+
+1. **Publicar** o código e aplicar a migração aditiva
+   `20261208010000_cobranca_avulsa_da_fatura` em produção (staging já tem).
+2. **Ligar** `BILLING_CHARGE_INVOICES=true` na Vercel. Sem isso, nada é cobrado —
+   publicar não liga a cobrança.
+3. Conferir que o `ASAAS_ENV`/chave da Vercel são os de produção e que o
+   webhook do Asaas aponta para `/api/billing/webhook`.
+4. Decidir C4 (abaixo).
+
+B3 continua valendo: o sandbox não simula recusa de cartão.
 
 ---
 

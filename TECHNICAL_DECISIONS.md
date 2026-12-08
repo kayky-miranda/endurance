@@ -1103,3 +1103,129 @@ R$ 200.000/mês e 5% de devolução tem R$ 10.000 devolvidos; 0,5% disso é R$ 5
 por mês cobrados a mais, por cliente. Não é catastrófico — e no Flex o teto de
 R$ 599,90 limita o estrago —, mas é dinheiro do cliente, e por isso a ressalva
 na tela (D49) é o mínimo enquanto a decisão não existir.
+
+---
+
+## D51 · Cobrança avulsa: o resto da fatura vira UMA cobrança, separada da assinatura
+
+**Contexto (1.9).** A assinatura recorrente do gateway carrega um valor fixo —
+a mensalidade. O fechamento produz uma fatura com mais coisa: participação,
+excedentes, adicionais, menos crédito. Nada levava esse resto ao gateway (B9).
+
+**Decisão.** Uma terceira operação no contrato, `chargeInvoice`, cobra um valor
+calculado e avulso vinculado à fatura. O valor é **o total menos as linhas
+`assinatura`** (`valorAvulsoCents`), porque a mensalidade já é cobrada pela
+recorrência. Subtrair do total, em vez de somar as linhas variáveis, mantém o
+teto e o crédito aplicados exatamente como na fatura que o cliente recebeu.
+
+**Referência externa própria: `invoice:<id>`.** O webhook aplicava o evento de
+qualquer pagamento na ASSINATURA, lendo a referência como `orgId`, e "active"
+renova o período. Com a mesma referência, pagar a participação giraria o ciclo
+do cliente, e um atraso nela marcaria a conta inteira como inadimplente. O
+prefixo separa os dois caminhos no webhook, antes de qualquer coisa tocar a
+assinatura; há teste da rota travando isso.
+
+**Três travas contra cobrança dupla.** (1) `gatewayChargeId` gravado na fatura;
+(2) reserva por update condicional (`chargeClaimedAt`) antes de chamar o
+gateway — duas execuções do cron não passam juntas; (3) o adaptador consulta o
+gateway pela referência antes de criar, o que cobre o processo que morre entre
+o gateway aceitar e o id ser gravado. Se a consulta falhar, o adaptador **não
+cria às cegas**: devolve erro e tenta na próxima execução. Reserva com mais de
+15 minutos sem id é liberada — seguro justamente por causa da trava 3.
+
+**Desligado por padrão.** `BILLING_CHARGE_INVOICES=true` liga. Publicar o código
+não cobra ninguém; ligar é decisão. E mesmo ligado, só entram faturas emitidas
+nos últimos 35 dias: ligar num ambiente com pendentes antigas cobraria meses de
+uma vez, sem aviso.
+
+**Forma de pagamento: `UNDEFINED`.** O cliente escolhe Pix, boleto ou cartão no
+link, e o Asaas envia o aviso. Não há débito automático no cartão porque o
+token do cartão, devolvido na criação da assinatura, **nunca foi gravado**
+(`CreateSubscriptionResult.cardToken` não tem coluna). Guardá-lo e debitar
+sozinho é melhoria possível, não pré-requisito.
+
+**Valor mínimo, medido.** No sandbox do Asaas (08/12): R$ 4,99 é recusado com
+"O valor mínimo… é R$ 5,00"; R$ 5,00 é aceito. Abaixo disso a fatura não é
+cobrada e fica com `chargeSkipReason = "abaixo_do_minimo"`. Se o valor é perdoado
+ou acumulado para o ciclo seguinte é decisão comercial (C4).
+
+**Prazo de pagamento: 5 dias.** Constante (`PRAZO_DE_PAGAMENTO_DIAS`), registrada
+em C4 para confirmação.
+
+**RLS.** O serviço roda fora de sessão: descobre a empresa com `prismaAdmin` e
+faz o resto dentro de `comEscopo`, o padrão de cron e webhook em `db.ts`.
+
+**Verificado de verdade, não só em mock.** `scripts/verificar-cobranca-avulsa.mts`
+roda o caminho inteiro contra staging + sandbox — fechamento, cobrança,
+segunda tentativa recusada, uma única cobrança no gateway com o valor certo,
+evento de pagamento marcando a fatura paga com a assinatura intocada — e apaga
+tudo no fim. 16 verificações, 0 falhas. Recusa rodar contra o banco do `.env`
+(produção) e contra Asaas que não seja sandbox.
+
+---
+
+## D52 · Com gateway, o crédito do cliente não abate a mensalidade
+
+**O defeito.** O fechamento aplicava crédito até o total da fatura,
+inclusive a mensalidade fixa — o teste afirmava "crédito de R$ 200 zera uma
+fatura de R$ 149,90". Sem gateway, correto. Com gateway, a mensalidade é
+cobrada pela assinatura recorrente, que não aceita abatimento por ciclo: a
+fatura diria R$ 0,00 e o Asaas cobraria R$ 149,90. O cliente pagaria o que a
+fatura diz que ele não deve.
+
+**Decisão.** Quando a assinatura tem `asaasSubscriptionId`, o crédito abate só a
+parte avulsa (`valorAvulsoCents` da fatura sem crédito). O que sobra continua
+como saldo — o invariante "crédito não se perde" vale; ele só espera um ciclo
+com parte avulsa. Sem gateway, nada muda: a fatura é a única verdade.
+
+**Por que não reduzir a cobrança recorrente do mês.** O Asaas permite alterar o
+valor de uma cobrança já gerada pela assinatura, mas a mensalidade é cobrada
+no início do período e a fatura fecha no fim — mexer na cobrança de um ciclo
+com o crédito de outro misturaria dois períodos numa só cobrança, e cartão já
+confirmado não tem valor alterável. A regra acima é local, testável e não
+depende de estado do gateway.
+
+---
+
+## D53 · O período da assinatura é do fechamento de ciclo, não do webhook
+
+**O defeito.** `applyGatewayEvent("active")` sem plano pendente girava o período
+(`currentPeriodStart = agora`, fim = +1 mês) a cada mensalidade paga. A
+mensalidade recorrente vence na virada do ciclo. Se a confirmação chegasse
+antes do cron `close-cycles` (05:00 UTC), o período ia para o mês seguinte, o
+cron via "ciclo em andamento" e **o ciclo que acabou nunca era fechado**:
+participação e excedentes daquele mês sumiam sem fatura. Achado ao ligar a
+cobrança avulsa (D51), que depende do ciclo fechar.
+
+**Decisão.** Com a assinatura já cobrável (`active` ou `past_due`), o pagamento
+confirma o status e encerra a carência, e **não toca no período** — o giro é do
+fechamento, que roda todo dia (`vercel.json`). Só o PRIMEIRO pagamento (saindo
+de `trialing`, `incomplete` ou `canceled`) abre o período pago: manter o período
+do teste faria o cron fechar um "ciclo" do teste grátis e cobrar participação
+sobre as vendas dele.
+
+**Verificado que nada dependia do giro pelo webhook:** `currentPeriodEnd` não
+bloqueia acesso em lugar nenhum; serve à exibição e à medição.
+
+---
+
+## D54 · O cron de fechamento não funcionaria com o RLS ligado
+
+**O defeito.** `fecharCiclosVencidos` listava as assinaturas vencidas com o
+`prisma` comum, sem escopo de empresa. Com `DB_RLS=on` o app conecta pelo papel
+restrito, e consulta sem escopo devolve **zero linhas**: o cron fecharia nenhum
+ciclo, sem erro nenhum. E `fecharCiclo` usava `prisma.$transaction`, que sob RLS
+perde o escopo operação a operação (medido em `db.ts`) — a fatura e o giro do
+período poderiam não cair juntos.
+
+**Decisão.** Mesmo padrão de cron e webhook em `db.ts`: o laço descobre as
+empresas com `prismaAdmin`, cada fechamento roda em `comEscopo`, e a transação é
+`orgTx`. Com o RLS desligado nada muda — `prismaAdmin` é o mesmo objeto e
+`orgTx` é um `$transaction`.
+
+**Provado contra o banco, não só em mock.** `DB_RLS=on npx tsx
+--env-file=.env.staging.local scripts/verificar-cobranca-avulsa.mts` mostra o
+papel restrito sem escopo enxergando 0 assinaturas vencidas (o cron antigo), o
+papel dono enxergando 1 (o novo), e o fechamento + cobrança completos pelo
+papel restrito. É um dos itens que faltavam para a virada do RLS em produção
+(B7).

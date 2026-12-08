@@ -39,13 +39,20 @@ consumia crédito sem entregar). Refund de crédito no caminho de falha.
 | 1.6 | Consumo de IA unificado nos créditos | ✅ | 1.2 |
 | 1.7 | Portal do cliente (fatura, consumo, plano) | ✅ | 1.4 |
 | 1.8 | Painel administrativo (planos, versões, faturas) | ✅ | 1.2, 1.4 |
-| 1.9 | Homologação Asaas (cobrança da fatura detalhada) | ⛔ | credencial + contrato do provedor não cobra valor calculado (B9) |
+| 1.9 | Homologação Asaas (cobrança da fatura detalhada) | 🔄 | código + sandbox ✅; produção: publicar, migrar e ligar a chave — autorização (B9) |
 | 1.10 | Landing e onboarding com os planos novos | ✅ | 1.2 |
 | 1.11 | Migração de XML para R2 + storage durável | 🔄 | credencial EXISTE; falta conferir o bucket (B5) |
 | 1.12 | Redis (rate limit global) e Sentry | ✅ | credenciais já no Vercel; instrumentação corrigida (B6) |
 | 1.13 | Backup diário + ensaio de restore | 🔄 | autorização para RODAR |
 
 Legenda: ✅ concluído · 🔄 em andamento · ⬜ pendente · 🚫 bloqueado
+
+1.9: as três peças (operação no contrato, stub, adaptador Asaas + cobrança no
+cron) estão escritas e verificadas de ponta a ponta contra staging + sandbox,
+com RLS desligado e ligado. A cobrança nasce DESLIGADA
+(`BILLING_CHARGE_INVOICES`). Falta só o que é de autorização: publicar, aplicar
+a migração aditiva em produção e ligar a chave. Regras comerciais em aberto:
+C4. Ver D51–D54.
 
 1.13: o ensaio (`scripts/ensaio-restore.mts`) está escrito e testado; rodá-lo
 contra um branch de restore real consome recurso no Neon e depende de

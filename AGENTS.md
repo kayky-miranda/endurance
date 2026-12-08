@@ -43,33 +43,29 @@ A unidade de tenancy é a **`Organization`**. Quase toda tabela tem
 
 ## 2. Estado do repositório agora
 
+Atualizado em 08/12/2026. O estado vivo e a próxima atividade ficam em
+[`DEVELOPMENT_PROGRESS.md`](DEVELOPMENT_PROGRESS.md) ("Estado atual"); este
+quadro é o resumo para quem chega.
+
 | Item | Valor |
 | --- | --- |
 | Remoto | `endurance` → `github.com/kayky-miranda/endurance` |
-| Branch atual | `cartao-antes-do-teste` |
-| Último commit | `cee4c19` — "Isolamento multi-empresa no banco (RLS), desligado por padrao" |
-| Trabalho do cartão | **escrito, NÃO commitado** |
-| Migração do cartão | **NÃO aplicada em banco nenhum** |
-| `tsc --noEmit` | passa |
-| `next build` | passa |
+| Branch | `main`. **Push na `main` publica em produção** (Vercel automático) — exige autorização |
+| Commits locais não publicados | `git log endurance/main..HEAD` |
+| Testes / tipos / build | 1108 testes · `tsc` limpo · `next build` ok |
+| Do plano, resta | 1.9 (produção), 1.11 (conferir bucket), 1.13 (rodar restore) — ver `DEVELOPMENT_PLAN.md` |
 
-> ⚠️ **O diff está poluído.** Uma execução de `prettier --write` alcançou mais
-> arquivos do que os tocados pelo trabalho. `git diff --stat` mostra ~98
-> arquivos; a maioria é só reformatação. **Use sempre `git diff -w`** para ver
-> mudanças reais. Em particular, `app/onboarding/signup-client.tsx`,
-> `assinatura/billing-client.tsx` e `assinatura/billing-document-card.tsx`
-> aparecem modificados mas **não** tiveram mudança de comportamento.
-
-Arquivos não rastreados (todos intencionais, todos desta etapa):
-
-```
-app/espaco/[slug]/assinatura/cartao-card.tsx
-lib/endurance/trial-cartao.ts
-prisma/migrations/manual/cartao-antes-do-teste.sql
-scripts/verificar-cartao.mts
-scripts/demo-ajustar.mts
-scripts/demo-backup.json
-```
+> ⚠️ **O `.env` local aponta para o banco de PRODUÇÃO** (`ep-delicate-queen`).
+> O staging é o `.env.staging.local` (`ep-dark-water`). Leitura com o `.env` é
+> leitura de produção; escrita, nunca sem autorização. Scripts de verificação
+> que escrevem rodam com `--env-file=.env.staging.local`. O Prisma CLI carrega o
+> `.env` sozinho: para migrar o staging, passe `DATABASE_URL=...` no processo e
+> confira o host impresso pelo `migrate status` antes do `deploy`.
+>
+> A chave do Asaas no `.env` está escrita como `\$aact_…` (o Next precisa do
+> escape). O `--env-file` do Node **mantém** a barra, então scripts `tsx` com o
+> `.env` recebem a chave errada; o `.env.staging.local` tem a forma sem escape
+> e é a que funciona no sandbox.
 
 ---
 
@@ -527,8 +523,9 @@ Custaram tempo nesta sessão. Não repita.
 
 5. **`prettier --write "app/**" "lib/**"` sujou ~323 arquivos** que não tinham
    relação com o trabalho. Não foi revertido porque não era seguro distinguir o
-   colateral do trabalho anterior do usuário. É a origem do diff poluído
-   descrito em [§2](#2-estado-do-repositório-agora).
+   colateral do trabalho anterior do usuário. Nos diffs daquela época, use
+   `git diff -w` para separar mudança real de reformatação. Não rode o
+   prettier no repositório inteiro.
 
 6. **Um seletor de Playwright quase criou uma venda real em produção.** O padrão
    `/Pagamento|Finalizar|Cobrar/i` casou com "Finalizar venda" e clicou.
@@ -538,3 +535,14 @@ Custaram tempo nesta sessão. Não repita.
 7. **Cliente Prisma velho depois de editar o schema** dá
    `paymentMethodAt does not exist in type SubscriptionSelect`. Rode
    `npx prisma generate`.
+
+8. **"O `.env` é de desenvolvimento" — não é.** Numa sessão de 07/12 isso foi
+   afirmado ao usuário e estava errado: o `.env` local é o banco de produção.
+   As consultas feitas naquela sessão foram só de leitura. Confira o host
+   (`ep-delicate-queen` = produção, `ep-dark-water` = staging) antes de rodar
+   qualquer coisa que escreva.
+
+9. **Pagamento no webhook do Asaas mexe na assinatura.** Qualquer
+   `externalReference` que não tenha o prefixo `invoice:` é lida como `orgId`, e
+   "active" confirma a assinatura. Cobrança nova no gateway tem de usar
+   referência própria (ver `invoice-charge-ref.ts` e D51).

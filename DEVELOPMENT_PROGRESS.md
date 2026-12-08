@@ -5,12 +5,24 @@ linha ⬜ de `DEVELOPMENT_PLAN.md`.
 
 ## Estado atual
 
-- **Branch:** `cartao-antes-do-teste`
-- **Último commit:** ver `git log -1`
-- **Baseline verde:** 962 testes, 94 arquivos, typecheck limpo, build ok
-- **Em andamento:** 1.11 — migração de XML para R2 (bloqueada: credencial)
-- **Parada por falta de credencial:** 1.9 (Asaas), 1.11 (R2), 1.12 (Redis/Sentry)
-- **Ambiente usado:** apenas staging. Produção não foi tocada (ver `BLOCKERS.md` B1)
+Atualizado em 08/12/2026.
+
+- **Branch:** `main` (remoto `endurance`). Push na `main` = deploy em produção.
+- **Último commit:** ver `git log -1`. Commits locais à frente do remoto
+  aguardam autorização de deploy — `git log endurance/main..HEAD`.
+- **Baseline verde:** 1108 testes, 106 arquivos, typecheck limpo, lint só com
+  avisos antigos, build ok
+- **Do plano, resta:**
+  - 1.9 — pronta e verificada no sandbox; produção aguarda publicar + migrar +
+    ligar `BILLING_CHARGE_INVOICES` (B9) e as regras comerciais C4
+  - 1.11 — conferir o bucket com a credencial real (B5); a credencial não está
+    no `.env` local
+  - 1.13 — rodar o ensaio de restore (consome recurso no Neon; autorização, B8)
+- **Bancos:** `.env` = **PRODUÇÃO** (`ep-delicate-queen`). Staging =
+  `.env.staging.local` (`ep-dark-water`). Scripts que escrevem rodam com
+  `--env-file=.env.staging.local`. Prisma CLI carrega o `.env` sozinho: para o
+  staging, passe `DATABASE_URL=...` no processo e confira o host no
+  `migrate status` antes do `deploy`.
 
 ## Histórico
 
@@ -696,3 +708,55 @@ código não verificado. Mesma lição de B4, num caminho muito mais caro de err
 
 `ASAAS_ENV=sandbox` existe em local e staging, então a peça 3 fica testável
 assim que houver autorização para criar registros na conta Asaas. Ver B9.
+
+### 07/12 · Hora da nota no relógio de Brasília ✅ (publicado, `87ef72a`)
+`lib/endurance/fiscal-datetime.ts` · 4 testes novos
+
+O primeiro envio real ao Focus NFe (homologação, tokens recém-contratados)
+mostrou `data_emissao` 3 h no futuro: `toISOString()` (UTC) com o `Z` trocado
+por `-03:00`. A SEFAZ recusa emissão posterior ao recebimento (rejeição 703) —
+toda nota real seria recusada, e a simulação não mostrava. Corrigido no payload
+do Focus e no XML simulado. Primeira nota autorizada fica com o primeiro cliente
+real (B2).
+
+### 08/12 · 1.9 Cobrança da fatura detalhada ✅ código e sandbox · 🔄 produção aguarda autorização
+`billing-provider.ts` · `billing-providers/{asaas,manual}.ts` · `invoice-charge.ts`
+`invoice-charge-ref.ts` · `cycle-close.ts` · `billing-service.ts`
+`api/billing/webhook/route.ts` · `api/cron/close-cycles/route.ts`
+`prisma/migrations/20261208010000_cobranca_avulsa_da_fatura`
+`scripts/verificar-cobranca-avulsa.mts` · 44 testes novos
+
+As três peças mapeadas em 07/12, inteiras:
+
+1. `chargeInvoice` no contrato — valor calculado, idempotente pela fatura;
+2. o stub `manual` com o mesmo contrato e o mesmo mínimo;
+3. o adaptador Asaas (consulta pela referência antes de criar; não cria às
+   cegas se a consulta falhar), o serviço `invoice-charge.ts` e o cron.
+
+**Antes de escrever o adaptador, medi o sandbox** em vez de supor: mínimo de
+R$ 5,00 para cobrança "o cliente escolhe a forma", busca por
+`externalReference` funcionando e omitindo apagadas, `invoiceUrl` na criação.
+
+**Quanto cobra:** o total da fatura menos as linhas `assinatura`, que a
+recorrência já cobra. **Referência própria `invoice:<id>`**, porque o webhook
+aplicava qualquer pagamento na assinatura — pagar a participação teria girado o
+ciclo do cliente. **Nasce desligada** (`BILLING_CHARGE_INVOICES=true` liga) e só
+cobra faturas dos últimos 35 dias.
+
+**Três defeitos achados no caminho e corrigidos:**
+- crédito do cliente abatia a mensalidade que o gateway cobra cheia (D52);
+- o webhook girava o período a cada mensalidade paga, e o cron podia nunca
+  fechar o mês que acabou (D53);
+- o cron de fechamento não enxergaria nenhuma assinatura com o RLS ligado
+  (D54).
+
+**Verificado contra o real:** `verificar-cobranca-avulsa.mts` em staging +
+sandbox, com RLS desligado e ligado — 16 e 18 verificações, 0 falhas, tudo
+apagado no fim. Recusa rodar contra o banco de produção e contra Asaas fora do
+sandbox (testado: aborta antes de importar o banco).
+
+Migração aplicada **só no staging**. Produção: publicar, `migrate deploy`
+(aditiva) e ligar a chave — autorização. Regras comerciais em aberto: C4.
+Ver D51–D54, B9.
+
+1108 testes, typecheck e build ok, lint sem erro novo.
