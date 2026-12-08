@@ -576,3 +576,10 @@ Custaram tempo nesta sessão. Não repita.
       `dataHoraEmBrasilia()`, e no SQL agrupe com
       `("col" AT TIME ZONE 'UTC') AT TIME ZONE 'America/Sao_Paulo'`.
     Teste que mexe com data roda também com `TZ=UTC` (a CI roda assim).
+
+14. **Build local verde não prova build na Vercel.** O `.vercelignore` tira
+    `tests/` do upload, mas o `next build` faz typecheck de todo `.ts` da raiz.
+    Em 08/12 o `playwright.config.ts` passou a importar de `tests/e2e/` e o
+    deploy falhou (produção ficou na versão anterior, sem queda). Arquivo da
+    raiz que importa de pasta ignorada também vai para o `.vercelignore`.
+    Para ter certeza, faça o build numa cópia sem os caminhos ignorados.

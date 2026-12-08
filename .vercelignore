@@ -2,6 +2,9 @@
 video
 endurance-video
 tests
+# Configuração da suíte E2E: importa de tests/, que não sobe. Se subisse, o
+# typecheck do `next build` falharia procurando tests/e2e/banco-alvo.
+playwright.config.ts
 test-results
 playwright-report
 pix-screens
