@@ -153,7 +153,7 @@ Legenda:
 
 ### 1.4 Funcionalidades que existem no backend mas não na interface, ou vice-versa [código]
 
-- **16 módulos do catálogo marcados `em_desenvolvimento`**: aparecem como "em breve" e não podem ser ligados. Isso é correto (Fase 0).
+- **10 módulos do catálogo marcados `em_desenvolvimento`**: aparecem como "em breve" e não podem ser ligados. Isso é correto (Fase 0).
 - **API pública v1** funciona, mas não há página de documentação para o cliente nem tela para gerar chave descoberta facilmente. Confirme na tela de Configurações.
 - **Créditos de IA** são medidos e cobrados, mas o cliente não tem uma forma de comprar mais créditos (C1).
 - **Planos legados** (Professional, Business, Enterprise) continuam no catálogo como `legacy`. O Enterprise tem `aiCredits = -1` (ilimitado) [medido].
