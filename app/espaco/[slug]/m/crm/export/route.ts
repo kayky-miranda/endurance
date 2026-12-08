@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { dataHoraEmBrasilia } from "@/lib/endurance/scheduling";
 import { prisma } from "@/lib/db";
 import { getSession } from "@/lib/auth";
 import { hasPermission } from "@/lib/endurance/permissions";
@@ -57,7 +58,7 @@ export async function GET(
         c.document,
         s?.compras ?? 0,
         csvMoney(s?.total ?? 0),
-        c.createdAt.toISOString().slice(0, 10),
+        dataHoraEmBrasilia(c.createdAt).data,
       ];
     }),
   );

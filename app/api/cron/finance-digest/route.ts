@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { dataHoraEmBrasilia } from "@/lib/endurance/scheduling";
 import { prisma, prismaAdmin } from "@/lib/db";
 import { comEscopo } from "@/lib/db-rls";
 import { isAuthorizedCron } from "@/lib/cron-auth";
@@ -75,7 +76,7 @@ export async function GET(req: Request) {
         description: e.description,
         kind: e.kind,
         amount: money(e.amount),
-        dueDate: e.dueDate.toISOString().slice(0, 10),
+        dueDate: dataHoraEmBrasilia(e.dueDate).data,
         overdue: e.dueDate < now,
       }));
       const totalPagar = list

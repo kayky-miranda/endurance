@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { dataHoraEmBrasilia } from "@/lib/endurance/scheduling";
 import { prisma } from "@/lib/db";
 import { getSession } from "@/lib/auth";
 import { hasPermission } from "@/lib/endurance/permissions";
@@ -47,9 +48,9 @@ export async function GET(
       csvMoney(money(e.amount)),
       e.status === "pago" ? "Pago" : "Pendente",
       e.method,
-      e.dueDate.toISOString().slice(0, 10),
-      e.paidAt ? e.paidAt.toISOString().slice(0, 10) : "",
-      e.reconciledAt ? e.reconciledAt.toISOString().slice(0, 10) : "",
+      dataHoraEmBrasilia(e.dueDate).data,
+      e.paidAt ? dataHoraEmBrasilia(e.paidAt).data : "",
+      e.reconciledAt ? dataHoraEmBrasilia(e.reconciledAt).data : "",
       e.externalRef,
     ]),
   );
