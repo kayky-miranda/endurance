@@ -87,6 +87,43 @@ export interface CardInput {
 }
 
 
+// Referência externa e mínimo do gateway moram num módulo puro, para o adapter
+// e o webhook não dependerem deste arquivo (que importa os adapters).
+export {
+  INVOICE_REF_PREFIX,
+  invoiceExternalReference,
+  invoiceIdFromReference,
+  MIN_CHARGE_CENTS,
+} from "./invoice-charge-ref";
+
+export interface ChargeInvoiceInput {
+  orgId: string;
+  /** Vira a referência externa (com prefixo) — é a chave de idempotência. */
+  invoiceId: string;
+  /** Cliente já existente no gateway (o da assinatura). */
+  customerId: string;
+  /** Valor em CENTAVOS. O adapter converte para o formato do gateway. */
+  valueCents: number;
+  description: string;
+  dueDate: Date;
+}
+
+export interface ChargeInvoiceResult {
+  ok: boolean;
+  chargeId?: string;
+  /** Link de pagamento (Pix, boleto ou cartão) do gateway. */
+  invoiceUrl?: string;
+  /**
+   * true quando a cobrança JÁ existia no gateway para esta fatura e foi
+   * devolvida em vez de criada — a retomada de um processo que morreu entre
+   * criar a cobrança e gravar o id.
+   */
+  alreadyExisted?: boolean;
+  /** Valor abaixo do mínimo que o gateway aceita. Não é falha do sistema. */
+  belowMinimum?: boolean;
+  error?: string;
+}
+
 export interface BillingProvider {
   id: string;
   /** true quando é um gateway real (não o stub manual). */
@@ -97,6 +134,16 @@ export interface BillingProvider {
   cancelSubscription(
     subscriptionId: string,
   ): Promise<{ ok: boolean; error?: string }>;
+  /**
+   * Cobra um valor CALCULADO e avulso, vinculado a uma fatura.
+   *
+   * Idempotente pela fatura: chamar duas vezes com o mesmo `invoiceId`
+   * devolve a mesma cobrança, não cria outra. O gateway é consultado pela
+   * referência externa antes de criar, porque a garantia do nosso lado (a
+   * reserva na fatura) não cobre o processo que morre depois de o gateway
+   * aceitar e antes de o id ser gravado.
+   */
+  chargeInvoice(input: ChargeInvoiceInput): Promise<ChargeInvoiceResult>;
 }
 
 import { asaasProvider } from "./billing-providers/asaas";

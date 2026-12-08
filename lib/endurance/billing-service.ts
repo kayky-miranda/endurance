@@ -486,14 +486,29 @@ export async function applyGatewayEvent(
       // Outro webhook aplicou primeiro — segue como renovação (abaixo).
     }
 
-    // Renovação (ou reentrega do evento): confirma o status e avança o ciclo.
+    // Pagamento confirmado sem plano pendente.
+    //
+    // O PERÍODO de uma assinatura já cobrável é do FECHAMENTO DE CICLO, não
+    // daqui. Antes este caminho girava o período a cada mensalidade paga — e
+    // a mensalidade recorrente vence justamente na virada do ciclo. Se a
+    // confirmação chegasse antes do cron das 05:00, o período ia para o mês
+    // seguinte, o cron via "ciclo em andamento" e o ciclo que acabou NUNCA era
+    // fechado: participação e excedentes daquele mês sumiam sem fatura. Ver
+    // D53.
+    //
+    // Só o PRIMEIRO pagamento (saindo do teste, ou reativando uma conta
+    // cancelada) abre o período pago: deixar o período do teste no lugar
+    // faria o cron fechar um "ciclo" do teste grátis e cobrar participação
+    // sobre as vendas dele.
+    const jaCobravel = sub.status === "active" || sub.status === "past_due";
     await prisma.subscription.update({
       where: { organizationId: org },
       data: {
         status: "active",
-        currentPeriodStart: now,
-        currentPeriodEnd: nextPeriodEnd(now),
-        // Renovação em dia encerra qualquer carência pendente.
+        ...(jaCobravel
+          ? {}
+          : { currentPeriodStart: now, currentPeriodEnd: nextPeriodEnd(now) }),
+        // Pagamento em dia encerra qualquer carência pendente.
         pastDueSince: null,
       },
     });

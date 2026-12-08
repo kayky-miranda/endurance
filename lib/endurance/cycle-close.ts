@@ -17,7 +17,8 @@
  * que permite fechar ciclo em ambiente sem credencial de pagamento.
  */
 
-import { prisma } from "@/lib/db";
+import { prisma, prismaAdmin, orgTx } from "@/lib/db";
+import { comEscopo } from "@/lib/db-rls";
 import { proximoNumeroDeFatura } from "./invoice-number";
 import {
   aplicarBps,
@@ -28,6 +29,7 @@ import {
 import { condicoesDaAssinatura, type TermosComerciais } from "./plan-store";
 import { vendasElegiveis, baseParaCobranca } from "./usage-metering";
 import { nextPeriodEnd } from "./billing";
+import { valorAvulsoCents } from "./invoice-charge-ref";
 
 /** Status de assinatura que geram fatura de ciclo. */
 const COBRAVEIS = new Set(["active", "past_due"]);
@@ -316,7 +318,17 @@ export async function fecharCiclo(
     adicionais,
     creditoAplicadoCents: 0,
   });
-  const creditoAplicado = Math.min(sub.creditoCents, semCredito.totalCents);
+  // Com gateway, a mensalidade fixa é cobrada pela ASSINATURA RECORRENTE, que
+  // carrega um valor fixo e não aceita abatimento por ciclo. Aplicar crédito
+  // contra ela produziria uma fatura dizendo R$ 0,00 enquanto o gateway cobra
+  // a mensalidade cheia — o cliente pagaria o que a fatura diz que ele não
+  // deve. O crédito abate só a parte avulsa; o resto continua como saldo
+  // (invariante 3: crédito não se perde, só espera). Sem gateway, a fatura é
+  // a única verdade e o crédito abate tudo, como sempre. Ver D51.
+  const abatível = sub.asaasSubscriptionId
+    ? valorAvulsoCents(semCredito.totalCents, semCredito.linhas)
+    : semCredito.totalCents;
+  const creditoAplicado = Math.min(sub.creditoCents, abatível);
 
   const { linhas, totalCents } = montarLinhas({
     termos,
@@ -346,7 +358,10 @@ export async function fecharCiclo(
   // usados.
   for (let tentativa = 0; ; tentativa++) {
     try {
-      const fatura = await prisma.$transaction(async (tx) => {
+      // `orgTx`, não `prisma.$transaction`: sob RLS a transação comum perde o
+      // escopo operação a operação, e o rollback deixa de valer para elas
+      // (medido em db.ts). Fatura e giro do período têm de cair juntos.
+      const fatura = await orgTx(orgId, async (tx) => {
         const inv = await tx.invoice.create({
           data: {
             organizationId: orgId,
@@ -463,7 +478,11 @@ export async function fecharCiclosVencidos(
   ignoradas: number;
   erros: { orgId: string; erro: string }[];
 }> {
-  const vencidas = await prisma.subscription.findMany({
+  // Atravessa todas as empresas — só o papel dono enxerga. Com o papel
+  // restrito (DB_RLS=on) e sem escopo, esta consulta devolvia ZERO linhas, e
+  // o cron fechava nenhum ciclo sem erro nenhum. Cada fechamento roda depois
+  // dentro do escopo da sua empresa.
+  const vencidas = await prismaAdmin.subscription.findMany({
     where: { status: { in: [...COBRAVEIS] }, currentPeriodEnd: { lte: em } },
     select: { organizationId: true },
   });
@@ -475,7 +494,9 @@ export async function fecharCiclosVencidos(
 
   for (const { organizationId } of vencidas) {
     try {
-      const r = await fecharCiclo(organizationId, { em });
+      const r = await comEscopo(organizationId, () =>
+        fecharCiclo(organizationId, { em }),
+      );
       if (!r.ok) ignoradas++;
       else if (r.jaExistia) jaFechadas++;
       else fechadas++;

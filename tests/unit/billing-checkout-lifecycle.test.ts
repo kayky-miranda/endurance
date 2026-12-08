@@ -152,6 +152,40 @@ describe("applyGatewayEvent — confirmação de pagamento", () => {
     expect(prisma.subscription.update).toHaveBeenCalled();
   });
 
+  it("mensalidade paga de assinatura ATIVA não gira o período — ele é do fechamento", async () => {
+    // A mensalidade vence na virada do ciclo. Girar aqui fazia o cron achar o
+    // ciclo "em andamento" e nunca fechar o mês que acabou (D53).
+    prisma.subscription.findUnique.mockResolvedValue(
+      subRow({ plan: "flex", status: "active", pendingPlan: null, pastDueSince: new Date() }),
+    );
+    await applyGatewayEvent(ORG, "active");
+    const data = prisma.subscription.update.mock.calls[0][0].data;
+    expect(data.status).toBe("active");
+    expect(data.pastDueSince).toBeNull();
+    expect(data).not.toHaveProperty("currentPeriodStart");
+    expect(data).not.toHaveProperty("currentPeriodEnd");
+  });
+
+  it("pagamento que tira a assinatura do atraso também não gira o período", async () => {
+    prisma.subscription.findUnique.mockResolvedValue(
+      subRow({ plan: "flex", status: "past_due", pendingPlan: null }),
+    );
+    await applyGatewayEvent(ORG, "active");
+    const data = prisma.subscription.update.mock.calls[0][0].data;
+    expect(data).not.toHaveProperty("currentPeriodStart");
+  });
+
+  it("PRIMEIRO pagamento, saindo do teste, abre o período pago", async () => {
+    // Deixar o período do teste faria o cron fechar um "ciclo" do teste grátis.
+    prisma.subscription.findUnique.mockResolvedValue(
+      subRow({ plan: "flex", status: "trialing", pendingPlan: null }),
+    );
+    await applyGatewayEvent(ORG, "active");
+    const data = prisma.subscription.update.mock.calls[0][0].data;
+    expect(data.currentPeriodStart).toBeInstanceOf(Date);
+    expect(data.currentPeriodEnd.getTime()).toBeGreaterThan(data.currentPeriodStart.getTime());
+  });
+
   it("corrida entre webhooks: updateMany 0 linhas → não emite fatura", async () => {
     prisma.subscription.findUnique.mockResolvedValue(
       subRow({ pendingPlan: "professional" }),

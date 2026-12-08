@@ -3,10 +3,16 @@ import { timingSafeEqual } from "node:crypto";
 import { logger } from "@/lib/logger";
 import type {
   BillingProvider,
+  ChargeInvoiceInput,
+  ChargeInvoiceResult,
   CreateSubscriptionInput,
   CreateSubscriptionResult,
   SubStatus,
 } from "../billing-provider";
+import {
+  MIN_CHARGE_CENTS,
+  invoiceExternalReference,
+} from "../invoice-charge-ref";
 
 /**
  * Adapter Asaas (gateway BR: assinatura recorrente com PIX/boleto/cartão).
@@ -87,6 +93,20 @@ interface AsaasSubscription {
 }
 interface AsaasPaymentsList {
   data?: Array<{ invoiceUrl?: string }>;
+}
+interface AsaasPayment {
+  id: string;
+  status?: string;
+  invoiceUrl?: string;
+  deleted?: boolean;
+}
+interface AsaasPaymentSearch {
+  data?: AsaasPayment[];
+}
+
+/** yyyy-mm-dd de uma data — formato que o Asaas espera. */
+function isoDate(d: Date): string {
+  return d.toISOString().slice(0, 10);
 }
 
 /** yyyy-mm-dd de hoje mais `dias` — formato que o Asaas espera em datas. */
@@ -214,6 +234,72 @@ export const asaasProvider: BillingProvider = {
     if (!API_KEY) return { ok: false, error: "ASAAS_API_KEY ausente." };
     const r = await asaas(`/subscriptions/${subscriptionId}`, "DELETE");
     return r.ok ? { ok: true } : { ok: false, error: r.error };
+  },
+
+  async chargeInvoice(input: ChargeInvoiceInput): Promise<ChargeInvoiceResult> {
+    if (!API_KEY) return { ok: false, error: "ASAAS_API_KEY ausente." };
+    if (!Number.isInteger(input.valueCents) || input.valueCents <= 0)
+      return { ok: false, error: "Valor de cobrança inválido." };
+    // Barrado aqui para não gastar uma chamada que o Asaas recusaria.
+    if (input.valueCents < MIN_CHARGE_CENTS)
+      return {
+        ok: false,
+        belowMinimum: true,
+        error: "Valor abaixo do mínimo de cobrança do gateway.",
+      };
+
+    const ref = invoiceExternalReference(input.invoiceId);
+
+    // 1. A cobrança desta fatura já existe? Cobre o processo que morreu entre
+    // o Asaas aceitar e o id ser gravado na fatura. Medido no sandbox: a busca
+    // por externalReference devolve a cobrança e omite as apagadas.
+    const busca = await asaas<AsaasPaymentSearch>(
+      `/payments?externalReference=${encodeURIComponent(ref)}`,
+      "GET",
+    );
+    // Sem a busca não dá para afirmar que a cobrança não existe — criar às
+    // cegas é o caminho do cliente cobrado duas vezes. Falha e tenta de novo
+    // na próxima execução.
+    if (!busca.ok)
+      return {
+        ok: false,
+        error: `Não foi possível conferir cobrança existente: ${busca.error}`,
+      };
+    const existente = (busca.data.data ?? []).find((p) => !p.deleted);
+    if (existente)
+      return {
+        ok: true,
+        chargeId: existente.id,
+        invoiceUrl: existente.invoiceUrl,
+        alreadyExisted: true,
+      };
+
+    // 2. Cria. `UNDEFINED` = o cliente escolhe Pix, boleto ou cartão no link,
+    // e o Asaas envia o aviso. Não há débito automático no cartão porque o
+    // token do cartão não é guardado hoje (ver D51).
+    const criada = await asaas<AsaasPayment>("/payments", "POST", {
+      customer: input.customerId,
+      billingType: "UNDEFINED",
+      value: input.valueCents / 100,
+      dueDate: isoDate(input.dueDate),
+      description: input.description,
+      externalReference: ref,
+    });
+    if (!criada.ok)
+      return {
+        ok: false,
+        // O Asaas tem mínimo próprio; se ele mudar, a recusa chega aqui como
+        // 400 e é tratada como valor baixo, não como falha do sistema.
+        belowMinimum:
+          criada.status === 400 && /m[ií]nimo/i.test(criada.error),
+        error: criada.error,
+      };
+
+    return {
+      ok: true,
+      chargeId: criada.data.id,
+      invoiceUrl: criada.data.invoiceUrl,
+    };
   },
 };
 

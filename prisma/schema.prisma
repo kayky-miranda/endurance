@@ -490,6 +490,29 @@ model Invoice {
   /// Crédito gerado por esta fatura para o ciclo seguinte.
   creditoGeradoCents   Int     @default(0)
 
+  /// COBRANÇA AVULSA (1.9). A assinatura recorrente do gateway cobra só a
+  /// mensalidade fixa; o resto da fatura (participação, excedentes,
+  /// adicionais, menos crédito) vira UMA cobrança avulsa no gateway, com
+  /// `externalReference = "invoice:<id>"`. Ver invoice-charge.ts e D51.
+  ///
+  /// Id da cobrança no gateway. Preenchido = já cobrada; é o que impede
+  /// cobrar a mesma fatura duas vezes do nosso lado.
+  gatewayChargeId  String?
+  /// Link de pagamento devolvido pelo gateway (Pix, boleto ou cartão).
+  gatewayChargeUrl String    @default("")
+  /// Valor EXATO enviado ao gateway, em centavos. Pode diferir do total da
+  /// fatura: a parte fixa já foi cobrada pela assinatura recorrente.
+  chargedCents     Int       @default(0)
+  /// Reserva da cobrança: gravada ANTES de chamar o gateway, por um update
+  /// condicional. Duas execuções simultâneas do cron não criam duas
+  /// cobranças; uma reserva antiga sem `gatewayChargeId` indica processo que
+  /// morreu no meio, e a retomada confere o gateway antes de criar outra.
+  chargeClaimedAt  DateTime?
+  /// Por que a fatura NÃO foi cobrada, quando não foi: "abaixo_do_minimo",
+  /// "sem_cliente_no_gateway", "coberta_pela_assinatura". Vazio = cobrada ou
+  /// ainda não avaliada. Existe para a receita não cobrada ter motivo legível.
+  chargeSkipReason String    @default("")
+
   organization Organization  @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   subscription Subscription  @relation(fields: [subscriptionId], references: [id], onDelete: Cascade)
   lines        InvoiceLine[]

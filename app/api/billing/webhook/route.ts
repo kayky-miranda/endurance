@@ -4,6 +4,8 @@ import { logger } from "@/lib/logger";
 import { hit, clientIp } from "@/lib/rate-limit";
 import { sendPaymentOverdueEmail } from "@/lib/email";
 import { applyGatewayEvent } from "@/lib/endurance/billing-service";
+import { aplicarEventoDeFatura } from "@/lib/endurance/invoice-charge";
+import { invoiceIdFromReference } from "@/lib/endurance/invoice-charge-ref";
 import {
   verifyAsaasWebhook,
   mapAsaasEvent,
@@ -42,11 +44,37 @@ export async function POST(request: Request) {
   }
 
   const event = String(body?.event ?? "");
-  const orgId = String(
+  const ref = String(
     body?.payment?.externalReference ??
       body?.subscription?.externalReference ??
       "",
   );
+
+  // Cobrança AVULSA de fatura (1.9): a referência é "invoice:<id>", não o
+  // orgId. Tem de sair por aqui ANTES de qualquer coisa tocar a assinatura —
+  // "active" renova o período, e pagar a participação do mês não pode girar o
+  // ciclo do cliente.
+  const invoiceId = invoiceIdFromReference(ref);
+  if (invoiceId) {
+    try {
+      const r = await aplicarEventoDeFatura(invoiceId, event);
+      logger.info("Webhook billing — evento de fatura", {
+        event,
+        ...r,
+        verified: verify.verified,
+      });
+    } catch (e) {
+      logger.exception("Webhook billing — falha no evento de fatura", e, {
+        event,
+        invoiceId,
+      });
+      // 500 faz o Asaas reentregar; a aplicação é idempotente.
+      return Response.json({ ok: false }, { status: 500 });
+    }
+    return Response.json({ ok: true });
+  }
+
+  const orgId = ref;
   const status = mapAsaasEvent(event);
 
   if (status && orgId) {

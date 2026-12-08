@@ -21,7 +21,16 @@ const { prisma, condicoesDaAssinatura, vendasElegiveis } = vi.hoisted(() => ({
   vendasElegiveis: vi.fn(),
 }));
 
-vi.mock("@/lib/db", () => ({ prisma }));
+// Com o RLS desligado, db.ts define `prismaAdmin` como o próprio `prisma` e
+// `orgTx` como um `$transaction` comum — o mock reproduz isso.
+vi.mock("@/lib/db", () => ({
+  prisma,
+  prismaAdmin: prisma,
+  orgTx: (_org: string, fn: (tx: unknown) => unknown) => prisma.$transaction(fn),
+}));
+vi.mock("@/lib/db-rls", () => ({
+  comEscopo: vi.fn(async (_org: string, fn: () => unknown) => fn()),
+}));
 vi.mock("@/lib/endurance/plan-store", () => ({ condicoesDaAssinatura }));
 vi.mock("@/lib/endurance/usage-metering", async (orig) => {
   const real = (await orig()) as Record<string, unknown>;
@@ -406,6 +415,34 @@ describe("crédito do cliente", () => {
     expect(r.ok && r.fatura.creditoAplicadoCents).toBe(14_990);
     // Sobram R$ 50,10 de saldo.
     expect(g.sub?.creditoCents).toBe(5_010);
+  });
+
+  it("com gateway, o crédito NÃO abate a mensalidade que a assinatura recorrente cobra", async () => {
+    // Só mensalidade, sem vendas. A assinatura recorrente vai cobrar R$ 149,90
+    // de qualquer jeito: uma fatura dizendo R$ 0,00 seria mentira.
+    prisma.subscription.findUnique.mockResolvedValue(
+      assinatura({ creditoCents: 20_000, asaasSubscriptionId: "sub_asaas_1" }),
+    );
+    const g = transacaoAoVivo();
+    const r = await fecharCiclo("org_1", { em: DEPOIS });
+    expect(r.ok && r.fatura.creditoAplicadoCents).toBe(0);
+    expect(r.ok && r.fatura.totalCents).toBe(14_990);
+    // O crédito não some: espera inteiro para um ciclo com parte avulsa.
+    expect(g.sub?.creditoCents).toBe(20_000);
+  });
+
+  it("com gateway, o crédito abate a parte avulsa (participação) e o resto fica de saldo", async () => {
+    prisma.subscription.findUnique.mockResolvedValue(
+      assinatura({ creditoCents: 20_000, asaasSubscriptionId: "sub_asaas_1" }),
+    );
+    // R$ 10.000 de vendas → participação de R$ 50,00.
+    vendasElegiveis.mockResolvedValue(medicao(1_000_000));
+    const g = transacaoAoVivo();
+    const r = await fecharCiclo("org_1", { em: DEPOIS });
+    expect(r.ok && r.fatura.creditoAplicadoCents).toBe(5_000);
+    // Sobra só a mensalidade, que a assinatura recorrente cobra.
+    expect(r.ok && r.fatura.totalCents).toBe(14_990);
+    expect(g.sub?.creditoCents).toBe(15_000);
   });
 
   it("nunca aplica mais crédito do que a fatura", async () => {
