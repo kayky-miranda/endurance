@@ -159,6 +159,25 @@ nasceria sem preço) e excedente fiscal abaixo do custo do fornecedor
 - Créditos de IA dos planos novos estão **provisórios** (C1). O seed grava o
   número que estiver no script; conferir antes de vender.
 
+## 7. Todo deploy que traz migração: banco ANTES do código
+
+Push na `main` publica sozinho. Se o código novo lê uma coluna que a produção
+ainda não tem, **toda consulta que seleciona a tabela inteira falha** — foi o
+que aconteceu com `FiscalDocument.xmlUrlProvider` (BLOCKERS, item URGENTE): o
+código entrou no ar e a migração ficou "aguardando".
+
+```powershell
+# 1. O que falta aplicar em produção (o .env local É produção):
+npx prisma migrate status
+# 2. Se houver pendente e ela for ADITIVA, aplique ANTES do push:
+npx prisma migrate deploy
+# 3. Só então:
+git push endurance main
+```
+
+Migração que não é aditiva (renomeia, apaga, muda tipo) não segue esta receita:
+precisa de plano em duas etapas e decisão explícita.
+
 ## Notas
 
 - `npm run build` = `prisma generate && next build`. O `prisma generate` roda no

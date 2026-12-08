@@ -778,3 +778,19 @@ rota responde 503 — nunca "passou" sem ter testado. Ver D55, B5.
 `CRON_SECRET`) fecha B5.
 
 1118 testes, typecheck limpo, lint sem aviso novo.
+
+### 08/12 · Produção com o módulo fiscal quebrado — achado, conserto aguarda você 🔴
+Investigação, sem código de produto.
+
+Ao fechar o trabalho, conferi o estado das migrações em produção (só leitura):
+`20261207200000_ponteiro_do_xml_fiscal` **não está aplicada**, mas o código que
+usa a coluna está no ar desde `eb5c110`. Medido: `fiscalDocument.count()`
+funciona, `findFirst()` falha com "column `FiscalDocument.xmlUrlProvider` does
+not exist". Atinge tela do Fiscal, emissão e DANFE. Zero erros nos logs da
+Vercel em 7 dias — ninguém abriu essas telas ainda.
+
+Tentei aplicar a migração (aditiva, `ADD COLUMN IF NOT EXISTS`) e o controle de
+permissões bloqueou: produção é decisão do usuário. Registrado no topo do
+`BLOCKERS.md` com o comando, e a regra "banco antes do código" entrou no
+`DEPLOY.md` (§7). Ela vale também para os commits locais de 1.9: a migração da
+cobrança avulsa tem de entrar em produção antes deles.

@@ -1,7 +1,41 @@
 # Impedimentos e dependências externas
 
-Atualizado em 06/12/2026. Cada item diz o que está travado, o que destrava, e o
+Atualizado em 08/12/2026. Cada item diz o que está travado, o que destrava, e o
 que foi feito para contornar enquanto não destrava.
+
+---
+
+## 🔴 URGENTE (08/12) · Produção está com o módulo fiscal quebrado — falta uma coluna
+
+**Medido em produção, só leitura:** a coluna `FiscalDocument.xmlUrlProvider`
+**não existe** no banco, mas o código que a usa está no ar desde o deploy de
+`eb5c110` (já estava em `d7b30da`, antes do deploy de 07/12). Toda consulta
+que carrega um documento fiscal inteiro falha:
+
+```
+The column `FiscalDocument.xmlUrlProvider` does not exist in the current database.
+```
+
+Isso atinge a tela do módulo Fiscal (NFC-e), a emissão e o DANFE. `count()`
+funciona (não toca a coluna); `findFirst()` falha. Nenhum erro nos logs da
+Vercel nos últimos 7 dias — ninguém abriu essas telas desde então. O primeiro
+cliente que abrir, abre um erro.
+
+**Conserto: a migração aditiva que já existe** (B11). Tentei aplicar em
+08/12 e o controle de permissões bloqueou — produção é decisão sua:
+
+```powershell
+npx prisma migrate deploy        # aplica as 2 pendentes; o .env JÁ é produção
+```
+
+São só `ADD COLUMN IF NOT EXISTS` com default — não apagam nem reescrevem dado,
+são instantâneas no Postgres e reversíveis (`DROP COLUMN`). A segunda migração
+pendente (cobrança avulsa, 1.9) é igualmente aditiva, não é usada pelo código
+no ar, e **precisa** estar aplicada antes do próximo deploy.
+
+**A regra que este caso ensina:** migração aditiva vai para produção ANTES do
+código que a usa. Deploy de código com coluna nova e migração "aguardando"
+derruba em produção toda consulta que seleciona a tabela inteira.
 
 ---
 
@@ -313,7 +347,7 @@ era inexecutável.
 
 ---
 
-## B11 · Retenção legal do XML: o ponteiro era descartado ✅ CORRIGIDO (07/12) — produção aguarda migração
+## B11 · Retenção legal do XML: o ponteiro era descartado ✅ CORRIGIDO (07/12) — 🔴 produção SEM a migração e COM o código (ver URGENTE no topo)
 
 Guardar o XML da NFC-e é obrigação de 5 anos. A captura na emissão é
 best-effort, e **tem de ser**: quando o download roda, a nota já está
