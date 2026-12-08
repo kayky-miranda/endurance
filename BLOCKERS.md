@@ -400,6 +400,30 @@ npx tsx --conditions=react-server --env-file=.env scripts/recapturar-xml-fiscal.
 ```
 
 ---
+## B12 · Confirmação automática e lembrete por WhatsApp dependem da conta da Meta 🚫 (08/12)
+
+Dois módulos continuam "Em desenvolvimento": **Confirmação automática** (clínica,
+nutrição, psicologia — ramos À VENDA) e **Lembrete via WhatsApp** (salão).
+
+**Por que não liguei:** a agenda já confirma por WhatsApp com um clique
+(botão "Confirmar por WhatsApp"), e o envio real existe no código
+(`whatsapp-provider.ts`, Meta Cloud API) — mas a produção **não tem nenhuma
+variável `WHATSAPP_*` nem `META_*`** (conferido em `vercel env ls`, só
+nomes). Sem elas o envio é SIMULADO. Um módulo "automático" que não manda
+mensagem nenhuma seria vender o que não entrega — a regra da Fase 0.
+
+**O que destrava (você):** conta do WhatsApp Business na Meta, número
+verificado, modelos de mensagem aprovados (confirmação e lembrete — envio
+fora da janela de 24 h exige modelo), e na Vercel: `WHATSAPP_TOKEN`,
+`WHATSAPP_ALLOW_SEND=true`, `META_APP_SECRET` (assinatura do webhook, que
+também é o ABR-03) e `WHATSAPP_VERIFY_TOKEN`.
+
+**Depois disso, o trabalho é pequeno:** um cron que, na véspera, chama o envio
+que já existe para os atendimentos "agendado" de amanhã, e marca o status pela
+resposta (o webhook de status já funciona, inclusive sob RLS — D56).
+
+---
+
 ## Dívida técnica registrada
 
 ### T1 · `billing-service.ts` numera fatura por `count()+1` ⚠️ ✅ RESOLVIDO (07/12)
@@ -452,6 +476,23 @@ possível até alguém decidir:
 
 Também em aberto: guardar o token do cartão (hoje descartado) para debitar a
 parte avulsa sem o cliente precisar abrir o link.
+
+---
+
+### C5 · Abrir os ramos salão e academia? ❓ (08/12)
+
+Os dois ramos estão FORA da oferta (`available: false`) porque os módulos
+que fazem o negócio deles não existiam. Em 08/12 o salão ganhou **Agenda** e
+**Comissões** (D60), reaproveitando o motor da clínica. Ainda faltam:
+
+| Ramo | Módulos que faltam | Observação |
+|---|---|---|
+| Salão | Comandas, Fidelidade, Estoque de produtos, Lembrete por WhatsApp | Estoque pode reaproveitar o do varejo; lembrete depende de B12 |
+| Academia | Mensalidades, Planos e modalidades, Equipamentos, Acesso por QR, Cobrança automática | "Mensalidades" é o modelo de negócio da academia — e envolve cobrança recorrente do aluno, que é escopo novo |
+
+**A pergunta é de produto, não de engenharia:** vale investir nesses ramos
+agora, ou concentrar no varejo e na saúde, que já estão à venda? Não construí
+módulo de ramo que não está à venda — seria ampliar escopo sem decisão.
 
 ---
 

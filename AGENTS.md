@@ -565,3 +565,14 @@ Custaram tempo nesta sessão. Não repita.
     o podou. Agora o pacote é dependência declarada e os scripts rodam com
     `npx tsx --conditions=react-server ...`, que carrega a variante vazia dele.
     Sem a flag: "This module cannot be imported from a Client Component".
+
+13. **Fuso: a produção roda em UTC.** Não use `new Date()` + `setHours(0)` para
+    "hoje", nem `toISOString().slice(0, 10)` para mostrar data. Duas convenções
+    convivem e não se misturam (`scheduling.ts`, BLOCKERS T5):
+    - **hora de parede** — `startsAt` da agenda e vencimentos gravados ao
+      meio-dia: compare com `agoraNaAgenda()` / `hojeNaAgenda()`;
+    - **instante real** — `createdAt`, `paidAt`, `dataEmissao`: compare com
+      `inicioDoDiaReal()` / `inicioDoMesReal()`, formate com
+      `dataHoraEmBrasilia()`, e no SQL agrupe com
+      `("col" AT TIME ZONE 'UTC') AT TIME ZONE 'America/Sao_Paulo'`.
+    Teste que mexe com data roda também com `TZ=UTC` (a CI roda assim).

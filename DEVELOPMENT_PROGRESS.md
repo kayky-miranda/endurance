@@ -10,11 +10,12 @@ Atualizado em 08/12/2026.
 - **Branch:** `main` (remoto `endurance`). Push na `main` = deploy em produção.
 - **Último commit:** ver `git log -1`. Commits locais à frente do remoto
   aguardam autorização de deploy — `git log endurance/main..HEAD`.
-- **Baseline verde:** 1142 testes unitários, 112 arquivos, typecheck limpo,
+- **Baseline verde:** 1182 testes unitários (verdes em BRT e em UTC), typecheck limpo,
   lint só com avisos antigos, build ok; E2E (Playwright, staging + sandbox
   do Asaas) — ver a última entrada do histórico
 - **Produção atrás do repositório:** 3 migrações aditivas pendentes
-  (`migrate status`) e os commits de `git log endurance/main..HEAD`. Ordem:
+  (`migrate status`) e os commits de `git log endurance/main..HEAD`
+  (18 em 08/12). Ordem:
   migrar ANTES do push (DEPLOY §7). Uma das migrações conserta o Fiscal, que
   está quebrado no ar (BLOCKERS, URGENTE).
 - **Do plano, resta:**
@@ -882,3 +883,51 @@ para `FiscalDocumentArchive` na mesma transação. Migração aditiva com RLS
 dentro, aplicada no staging; verificação pelo papel restrito: 11/11.
 
 1142 testes, typecheck limpo, build ok.
+
+### 08/12 (3ª rodada) · Salão: Agenda e Comissões sobre o motor da clínica ✅
+`lib/endurance/agenda-perfil.ts` · `m/agenda_consultas/agenda-modulo.tsx` ·
+`m/agenda/page.tsx` · `m/comissoes/page.tsx` · `commissions-panel.tsx` ·
+`permissions.ts` · `catalog.ts` · `global-search.ts` ·
+`tests/e2e/salao-agenda-comissoes.spec.ts` · D60
+
+O motor de agenda e comissões já era genérico; só a tela era da clínica.
+Uma tela, dois vocabulários: rota própria, "Cliente" no lugar de "Paciente",
+sem declaração de comparecimento nem coluna de conselho. O ramo salão
+continua fora da oferta (C5).
+
+E2E no staging: salão agenda um corte de R$ 80,00, conclui, define 40% e vê
+R$ 32,00; clínica sem regressão (vocabulário e rota próprios).
+
+### 08/12 (3ª rodada) · Recibo de atendimento — módulo de ramos À VENDA ✅
+`lib/endurance/valor-por-extenso.ts` · `recibos.ts` · `document-catalog.ts` ·
+`document-data.ts` · `documento/renderers.tsx` · `documento/[tipo]/[customerId]/page.tsx` ·
+`m/recibo/page.tsx` · `appointment-modal.tsx` · D61
+
+Clínica, nutrição e psicologia viam "Emissão de recibo" como "Em
+desenvolvimento". Agora: documento por atendimento concluído e com valor,
+valor por extenso, quem pagou, serviço, data, profissional assinando; módulo
+com a lista do período e botão "Recibo" na agenda; aviso na tela quando falta
+CNPJ. E2E: R$ 150,00 → "cento e cinquenta reais" no documento.
+
+### 08/12 (3ª rodada) · Fuso horário: a produção roda em UTC ✅ (T5)
+`scheduling.ts` (relógio da agenda) · `icalendar.ts` · painéis de clínica e
+vendas · `finance.ts` · `fiscal-service.ts` · `nfe-service.ts` ·
+`cashflow.ts` · `assistant.ts` · compras/recebimento/aprovações · exportações
+CSV · `.github/workflows/ci.yml` (`TZ: UTC`) · `scripts/verificar-dia-das-vendas.mts`
+
+A Vercel não tem `TZ` e o código usava o relógio do servidor. Efeitos
+corrigidos: às 21h de Brasília "hoje" virava amanhã (agenda, painéis,
+assistente, financeiro); vendas da noite caíam no dia seguinte na série; o
+.ics saía 3 h adiantado no calendário do cliente; os CSVs punham hora UTC
+(venda das 14:00 saía 17:00) em qualquer ambiente. Provado no staging com o
+processo em BRT e em UTC; suíte unitária verde nos dois fusos.
+
+Restante registrado em T5 (formatação no navegador; empresas fora de Brasília;
+a convenção de gravação da agenda, que pede migração de dado).
+
+### 08/12 (3ª rodada) · Mapeado e registrado, não implementado
+- **B12:** confirmação automática e lembrete por WhatsApp — sem credencial da
+  Meta na produção, o envio seria simulado; ligar seria vender o que não
+  entrega.
+- **C5:** módulos dos ramos salão e academia que faltam — ramos fora da oferta;
+  investir neles é decisão de produto.
