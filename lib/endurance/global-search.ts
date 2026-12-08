@@ -1,5 +1,6 @@
 import "server-only";
 import { prisma } from "@/lib/db";
+import { rotaDaAgenda } from "./agenda-perfil";
 import { money } from "./money";
 
 /**
@@ -49,7 +50,8 @@ export async function globalSearch(
   const hasPacientes = opts.modules.has("pacientes");
   const hasCrm = opts.modules.has("crm");
   const hasProdutos = opts.modules.has("produtos");
-  const hasAgenda = opts.modules.has("agenda_consultas");
+  const rotaAgenda = rotaDaAgenda(opts.modules);
+  const hasAgenda = rotaAgenda !== null;
 
   const tasks: Promise<SearchHit[]>[] = [];
 
@@ -145,9 +147,9 @@ export async function globalSearch(
             });
             return {
               type: "consulta" as SearchHitType,
-              label: r.customerName || "Consulta",
+              label: r.customerName || "Atendimento",
               sub: [when, r.professional].filter(Boolean).join(" · "),
-              href: `${base}/m/agenda_consultas?data=${toDateInput(r.startsAt)}`,
+              href: `${base}/m/${rotaAgenda}?data=${toDateInput(r.startsAt)}`,
             };
           }),
         ),

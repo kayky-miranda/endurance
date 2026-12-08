@@ -89,3 +89,13 @@ export async function disconnectTokens(): Promise<void> {
     _prisma = null;
   }
 }
+
+/**
+ * Troca o ramo da empresa de teste. Serve para exercitar módulos de um ramo
+ * que ainda está FORA da oferta (o cadastro não o deixa escolher), sem abrir
+ * a venda. Só toca a organização criada pelo próprio spec, no banco de teste
+ * (a trava de banco-alvo.ts já recusou produção antes de qualquer spec rodar).
+ */
+export async function mudarRamoDaEmpresa(slug: string, niche: string): Promise<void> {
+  await db().organization.update({ where: { slug }, data: { niche } });
+}

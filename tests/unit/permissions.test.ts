@@ -58,8 +58,13 @@ describe("canAccessModule (fonte única do gating de módulos)", () => {
   });
 
   it("módulo sem permissão mapeada é liberado a qualquer papel", () => {
-    expect(modulePermission("agenda")).toBeNull();
-    expect(canAccessModule("MEMBER", [], "agenda")).toBe(true);
+    expect(modulePermission("comandas")).toBeNull();
+    expect(canAccessModule("MEMBER", [], "comandas")).toBe(true);
+  });
+
+  it("agenda do salão exige a mesma permissão da agenda da clínica", () => {
+    expect(modulePermission("agenda")).toBe("agenda.manage");
+    expect(modulePermission("agenda")).toBe(modulePermission("agenda_consultas"));
   });
 });
 

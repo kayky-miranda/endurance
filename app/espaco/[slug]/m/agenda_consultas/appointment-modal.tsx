@@ -1,5 +1,10 @@
 "use client";
 
+import {
+  PERFIS_DE_AGENDA,
+  type AgendaPerfil,
+} from "@/lib/endurance/agenda-perfil";
+
 import { useState, useTransition, useRef, useEffect } from "react";
 import {
   Loader2,
@@ -51,8 +56,11 @@ export default function AppointmentModal({
   prefill,
   onClose,
   onSaved,
+  perfil = PERFIS_DE_AGENDA.agenda_consultas,
 }: {
   slug: string;
+  /** Vocabulário do nicho (clínica ou salão). */
+  perfil?: AgendaPerfil;
   /** Data de referência (fallback quando não é edição nem slot clicado). */
   date: string;
   professionals: ProfessionalOption[];
@@ -236,7 +244,7 @@ export default function AppointmentModal({
             <div className="space-y-3.5">
               <div className="relative">
                 <label className="mb-1 block text-xs font-medium text-slate-500">
-                  Cliente / paciente
+                  {perfil.pessoa}
                   <div className="relative mt-1">
                     <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
                     <input
@@ -301,7 +309,7 @@ export default function AppointmentModal({
                   <input
                     value={service}
                     onChange={(e) => setService(e.target.value)}
-                    placeholder="Consulta, sessão…"
+                    placeholder={perfil.servicoExemplo}
                     className={inputCls}
                   />
                 </label>
@@ -438,7 +446,7 @@ export default function AppointmentModal({
                   pede na hora, no balcão, e até aqui só existia no prontuário —
                   longe de quem atende a agenda. Só aparece com paciente
                   vinculado ao cadastro, porque o documento sai em nome dele. */}
-                  {customerId && (
+                  {customerId && perfil.declaracaoDeComparecimento && (
                     <a
                       href={`/espaco/${slug}/documento/declaracao-comparecimento/${customerId}`}
                       target="_blank"

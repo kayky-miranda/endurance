@@ -66,7 +66,9 @@ function combine(date: string, time: string): Date {
 }
 
 function revalidate(slug: string) {
+  // A mesma ação serve a agenda da clínica e a do salão (agenda-perfil.ts).
   revalidatePath(`/espaco/${slug}/m/agenda_consultas`);
+  revalidatePath(`/espaco/${slug}/m/agenda`);
 }
 
 export async function saveAppointmentAction(

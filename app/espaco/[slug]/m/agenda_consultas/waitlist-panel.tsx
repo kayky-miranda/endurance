@@ -1,5 +1,10 @@
 "use client";
 
+import {
+  PERFIS_DE_AGENDA,
+  type AgendaPerfil,
+} from "@/lib/endurance/agenda-perfil";
+
 import { useState, useTransition, useRef, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import {
@@ -27,8 +32,11 @@ export default function WaitlistPanel({
   date,
   entries,
   professionals,
+  perfil = PERFIS_DE_AGENDA.agenda_consultas,
 }: {
   slug: string;
+  /** Vocabulário do nicho (clínica ou salão). */
+  perfil?: AgendaPerfil;
   date: string;
   entries: WaitlistRow[];
   professionals: ProfessionalOption[];
@@ -84,6 +92,7 @@ export default function WaitlistPanel({
 
       {adding && (
         <WaitAddForm
+          perfil={perfil}
           professionals={professionals}
           onClose={() => setAdding(false)}
           onSaved={() => {
@@ -145,6 +154,7 @@ export default function WaitlistPanel({
       {scheduling && (
         <AppointmentModal
           slug={slug}
+          perfil={perfil}
           date={date}
           professionals={professionals}
           appointment={null}
@@ -172,10 +182,12 @@ export default function WaitlistPanel({
 }
 
 function WaitAddForm({
+  perfil,
   professionals,
   onClose,
   onSaved,
 }: {
+  perfil: AgendaPerfil;
   professionals: ProfessionalOption[];
   onClose: () => void;
   onSaved: () => void;
@@ -240,8 +252,8 @@ function WaitAddForm({
           value={customerName}
           onChange={(e) => onNameChange(e.target.value)}
           onFocus={() => hits.length > 0 && setShowHits(true)}
-          placeholder="Paciente (nome ou telefone)…"
-          aria-label="Paciente"
+          placeholder={`${perfil.pessoa} (nome ou telefone)…`}
+          aria-label={perfil.pessoa}
           autoComplete="off"
           className={`${inputCls} pl-9`}
         />

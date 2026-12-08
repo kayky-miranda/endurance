@@ -437,8 +437,8 @@ export const MODULE_PERMISSION: Record<string, PermissionId> = {
   treinos: "treinos.manage",
   avaliacao: "avaliacao.manage",
   pacientes: "pacientes.manage",
-  // "agenda" (agendamento online do salão) ainda é placeholder — segue aberto
-  // até ganhar tela própria; então será mapeado para a permissão de agenda.
+  // Agenda do salão: mesma tela e mesmas ações da agenda da clínica.
+  agenda: "agenda.manage",
   fornecedores: "suppliers.manage",
   // Suprimentos / Compras
   compras: "purchasing.manage",

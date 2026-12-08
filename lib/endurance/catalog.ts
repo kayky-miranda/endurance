@@ -430,7 +430,6 @@ export const MODULES: ModuleDef[] = [
     label: "Agenda online",
     description: "Agendamento de horários por profissional.",
     scope: ["cabelereiro"],
-    availability: "em_desenvolvimento",
   },
   {
     id: "comandas",
@@ -442,9 +441,8 @@ export const MODULES: ModuleDef[] = [
   {
     id: "comissoes",
     label: "Controle de comissões",
-    description: "Comissão por profissional e por serviço.",
+    description: "Comissão por profissional sobre os atendimentos realizados.",
     scope: ["cabelereiro"],
-    availability: "em_desenvolvimento",
   },
   {
     id: "estoque_produtos",

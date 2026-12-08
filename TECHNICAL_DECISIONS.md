@@ -1387,3 +1387,40 @@ isolamento entre empresas e sem escopo).
 
 **Produção:** a migração `20261208120000_arquivo_de_documento_fiscal_substituido`
 entra no mesmo `migrate deploy` das outras pendentes, ANTES do push.
+
+---
+
+## D60 · Agenda e Comissões do salão: o motor já existia, faltava a tela
+
+**O achado.** O ramo salão está fora da oferta (`available: false`) porque os
+6 módulos dele estavam "em desenvolvimento". Mas o motor da agenda
+(`agenda.ts`: conflito de horário, bloqueios, recorrência, lista de espera,
+WhatsApp de confirmação) e o de comissões (`commissions.ts`) sempre foram
+genéricos — o próprio comentário da agenda dizia servir ao salão. O que
+prendia à clínica era só a TELA: rota `agenda_consultas` fixa no código,
+"Paciente" na lista de espera, "Consulta, sessão…" no serviço, declaração de
+comparecimento, e a coluna de registro em conselho (CRM/CRN) nas comissões.
+A própria `permissions.ts` dizia: quando a agenda do salão ganhar tela, mapear
+para a permissão de agenda.
+
+**Decisão.** Uma tela, dois vocabulários — não uma cópia:
+- `lib/endurance/agenda-perfil.ts` (puro): rota, quem é atendido, exemplo de
+  serviço e se há declaração de comparecimento, por módulo.
+- `agenda_consultas/agenda-modulo.tsx`: a página virou componente com
+  `moduleId`; `m/agenda_consultas` e `m/agenda` são rotas finas sobre ele.
+  Os componentes de cliente recebem o perfil (padrão = clínica, então nada
+  muda para quem já os usava).
+- As ações já exigiam a permissão `agenda.manage`, não o módulo — servem às
+  duas; revalidam as duas rotas. `agenda` passa a exigir `agenda.manage`.
+- `m/comissoes`: o mesmo relatório da clínica, sem a coluna de conselho
+  (`CommissionsPanel` ganhou `mostrarRegistro`).
+- Busca global aponta para a agenda que o espaço tiver (`rotaDaAgenda`).
+
+**O que NÃO mudou, de propósito:** o ramo salão continua fora da oferta.
+Agenda e comissões não fazem um salão sozinhas — comanda, fidelidade e
+lembrete automático seguem em obra. Abrir a venda do ramo é decisão comercial.
+
+**Provado pela interface, no staging:** `tests/e2e/salao-agenda-comissoes.spec.ts`
+— salão agenda um corte de R$ 80,00, conclui, define 40% e vê R$ 32,00 de
+comissão; e a clínica continua com "Paciente", "Consulta, sessão…" e a própria
+rota (regressão da tela compartilhada).

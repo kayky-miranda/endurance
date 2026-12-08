@@ -1,4 +1,5 @@
 import { describe, it, expect } from "vitest";
+import { existsSync } from "node:fs";
 import {
   MODULES,
   activeModuleIds,
@@ -24,9 +25,7 @@ const SEM_TELA = [
   "equipamentos",
   "qr_acesso",
   "chatbot_cobranca",
-  "agenda",
   "comandas",
-  "comissoes",
   "estoque_produtos",
   "fidelidade",
   "lembrete_whatsapp",
@@ -40,10 +39,23 @@ describe("situação comercial", () => {
     expect(modulePodeSerAtivado("pdv")).toBe(true);
   });
 
-  it("os treze sem tela estão marcados e não podem ser ligados", () => {
+  it("os onze sem tela estão marcados e não podem ser ligados", () => {
     for (const id of SEM_TELA) {
       expect(moduleAvailability(id)).toBe("em_desenvolvimento");
       expect(modulePodeSerAtivado(id)).toBe(false);
+    }
+  });
+
+  it("agenda e comissões do salão foram liberadas porque TÊM tela própria", () => {
+    // Liberadas em 08/12 (D60): mesmo motor da clínica, rotas m/agenda e
+    // m/comissoes. Se a tela sumir, o módulo não pode continuar à venda.
+    for (const [id, pagina] of [
+      ["agenda", "app/espaco/[slug]/m/agenda/page.tsx"],
+      ["comissoes", "app/espaco/[slug]/m/comissoes/page.tsx"],
+    ] as const) {
+      expect(moduleAvailability(id)).toBe("disponivel");
+      expect(modulePodeSerAtivado(id)).toBe(true);
+      expect(existsSync(pagina)).toBe(true);
     }
   });
 

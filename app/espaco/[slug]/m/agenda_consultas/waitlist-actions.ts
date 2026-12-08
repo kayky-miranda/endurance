@@ -15,7 +15,9 @@ export type WaitlistActionResult =
   { ok: true; id?: string } | { ok: false; error: string };
 
 function revalidate(slug: string) {
+  // A mesma ação serve a agenda da clínica e a do salão (agenda-perfil.ts).
   revalidatePath(`/espaco/${slug}/m/agenda_consultas`);
+  revalidatePath(`/espaco/${slug}/m/agenda`);
 }
 
 export async function addWaitlistAction(payload: {

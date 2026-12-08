@@ -3,6 +3,10 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import {
+  PERFIS_DE_AGENDA,
+  type AgendaPerfil,
+} from "@/lib/endurance/agenda-perfil";
+import {
   Plus,
   ChevronLeft,
   ChevronRight,
@@ -89,8 +93,11 @@ export default function AgendaView({
   appointments,
   blocks,
   professionals,
+  perfil = PERFIS_DE_AGENDA.agenda_consultas,
 }: {
   slug: string;
+  /** Vocabulário e rota do nicho (clínica ou salão). */
+  perfil?: AgendaPerfil;
   view: AgendaViewMode;
   date: string; // YYYY-MM-DD (âncora da visão)
   professionalId: string;
@@ -115,7 +122,7 @@ export default function AgendaView({
     qs.set("view", v);
     qs.set("data", dt);
     if (prof) qs.set("prof", prof);
-    router.push(`/espaco/${slug}/m/agenda_consultas?${qs.toString()}`);
+    router.push(`/espaco/${slug}/m/${perfil.rota}?${qs.toString()}`);
   }
 
   function shift(dir: number) {
@@ -299,6 +306,7 @@ export default function AgendaView({
       {modal && (
         <AppointmentModal
           slug={slug}
+          perfil={perfil}
           date={date}
           professionals={professionals}
           appointment={modal.mode === "edit" ? modal.appointment : null}
