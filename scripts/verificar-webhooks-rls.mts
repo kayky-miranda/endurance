@@ -13,7 +13,7 @@
  * ligado — sem RLS a prova não prova nada.
  *
  * Uso:
- *   DB_RLS=on npx tsx --env-file=.env.staging.local scripts/verificar-webhooks-rls.mts
+ *   DB_RLS=on npx tsx --conditions=react-server --env-file=.env.staging.local scripts/verificar-webhooks-rls.mts
  */
 import { readFileSync } from "node:fs";
 

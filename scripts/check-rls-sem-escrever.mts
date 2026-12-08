@@ -12,7 +12,7 @@
  * de empresa o papel restrito consegue ler linha de cliente, o isolamento não
  * existe — e aí tanto faz quantas políticas o catálogo diz que há.
  *
- * Uso: npx tsx --env-file=.env scripts/check-rls-sem-escrever.mts
+ * Uso: npx tsx --conditions=react-server --env-file=.env scripts/check-rls-sem-escrever.mts
  *
  * Exige DATABASE_URL_RLS (papel restrito). Não escreve, não apaga, não cria.
  */

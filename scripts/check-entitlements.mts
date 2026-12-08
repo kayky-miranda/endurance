@@ -1,6 +1,6 @@
 // Confere que cota e fatura leem a MESMA franquia, contra o banco apontado.
 //
-// Uso: npx tsx --env-file=.env.staging.local scripts/check-entitlements.mts
+// Uso: npx tsx --conditions=react-server --env-file=.env.staging.local scripts/check-entitlements.mts
 //
 // Aponta a assinatura para cada versão de plano vigente, lê as cotas pelos
 // módulos reais (ai-credits e fiscal-quota) e compara com a versão. Restaura o

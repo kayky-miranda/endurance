@@ -31,8 +31,8 @@
  * parece guardado e não serve numa fiscalização.
  *
  * Uso:
- *   npx tsx --env-file=.env scripts/recapturar-xml-fiscal.mts
- *   npx tsx --env-file=.env scripts/recapturar-xml-fiscal.mts --aplicar
+ *   npx tsx --conditions=react-server --env-file=.env scripts/recapturar-xml-fiscal.mts
+ *   npx tsx --conditions=react-server --env-file=.env scripts/recapturar-xml-fiscal.mts --aplicar
  */
 import { PrismaClient } from "@prisma/client";
 import {

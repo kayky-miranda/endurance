@@ -40,8 +40,8 @@
  * Nesse caso a saída certa é a outra: criar a versão seguinte.
  *
  * Uso:
- *   npx tsx --env-file=.env.staging.local scripts/corrigir-espelho-legado.mts
- *   npx tsx --env-file=.env.staging.local scripts/corrigir-espelho-legado.mts --aplicar --ator=voce@dominio
+ *   npx tsx --conditions=react-server --env-file=.env.staging.local scripts/corrigir-espelho-legado.mts
+ *   npx tsx --conditions=react-server --env-file=.env.staging.local scripts/corrigir-espelho-legado.mts --aplicar --ator=voce@dominio
  *
  * Sem `--aplicar` não escreve nada.
  */

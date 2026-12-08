@@ -1,6 +1,6 @@
 // Pré-voo do catálogo comercial, contra o banco apontado.
 //
-// Uso: npx tsx --env-file=.env.staging.local scripts/check-catalogo.mts
+// Uso: npx tsx --conditions=react-server --env-file=.env.staging.local scripts/check-catalogo.mts
 //
 // SOMENTE LEITURA: não cria plano, não emite fatura, não cobra, não altera
 // assinatura. Pode rodar contra produção sem risco — e é para isso que

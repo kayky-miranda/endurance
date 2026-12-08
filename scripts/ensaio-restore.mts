@@ -1,7 +1,7 @@
 // Ensaio de restore: confere que um branch restaurado SERVE. Ver BACKUP.md.
 //
 // Uso: RESTORE_URL="postgresql://…branch-restaurado…" \
-//      npx tsx --env-file=.env scripts/ensaio-restore.mts
+//      npx tsx --conditions=react-server --env-file=.env scripts/ensaio-restore.mts
 //
 // Backup que nunca foi restaurado não é backup, e restore que ninguém
 // conferiu não é restore. Este script responde, sobre o branch restaurado:
@@ -66,7 +66,7 @@ if (!RESTORE) {
   say("  Crie o branch no Neon (Branches → Restore → escolha o instante),");
   say("  copie a connection string DELE e rode:");
   say("");
-  say('    RESTORE_URL="postgresql://…" npx tsx --env-file=.env \\');
+  say('    RESTORE_URL="postgresql://…" npx tsx --conditions=react-server --env-file=.env \\');
   say("      scripts/ensaio-restore.mts");
   process.exit(1);
 }

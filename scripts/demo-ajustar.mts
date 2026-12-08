@@ -2,8 +2,8 @@
  * Ajusta os dados de DEMONSTRAÇÃO da org "mercado-boa-compra" para captura de
  * vídeo. Reversível: grava o estado anterior em scripts/demo-backup.json.
  *
- *   npx tsx --env-file=.env scripts/demo-ajustar.mts          (aplica)
- *   npx tsx --env-file=.env scripts/demo-ajustar.mts --desfazer
+ *   npx tsx --conditions=react-server --env-file=.env scripts/demo-ajustar.mts          (aplica)
+ *   npx tsx --conditions=react-server --env-file=.env scripts/demo-ajustar.mts --desfazer
  *
  * Duas correções, ambas de dado, nenhuma de código:
  *

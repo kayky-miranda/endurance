@@ -128,7 +128,7 @@ A ordem importa — invertê-la deixa a loja aberta sem preço na vitrine:
 
 ```bash
 # 1. ANTES: fotografia do estado atual, para ter com o que comparar depois
-npx tsx scripts/check-catalogo.mts        # DATABASE_URL de produção
+npx tsx --conditions=react-server scripts/check-catalogo.mts        # DATABASE_URL de produção
 
 # 2. Migrações
 npx prisma migrate deploy
@@ -140,7 +140,7 @@ node --env-file=.env scripts/seed-catalogo-comercial.mjs
 node --env-file=.env scripts/seed-catalogo-comercial.mjs --conferir
 
 # 4. DEPOIS: o pré-voo tem de sair com 0 falhas
-npx tsx scripts/check-catalogo.mts
+npx tsx --conditions=react-server scripts/check-catalogo.mts
 ```
 
 O passo 4 recusa, entre outros: plano publicado sem versão vigente (contrato
@@ -153,9 +153,9 @@ nasceria sem preço) e excedente fiscal abaixo do custo do fornecedor
   `/admin`, e **mudar a variável exige redeploy**. O e-mail precisa ser de
   uma conta existente, ativa e com e-mail **verificado**, senão `/admin`
   redireciona para `/` sem dizer por quê.
-- RLS: criar o papel `endurance_app` (`npx tsx scripts/apply-rls.mts`),
+- RLS: criar o papel `endurance_app` (`npx tsx --conditions=react-server scripts/apply-rls.mts`),
   definir `DATABASE_URL_RLS` e `DB_RLS=on`, e rodar
-  `npx tsx scripts/check-rls.mts` — 11 ataques, nenhum pode passar. Ver B7.
+  `npx tsx --conditions=react-server scripts/check-rls.mts` — 11 ataques, nenhum pode passar. Ver B7.
 - Créditos de IA dos planos novos estão **provisórios** (C1). O seed grava o
   número que estiver no script; conferir antes de vender.
 

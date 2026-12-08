@@ -1,7 +1,7 @@
 /**
  * Exercita a contratação de ponta a ponta contra o SANDBOX do Asaas.
  *
- *   npx tsx --env-file=.env.staging.local scripts/check-contratacao-asaas.mts
+ *   npx tsx --conditions=react-server --env-file=.env.staging.local scripts/check-contratacao-asaas.mts
  *
  * Diferente de `verificar-contratacao.mts`, que simula os estados escrevendo
  * no banco, este aqui fala com o gateway de verdade: cria cliente, cria

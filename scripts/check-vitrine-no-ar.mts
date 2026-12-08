@@ -1,7 +1,7 @@
 // O que o VISITANTE vê é o que o banco diz? Ver BLOCKERS B10.
 //
 // Uso: SITE="https://endurance-erp.com.br" \
-//      npx tsx --env-file=.env scripts/check-vitrine-no-ar.mts
+//      npx tsx --conditions=react-server --env-file=.env scripts/check-vitrine-no-ar.mts
 //
 // SOMENTE LEITURA: um GET público em /precos e consultas de leitura no banco
 // apontado por DATABASE_URL. Não escreve em lugar nenhum.
@@ -22,7 +22,7 @@ import { prismaAdmin as prisma } from "@/lib/db";
 const SITE = (process.env.SITE ?? "").replace(/\/$/, "");
 if (!SITE) {
   console.log("SITE ausente. Exemplo:");
-  console.log('  SITE="https://endurance-erp.com.br" npx tsx --env-file=.env');
+  console.log('  SITE="https://endurance-erp.com.br" npx tsx --conditions=react-server --env-file=.env');
   console.log("    scripts/check-vitrine-no-ar.mts");
   process.exit(1);
 }

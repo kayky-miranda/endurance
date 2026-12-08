@@ -1,6 +1,6 @@
 // Estado do pool global do fornecedor fiscal. Só lê.
 //
-// Uso: npx tsx --env-file=.env.staging.local scripts/check-pool-fiscal.mts
+// Uso: npx tsx --conditions=react-server --env-file=.env.staging.local scripts/check-pool-fiscal.mts
 import { prisma } from "@/lib/db";
 import {
   margemFiscal,

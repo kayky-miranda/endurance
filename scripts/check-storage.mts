@@ -12,7 +12,7 @@
  * não devolve variáveis sensíveis em `vercel env pull`). Este script é para
  * quem tem as `STORAGE_S3_*` em mãos.
  *
- * Uso: npx tsx --env-file=<arquivo com STORAGE_S3_*> scripts/check-storage.mts
+ * Uso: npx tsx --conditions=react-server --env-file=<arquivo com STORAGE_S3_*> scripts/check-storage.mts
  *
  * Sem as variáveis ele diz o que falta e sai com 1 — "não deu para testar" não
  * pode ser confundido com "passou".

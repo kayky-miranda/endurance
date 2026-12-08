@@ -1,7 +1,7 @@
 /**
  * Captura, tela a tela, o fluxo de cadastro de um novo cliente.
  *
- *   npx tsx scripts/capturar-fluxo-cadastro.mts
+ *   npx tsx --conditions=react-server scripts/capturar-fluxo-cadastro.mts
  *
  * Roda contra um servidor de desenvolvimento em http://localhost:3300 e grava
  * PNGs em endurance-prints/fluxo-cadastro/.

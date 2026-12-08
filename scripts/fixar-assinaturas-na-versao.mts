@@ -1,7 +1,7 @@
 // Fixa cada assinatura na versão de plano vigente — SE isso não mudar nada.
 //
-// Uso (ensaio, padrão):  npx tsx --env-file=.env scripts/fixar-assinaturas-na-versao.mts
-// Uso (aplicando):       npx tsx --env-file=.env scripts/fixar-assinaturas-na-versao.mts --aplicar
+// Uso (ensaio, padrão):  npx tsx --conditions=react-server --env-file=.env scripts/fixar-assinaturas-na-versao.mts
+// Uso (aplicando):       npx tsx --conditions=react-server --env-file=.env scripts/fixar-assinaturas-na-versao.mts --aplicar
 //
 // Por que existe. Assinaturas anteriores ao catálogo no banco têm
 // `planVersionId` nulo: resolvem termos pelo RECUO ao catálogo TypeScript,

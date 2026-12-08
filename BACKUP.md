@@ -32,7 +32,7 @@ Banco: PostgreSQL no **Neon** (schema `endurance_main`). Arquivos: **Cloudflare 
    veredicto, em vez de deixar você conferir número por número na pressa:
 
    ```bash
-   RESTORE_URL="<connection string do branch>"    ORIGEM_URL="<connection string da origem>"    npx tsx scripts/ensaio-restore.mts
+   RESTORE_URL="<connection string do branch>"    ORIGEM_URL="<connection string da origem>"    npx tsx --conditions=react-server scripts/ensaio-restore.mts
    ```
 
    Confere migrações aplicadas, tabelas críticas povoadas, o RPO real em
@@ -53,7 +53,7 @@ não é restore. O ensaio existe para que a primeira vez não seja no incidente.
 
 1. Neon → *Branches → Restore*, instante qualquer dentro da retenção, branch
    descartável.
-2. `RESTORE_URL=… ORIGEM_URL=… npx tsx scripts/ensaio-restore.mts`.
+2. `RESTORE_URL=… ORIGEM_URL=… npx tsx --conditions=react-server scripts/ensaio-restore.mts`.
 3. Saída 0 = o branch serviria. Saída 1 = **o restore não serve**, e isso é a
    descoberta mais valiosa possível num dia tranquilo.
 4. Apague o branch.

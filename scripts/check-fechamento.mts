@@ -1,6 +1,6 @@
 // Fecha um ciclo de verdade no banco apontado e confere os critérios de aceite.
 //
-// Uso: npx tsx --env-file=.env.staging.local scripts/check-fechamento.mts
+// Uso: npx tsx --conditions=react-server --env-file=.env.staging.local scripts/check-fechamento.mts
 //
 // NÃO cria nem apaga assinatura: fotografa os campos mutáveis da assinatura que
 // já existe, aponta-a temporariamente para o Flex com uma janela que contém

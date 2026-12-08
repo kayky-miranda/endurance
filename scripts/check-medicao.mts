@@ -1,6 +1,6 @@
 // Confere a medição de uso contra dados REAIS do banco apontado.
 //
-// Uso: npx tsx --env-file=.env.staging.local scripts/check-medicao.mts
+// Uso: npx tsx --conditions=react-server --env-file=.env.staging.local scripts/check-medicao.mts
 //
 // Só lê. Não grava nada, não cobra nada. Mede cada organização no ciclo
 // corrente da assinatura, repete a soma por SQL cru e compara: se os dois

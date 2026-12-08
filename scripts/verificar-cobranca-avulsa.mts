@@ -15,7 +15,7 @@
  *   - o Asaas TEM de ser sandbox (chave `$aact_hmlg`), sem dinheiro real.
  *
  * Uso:
- *   npx tsx --env-file=.env.staging.local scripts/verificar-cobranca-avulsa.mts
+ *   npx tsx --conditions=react-server --env-file=.env.staging.local scripts/verificar-cobranca-avulsa.mts
  *
  * Com `DB_RLS=on` na frente, o código sob teste conecta pelo papel restrito
  * (endurance_app) e o script prova que fechamento e cobrança funcionam com o

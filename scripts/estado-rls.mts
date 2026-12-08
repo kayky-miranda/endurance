@@ -10,7 +10,7 @@
  * Para os ataques de verdade (uma empresa tentando ler a outra), é
  * `scripts/check-rls.mts`, que precisa da conexão do papel restrito.
  *
- * Uso: npx tsx --env-file=.env scripts/estado-rls.mts
+ * Uso: npx tsx --conditions=react-server --env-file=.env scripts/estado-rls.mts
  */
 import { PrismaClient } from "@prisma/client";
 

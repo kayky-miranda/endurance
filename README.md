@@ -319,7 +319,7 @@ ALTER TABLE "Subscription"
 npx prisma generate
 npx tsc --noEmit
 npx next build
-npx tsx --env-file=.env scripts/verificar-cartao.mts
+npx tsx --conditions=react-server --env-file=.env scripts/verificar-cartao.mts
 ```
 
 Os três primeiros passam. O último **exige a migração aplicada**.
@@ -449,7 +449,7 @@ Obrigatórias: `DATABASE_URL`, `AUTH_SECRET`.
 | `npm run db:studio` | Prisma Studio (GUI do banco) |
 | `npm run check:ai` | smoke test do provedor de IA |
 
-Scripts avulsos, via `npx tsx --env-file=.env`:
+Scripts avulsos, via `npx tsx --conditions=react-server --env-file=.env`:
 
 | Script | O que faz |
 | --- | --- |

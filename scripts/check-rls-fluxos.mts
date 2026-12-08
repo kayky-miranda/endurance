@@ -2,7 +2,7 @@
  * Passagem dos três fluxos mais pesados com DB_RLS=on: PDV, contagem de
  * estoque e importação de nota.
  *
- *   npx tsx --env-file=.env.staging.local scripts/check-rls-fluxos.mts
+ *   npx tsx --conditions=react-server --env-file=.env.staging.local scripts/check-rls-fluxos.mts
  *
  * Os outros dois verificadores provam o MECANISMO (políticas, escopo,
  * transação). Este prova os CAMINHOS: são eles que mais usam transação e

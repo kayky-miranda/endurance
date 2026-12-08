@@ -4,7 +4,7 @@
  * Exige a migração aplicada (prisma/migrations/manual/cartao-antes-do-teste.sql).
  * Cria uma empresa descartável, percorre os estados e a remove no fim.
  *
- *   npx tsx --env-file=.env scripts/verificar-contratacao.mts
+ *   npx tsx --conditions=react-server --env-file=.env scripts/verificar-contratacao.mts
  *
  * O que ele prova, e que nenhum typecheck provaria:
  *  - conta nova para na etapa "plano" e não entra no sistema;
