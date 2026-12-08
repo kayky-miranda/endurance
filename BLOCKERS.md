@@ -165,6 +165,23 @@ npx tsx --env-file=.env scripts/check-storage.mts
 
 Esperado: `OK: o bucket grava, devolve e apaga.`
 
+**Atualização 08/12 — o app passa a verificar sozinho, onde as credenciais
+existem.** A verificação virou `lib/storage-check.ts`, usada pelo script acima
+e por um cron novo, `/api/cron/storage-check` (domingo, 03:30 UTC, protegido
+pelo `CRON_SECRET`). Roda na Vercel, com as variáveis da Vercel, e repete toda
+semana — chave revogada depois do primeiro teste também aparece. Falha vai ao
+Sentry como erro e a rota responde 503; "não testável" também é 503, nunca 200.
+
+**O que falta é só publicar.** No primeiro domingo depois do deploy, o log do
+cron diz se o bucket funciona. Para não esperar: depois do deploy, chame à mão
+(o `CRON_SECRET` está na Vercel):
+
+```powershell
+curl.exe -H "Authorization: Bearer <CRON_SECRET>" https://endurance-erp.com.br/api/cron/storage-check
+```
+
+`{"ok":true,...}` fecha B5 — e destrava o resto de 1.11.
+
 ---
 
 ## B6 · Redis e Sentry — credenciais EXISTEM; a instrumentação estava quebrada ✅ 🔄 (07/12)

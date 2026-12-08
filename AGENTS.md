@@ -52,7 +52,7 @@ quadro é o resumo para quem chega.
 | Remoto | `endurance` → `github.com/kayky-miranda/endurance` |
 | Branch | `main`. **Push na `main` publica em produção** (Vercel automático) — exige autorização |
 | Commits locais não publicados | `git log endurance/main..HEAD` |
-| Testes / tipos / build | 1108 testes · `tsc` limpo · `next build` ok |
+| Testes / tipos / build | 1118 testes · `tsc` limpo · `next build` ok |
 | Do plano, resta | 1.9 (produção), 1.11 (conferir bucket), 1.13 (rodar restore) — ver `DEVELOPMENT_PLAN.md` |
 
 > ⚠️ **O `.env` local aponta para o banco de PRODUÇÃO** (`ep-delicate-queen`).

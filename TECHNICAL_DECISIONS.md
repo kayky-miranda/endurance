@@ -1229,3 +1229,27 @@ papel restrito sem escopo enxergando 0 assinaturas vencidas (o cron antigo), o
 papel dono enxergando 1 (o novo), e o fechamento + cobrança completos pelo
 papel restrito. É um dos itens que faltavam para a virada do RLS em produção
 (B7).
+
+---
+
+## D55 · A verificação do bucket roda onde a credencial está
+
+**O impasse.** B5 dizia: as `STORAGE_S3_*` existem na Vercel, mas ninguém
+provou que o bucket grava. O `check-storage.mts` prova — só que precisa das
+variáveis, e a Vercel não as devolve (`vercel env pull` vem vazio para
+variável sensível). Copiá-las para uma máquina seria mover credencial para
+resolver um diagnóstico.
+
+**Decisão.** Levar o diagnóstico até a credencial, e não o contrário. A lógica
+virou `lib/storage-check.ts` e ganhou um cron semanal,
+`/api/cron/storage-check`, protegido pelo `CRON_SECRET` como os outros. O
+script continua existindo e usa a mesma função — uma implementação só.
+
+**Por que semanal e não uma vez.** A pergunta "o bucket funciona?" não tem
+resposta permanente: a chave pode ser revogada e o bucket pode mudar de conta
+depois do primeiro teste. Uma gravação de algumas dezenas de bytes por semana,
+apagada na hora, é o custo de saber.
+
+**O que a rota não devolve.** Nem o caminho do objeto nem o detalhe da falha,
+que pode conter o endpoint da conta. Isso vai para o log; a resposta diz só se
+passou e em que etapa parou.

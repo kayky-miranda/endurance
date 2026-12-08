@@ -41,7 +41,7 @@ consumia crédito sem entregar). Refund de crédito no caminho de falha.
 | 1.8 | Painel administrativo (planos, versões, faturas) | ✅ | 1.2, 1.4 |
 | 1.9 | Homologação Asaas (cobrança da fatura detalhada) | 🔄 | código + sandbox ✅; produção: publicar, migrar e ligar a chave — autorização (B9) |
 | 1.10 | Landing e onboarding com os planos novos | ✅ | 1.2 |
-| 1.11 | Migração de XML para R2 + storage durável | 🔄 | credencial EXISTE; falta conferir o bucket (B5) |
+| 1.11 | Migração de XML para R2 + storage durável | 🔄 | verificação do bucket agora roda no app (cron); falta publicar e ler o resultado (B5) |
 | 1.12 | Redis (rate limit global) e Sentry | ✅ | credenciais já no Vercel; instrumentação corrigida (B6) |
 | 1.13 | Backup diário + ensaio de restore | 🔄 | autorização para RODAR |
 

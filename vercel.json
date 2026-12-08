@@ -14,6 +14,10 @@
       "schedule": "0 3 * * 0"
     },
     {
+      "path": "/api/cron/storage-check",
+      "schedule": "30 3 * * 0"
+    },
+    {
       "path": "/api/cron/stock-digest",
       "schedule": "0 11 * * *"
     },

@@ -10,13 +10,13 @@ Atualizado em 08/12/2026.
 - **Branch:** `main` (remoto `endurance`). Push na `main` = deploy em produção.
 - **Último commit:** ver `git log -1`. Commits locais à frente do remoto
   aguardam autorização de deploy — `git log endurance/main..HEAD`.
-- **Baseline verde:** 1108 testes, 106 arquivos, typecheck limpo, lint só com
+- **Baseline verde:** 1118 testes, 108 arquivos, typecheck limpo, lint só com
   avisos antigos, build ok
 - **Do plano, resta:**
   - 1.9 — pronta e verificada no sandbox; produção aguarda publicar + migrar +
     ligar `BILLING_CHARGE_INVOICES` (B9) e as regras comerciais C4
-  - 1.11 — conferir o bucket com a credencial real (B5); a credencial não está
-    no `.env` local
+  - 1.11 — a verificação do bucket agora roda no app (cron `storage-check`);
+    falta publicar e ler o resultado (B5, D55)
   - 1.13 — rodar o ensaio de restore (consome recurso no Neon; autorização, B8)
 - **Bancos:** `.env` = **PRODUÇÃO** (`ep-delicate-queen`). Staging =
   `.env.staging.local` (`ep-dark-water`). Scripts que escrevem rodam com
@@ -760,3 +760,21 @@ Migração aplicada **só no staging**. Produção: publicar, `migrate deploy`
 Ver D51–D54, B9.
 
 1108 testes, typecheck e build ok, lint sem erro novo.
+
+### 08/12 · 1.11 — a verificação do bucket passa a rodar no app 🔄 aguarda publicação
+`lib/storage-check.ts` · `app/api/cron/storage-check/route.ts` · `vercel.json`
+`scripts/check-storage.mts` · 10 testes novos
+
+1.11 está parada em B5 há dias pelo mesmo motivo: as credenciais de storage só
+existem na Vercel, como variáveis sensíveis que não saem de lá. Em vez de
+pedir que alguém copie segredo para uma máquina, a verificação foi até elas:
+virou função do app e um cron semanal que grava, lê byte a byte e apaga um
+objeto próprio sob `diagnostico/`. O script passou a usar a mesma função.
+
+Sem credencial local, o script diz "NÃO TESTÁVEL" e sai com 1 (conferido), e a
+rota responde 503 — nunca "passou" sem ter testado. Ver D55, B5.
+
+**Falta publicar.** Depois, o primeiro domingo (ou uma chamada manual com o
+`CRON_SECRET`) fecha B5.
+
+1118 testes, typecheck limpo, lint sem aviso novo.
