@@ -413,7 +413,7 @@ function Hero() {
           </Reveal>
           <Reveal delay={120}>
             <p className="mx-auto mt-5 max-w-2xl text-lg leading-relaxed text-slate-400">
-              Vendas, estoque, financeiro, fiscal, logística e produção num
+              Vendas, estoque, compras, financeiro e fiscal num
               único ecossistema — cada informação entra uma vez e percorre a
               operação inteira. Com inteligência artificial lendo os números
               junto com você.
@@ -1504,7 +1504,7 @@ const SOLUTION_POINTS: { icon: LucideIcon; title: string; text: string }[] = [
   {
     icon: Layers,
     title: "Cresce junto",
-    text: "Filiais, depósitos, produção e aprovações entram quando a operação pedir — sem trocar de sistema.",
+    text: "Filiais, depósitos e aprovações entram quando a operação pedir — sem trocar de sistema.",
   },
   {
     icon: UserCog,

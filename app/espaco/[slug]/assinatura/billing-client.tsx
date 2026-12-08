@@ -30,6 +30,7 @@ import {
   type InvoiceView,
 } from "@/lib/endurance/billing";
 import BillingDocumentCard from "./billing-document-card";
+import { textoDoCartao } from "@/lib/endurance/billing-card-text";
 import {
   changePlanAction,
   cancelSubscriptionAction,
@@ -296,6 +297,11 @@ export default function BillingClient({
             </p>
           )}
         </div>
+
+        {/* Forma de pagamento: o cadastro promete cartão, data da primeira
+            cobrança e "cancelar no teste não custa nada" — aqui o cliente
+            reencontra as três depois de cadastrar. */}
+        {!billing.virtual && <FormaDePagamento billing={billing} />}
 
         {/* Cancelamento / reativação */}
         {!billing.virtual && (
@@ -575,6 +581,40 @@ export default function BillingClient({
           </div>
         )}
       </section>
+    </div>
+  );
+}
+
+function FormaDePagamento({ billing }: { billing: BillingView }) {
+  const t = textoDoCartao(billing);
+  return (
+    <div className="mt-6 border-t border-slate-100 pt-4 dark:border-ink-800">
+      <div className="flex flex-wrap items-start justify-between gap-3 text-sm">
+        <span className="inline-flex items-center gap-1.5 text-slate-600 dark:text-slate-300">
+          <CreditCard className="h-4 w-4" /> Forma de pagamento
+        </span>
+        <div className="text-right">
+          <p
+            className={
+              billing.temCartao
+                ? "font-medium text-slate-700 dark:text-slate-200"
+                : "text-slate-500 dark:text-slate-400"
+            }
+          >
+            {t.titulo}
+          </p>
+          {t.primeiraCobranca && (
+            <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+              {t.primeiraCobranca}
+            </p>
+          )}
+          {t.avisoDoTeste && (
+            <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+              {t.avisoDoTeste}
+            </p>
+          )}
+        </div>
+      </div>
     </div>
   );
 }
