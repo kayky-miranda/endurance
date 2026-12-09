@@ -2,6 +2,7 @@ import "server-only";
 import { prisma } from "@/lib/db";
 import { gravarDocumentoFiscal } from "./fiscal-archive";
 import { money } from "./money";
+import { T } from "./sql";
 import { documentoCusta, registrarDocumentoFiscal } from "./fiscal-quota";
 import { resolvePlanContext } from "./plan-limits";
 import { PAGE_SIZE, clampPage, pageMeta, type PageMeta } from "./pagination";
@@ -25,6 +26,7 @@ import {
   withinCancelWindow,
 } from "./fiscal-cancel-window";
 import { checkNfceDestinatario } from "./nfce-destinatario";
+import { docDaNota } from "./fiscal-emission-rules";
 import {
   blockingForEmission,
   evaluateReadiness,
@@ -94,7 +96,10 @@ export async function ensureFiscalConfig(org: string) {
 export async function getFiscalConfigView(
   org: string,
 ): Promise<FiscalConfigView> {
-  const c = await ensureFiscalConfig(org);
+  return toConfigView(await ensureFiscalConfig(org));
+}
+
+function toConfigView(c: FiscalCfg): FiscalConfigView {
   return {
     cnpj: c.cnpj,
     razaoSocial: c.razaoSocial,
@@ -130,7 +135,28 @@ export type EmitResult =
        */
       avisoCota?: string;
     }
-  | { ok: false; error: string };
+  | {
+      ok: false;
+      error: string;
+      /**
+       * A falha é TRANSITÓRIA (provedor/SEFAZ fora, ainda processando, gravação
+       * local falhou depois de autorizar) — tentar de novo com a mesma
+       * referência é seguro e é o certo. Ausente = precisa de ação humana
+       * (rejeição, cadastro incompleto). Ver fiscal-emission-rules.ts.
+       */
+      retry?: boolean;
+    };
+
+/** Opções de emissão — usadas pela fila de emissão no ato da venda (D63). */
+export interface EmitOptions {
+  /**
+   * Referência idempotente no provedor. Padrão: o id da venda. Reemissão
+   * depois de cancelamento usa outra (a antiga existe lá como cancelada).
+   */
+  ref?: string;
+  /** Injeção de rede para testes/verificadores. */
+  fetchImpl?: typeof fetch;
+}
 
 const PAY_LABEL: Record<string, string> = {
   dinheiro: "Dinheiro",
@@ -153,6 +179,7 @@ type FiscalCfg = Awaited<ReturnType<typeof ensureFiscalConfig>>;
 export async function emitNfce(
   org: string,
   saleId: string,
+  opts: EmitOptions = {},
 ): Promise<EmitResult> {
   const sale = await prisma.sale.findUnique({
     where: { id: saleId },
@@ -174,10 +201,14 @@ export async function emitNfce(
   // checagem fica ANTES do despacho para valer nos dois caminhos (simulado e
   // provedor real) — na simulação ela também importa, senão a homologação
   // ensinaria um fluxo que quebra no primeiro dia de produção.
-  const dest = checkNfceDestinatario(sale.customer?.document);
+  //
+  // O documento da nota é o "CPF na nota?" digitado no caixa, quando houver;
+  // senão o do cadastro do cliente.
+  const docNota = docDaNota(sale.consumerDoc, sale.customer?.document);
+  const dest = checkNfceDestinatario(docNota);
   if (!dest.ok) return { ok: false, error: dest.error! };
 
-  const resolution = resolveFiscalProvider(cfg);
+  const resolution = resolveFiscalProvider(cfg, { fetchImpl: opts.fetchImpl });
   if (resolution.kind === "error")
     return { ok: false, error: resolution.error };
 
@@ -208,6 +239,7 @@ export async function emitNfce(
       cfg,
       resolution.ambiente,
       resolution.provider,
+      opts.ref ?? sale.id,
     );
   return emitNfceSimulated(org, sale, cfg);
 }
@@ -282,6 +314,7 @@ async function emitNfceViaProvider(
   cfg: FiscalCfg,
   ambiente: FiscalAmbiente,
   provider: FiscalProvider,
+  ref: string,
 ): Promise<EmitResult> {
   // Carrega os produtos das linhas para usar NCM e unidade REAIS de cada item;
   // o defaultNcm da empresa só entra como fallback quando o produto não tem NCM.
@@ -320,15 +353,13 @@ async function emitNfceViaProvider(
 
   const emissao = new Date();
   const input: NfceEmitInput = {
-    ref: sale.id,
+    ref,
     ambiente,
     emissao,
     emit: { cnpj: cfg.cnpj, ie: cfg.ie, crt: cfg.crt, uf: cfg.uf },
     tributacao: taxConfigFrom(cfg),
     naturezaOperacao: cfg.naturezaOperacao,
-    dest: sale.customer?.document
-      ? { nome: sale.customer.name, doc: sale.customer.document }
-      : null,
+    dest: destinatarioDaVenda(sale),
     itens,
     pagamentos: sale.payments.map((p) => ({
       metodo: p.method,
@@ -347,7 +378,14 @@ async function emitNfceViaProvider(
         : r.status === "rejeitado"
           ? "NFC-e rejeitada pela SEFAZ."
           : "Falha na emissão fiscal.";
-    return { ok: false, error: r.mensagem ?? fallback };
+    // Processando ou sem comunicação: a venda está certa e a mesma referência
+    // pode ser reenviada (o provedor devolve o que já existe). Rejeição não:
+    // repetir dá o mesmo erro.
+    return {
+      ok: false,
+      error: r.mensagem ?? fallback,
+      retry: r.status !== "rejeitado",
+    };
   }
   if (!r.chave)
     return {
@@ -385,7 +423,7 @@ async function emitNfceViaProvider(
     xml,
     valorTotal: sale.total,
     provider: provider.id,
-    providerRef: sale.id,
+    providerRef: ref,
     danfeUrl: r.danfeUrl ?? "",
     xmlUrlProvider: r.xmlUrl ?? "",
     dataEmissao: emissao,
@@ -413,7 +451,13 @@ async function emitNfceViaProvider(
 
     return { ok: true, docId: doc.id, chave: r.chave, numero, avisoCota };
   } catch {
-    return { ok: false, error: "Falha ao gravar o documento fiscal." };
+    // A SEFAZ JÁ autorizou: a nota existe. Reenviar com a mesma referência
+    // traz de volta o documento autorizado e grava de novo — por isso retry.
+    return {
+      ok: false,
+      error: "Nota autorizada, mas a gravação local falhou. Reenviando.",
+      retry: true,
+    };
   }
 }
 
@@ -471,9 +515,7 @@ async function emitNfceSimulated(
       municipio: cfg.municipio,
       cMun: cfg.cMun,
     },
-    dest: sale.customer?.document
-      ? { nome: sale.customer.name, doc: sale.customer.document }
-      : null,
+    dest: destinatarioDaVenda(sale),
     itens: sale.items.map((it) => ({
       nome: it.name,
       quantidade: it.quantity,
@@ -528,6 +570,20 @@ async function emitNfceSimulated(
   } catch {
     return { ok: false, error: "Falha ao gravar o documento fiscal." };
   }
+}
+
+/**
+ * Destinatário da nota: o documento digitado no caixa tem precedência sobre o
+ * cadastro do cliente. O nome só acompanha quando o documento É o do cliente —
+ * pôr o nome do cadastro ao lado de outro CPF misturaria duas pessoas.
+ */
+function destinatarioDaVenda(
+  sale: SaleWithRelations,
+): { nome: string; doc: string } | null {
+  const doc = docDaNota(sale.consumerDoc, sale.customer?.document);
+  if (!doc) return null;
+  const docCliente = (sale.customer?.document ?? "").replace(/\D/g, "");
+  return { nome: docCliente === doc ? (sale.customer?.name ?? "") : "", doc };
 }
 
 export async function cancelNfce(
@@ -591,11 +647,25 @@ export async function cancelNfce(
   return { ok: true };
 }
 
+/**
+ * Situação fiscal de uma venda na central. Junta o documento (verdade final:
+ * autorizada/cancelada) com a fila de emissão (o que aconteceu antes dele).
+ */
+export type NfceRowStatus =
+  | "autorizada"
+  | "cancelada"
+  | "processando"
+  | "rejeitada"
+  | "erro"
+  | "pendente"
+  | "sem_nota";
+
 export interface NfceRow {
   saleId: string;
   docId: string | null;
   numero: number | null;
-  status: "autorizada" | "cancelada" | "pendente";
+  status: NfceRowStatus;
+  modelo: "65" | "55";
   chave: string | null;
   total: number;
   cliente: string;
@@ -606,6 +676,22 @@ export interface NfceRow {
   podeCancelar: boolean;
   /** Texto do prazo para o operador — vazio quando não se aplica. */
   prazoCancelamento: string;
+  /** Motivo da última falha (rejeição ou comunicação). */
+  ultimoErro: string;
+  tentativas: number;
+  origem: string;
+}
+
+export interface NfceFiltros {
+  /** Datas no formato AAAA-MM-DD (dia de Brasília). */
+  de?: string;
+  ate?: string;
+  status?: string;
+  /** Nome do cliente ou final do código da venda. */
+  q?: string;
+  modelo?: string;
+  /** Uma venda específica (link "Ver na central fiscal" do PDV). */
+  venda?: string;
 }
 
 export interface NfceOverview {
@@ -617,82 +703,174 @@ export interface NfceOverview {
     valorMes: number;
     emitidasHoje: number;
     pendentes: number;
+    /** Rejeitadas + sem comunicação: o que pede atenção. */
+    comFalha: number;
   };
+  /** Produtos sem NCM de 8 dígitos (caem no NCM padrão ou bloqueiam). */
+  produtosSemNcm: number;
+  automatica: boolean;
+}
+
+const STATUS_FILA = ["processando", "rejeitada", "erro", "pendente"];
+
+/** Início do dia AAAA-MM-DD em Brasília, como instante real (T5). */
+function diaBrasilia(iso: string | undefined, fim = false): Date | null {
+  if (!iso || !/^\d{4}-\d{2}-\d{2}$/.test(iso)) return null;
+  const d = new Date(`${iso}T00:00:00-03:00`);
+  if (Number.isNaN(d.getTime())) return null;
+  return fim ? new Date(d.getTime() + 864e5) : d;
+}
+
+/** Filtro de vendas da central — exportado para teste. */
+export function whereDaCentral(
+  org: string,
+  f: NfceFiltros = {},
+): Prisma.SaleWhereInput {
+  const and: Prisma.SaleWhereInput[] = [{ organizationId: org }];
+  const de = diaBrasilia(f.de);
+  const ate = diaBrasilia(f.ate, true);
+  if (de || ate)
+    and.push({ createdAt: { ...(de ? { gte: de } : {}), ...(ate ? { lt: ate } : {}) } });
+  if (f.venda) and.push({ id: f.venda });
+  const q = (f.q ?? "").trim();
+  if (q)
+    and.push({
+      OR: [
+        { customer: { name: { contains: q, mode: "insensitive" } } },
+        { id: { endsWith: q.toLowerCase() } },
+      ],
+    });
+  if (f.modelo === "65" || f.modelo === "55")
+    and.push({
+      OR: [
+        { fiscalDoc: { modelo: f.modelo } },
+        { fiscalDoc: { is: null }, fiscalEmission: { modelo: f.modelo } },
+      ],
+    });
+  switch (f.status) {
+    case "autorizada":
+    case "cancelada":
+      and.push({ fiscalDoc: { status: f.status } });
+      break;
+    case "sem_nota":
+      and.push({ fiscalDoc: { is: null }, fiscalEmission: { is: null } });
+      break;
+    default:
+      if (f.status && STATUS_FILA.includes(f.status))
+        and.push({
+          fiscalEmission: { status: f.status },
+          OR: [
+            { fiscalDoc: { is: null } },
+            { fiscalDoc: { status: "cancelada" } },
+          ],
+        });
+  }
+  return { AND: and };
+}
+
+/** Status mostrado na central para uma venda (função pura). */
+export function statusDaCentral(
+  doc: { status: string } | null | undefined,
+  emissao: { status: string } | null | undefined,
+): NfceRowStatus {
+  if (doc?.status === "autorizada") return "autorizada";
+  const fila = emissao?.status;
+  if (fila && STATUS_FILA.includes(fila)) return fila as NfceRowStatus;
+  if (doc?.status === "cancelada") return "cancelada";
+  return emissao ? "pendente" : "sem_nota";
 }
 
 export async function getNfceOverview(
   org: string,
   rawPage = 1,
+  filtros: NfceFiltros = {},
 ): Promise<NfceOverview> {
   // Mês e dia de Brasília como instantes reais (T5): dataEmissao é carimbo
   // de instante, e o servidor de produção roda em UTC.
   const startMonth = inicioDoMesReal();
   const startDay = inicioDoDiaReal();
+  const where = whereDaCentral(org, filtros);
 
-  // UMA onda: configuração, KPIs e a página pedida da lista. Antes eram três
-  // em fila (config → KPIs → lista). A lista só esperava o total para ajustar
-  // a página; refazer a consulta só vale no caso raro de a página pedida
-  // passar do fim.
+  // UMA onda: configuração, KPIs e a página pedida da lista (D62).
   const listar = (p: number) =>
     prisma.sale.findMany({
-      where: { organizationId: org },
+      where,
       orderBy: { createdAt: "desc" },
       skip: (p - 1) * PAGE_SIZE,
       take: PAGE_SIZE,
-      include: { fiscalDoc: true, customer: true },
+      include: { fiscalDoc: true, fiscalEmission: true, customer: true },
     });
   const pedida = clampPage(rawPage, Number.MAX_SAFE_INTEGER);
 
-  // KPIs agregados no banco (contagens/somas globais, não da página atual).
-  const [config, salesTotal, mes, emitidasHoje, pendentes, salesPedida] =
-    await Promise.all([
-      getFiscalConfigView(org),
-      prisma.sale.count({ where: { organizationId: org } }),
-      prisma.fiscalDocument.aggregate({
-        where: {
-          organizationId: org,
-          status: "autorizada",
-          dataEmissao: { gte: startMonth },
-        },
-        _count: true,
-        _sum: { valorTotal: true },
-      }),
-      prisma.fiscalDocument.count({
-        where: {
-          organizationId: org,
-          status: "autorizada",
-          dataEmissao: { gte: startDay },
-        },
-      }),
-      prisma.sale.count({
-        where: {
-          organizationId: org,
-          OR: [
-            { fiscalDoc: { is: null } },
-            { fiscalDoc: { status: "cancelada" } },
-          ],
-        },
-      }),
-      listar(pedida),
-    ]);
+  const [
+    config,
+    salesTotal,
+    mes,
+    emitidasHoje,
+    pendentes,
+    comFalha,
+    produtosSemNcm,
+    salesPedida,
+  ] = await Promise.all([
+    ensureFiscalConfig(org),
+    prisma.sale.count({ where }),
+    prisma.fiscalDocument.aggregate({
+      where: {
+        organizationId: org,
+        status: "autorizada",
+        dataEmissao: { gte: startMonth },
+      },
+      _count: true,
+      _sum: { valorTotal: true },
+    }),
+    prisma.fiscalDocument.count({
+      where: {
+        organizationId: org,
+        status: "autorizada",
+        dataEmissao: { gte: startDay },
+      },
+    }),
+    prisma.sale.count({
+      where: {
+        organizationId: org,
+        OR: [
+          { fiscalDoc: { is: null } },
+          { fiscalDoc: { status: "cancelada" } },
+        ],
+      },
+    }),
+    prisma.fiscalEmission.count({
+      where: { organizationId: org, status: { in: ["rejeitada", "erro"] } },
+    }),
+    // NCM de 8 dígitos é o que a SEFAZ valida; contado no banco por regex.
+    prisma.$queryRaw<{ n: bigint }[]>`
+      SELECT COUNT(*)::bigint AS n FROM ${T("Product")}
+      WHERE "organizationId" = ${org} AND "deletedAt" IS NULL
+        AND regexp_replace("ncm", '[^0-9]', '', 'g') !~ '^[0-9]{8}$'`.then((r) =>
+      Number(r[0]?.n ?? 0),
+    ),
+    listar(pedida),
+  ]);
 
   const page = clampPage(rawPage, salesTotal);
   const sales = page === pedida ? salesPedida : await listar(page);
 
   const rows: NfceRow[] = sales.map((s) => {
     const d = s.fiscalDoc;
-    const status: NfceRow["status"] = !d
-      ? "pendente"
-      : (d.status as "autorizada" | "cancelada");
+    const e = s.fiscalEmission;
+    const status = statusDaCentral(d, e);
+    const autorizada = status === "autorizada" && d;
     return {
       saleId: s.id,
       docId: d?.id ?? null,
       numero: d?.numero ?? null,
       status,
+      modelo: (d?.modelo ?? e?.modelo) === "55" ? "55" : "65",
       chave: d?.chave ?? null,
       total: money(s.total),
-      cliente: s.customer?.name ?? "Consumidor não identificado",
+      cliente: s.customer?.name ?? (s.consumerDoc ? `Doc. ${s.consumerDoc}` : "Consumidor não identificado"),
       quando: s.createdAt.toLocaleString("pt-BR", {
+        timeZone: "America/Sao_Paulo",
         day: "2-digit",
         month: "2-digit",
         hour: "2-digit",
@@ -700,17 +878,19 @@ export async function getNfceOverview(
       }),
       simulado: Boolean(d) && !d!.provider,
       podeCancelar:
-        status === "autorizada" &&
+        Boolean(autorizada) &&
         withinCancelWindow(d!.modelo, d!.dataAutorizacao ?? d!.dataEmissao),
-      prazoCancelamento:
-        status === "autorizada"
-          ? cancelWindowLabel(d!.modelo, d!.dataAutorizacao ?? d!.dataEmissao)
-          : "",
+      prazoCancelamento: autorizada
+        ? cancelWindowLabel(d!.modelo, d!.dataAutorizacao ?? d!.dataEmissao)
+        : "",
+      ultimoErro: e?.ultimoErro ?? "",
+      tentativas: e?.tentativas ?? 0,
+      origem: e?.origem ?? "",
     };
   });
 
   return {
-    config,
+    config: toConfigView(config),
     rows,
     pageMeta: pageMeta(page, salesTotal),
     kpis: {
@@ -718,7 +898,10 @@ export async function getNfceOverview(
       valorMes: money(mes._sum.valorTotal),
       emitidasHoje,
       pendentes,
+      comFalha,
     },
+    produtosSemNcm,
+    automatica: config.nfceAutomatica,
   };
 }
 
@@ -764,6 +947,29 @@ function toSnapshot(c: FiscalCfg): EstablishmentSnapshot {
     respNome: c.respNome,
     respCpf: c.respCpf,
   };
+}
+
+/**
+ * O que impede a emissão de NFC-e AGORA — a mesma regra que `emitNfce` aplica
+ * (provedor resolvível + gate de prontidão). Lista vazia = apta.
+ */
+export async function pendenciasParaEmitir(org: string): Promise<string[]> {
+  return (await situacaoFiscal(org)).pendencias;
+}
+
+/** Uma leitura da config: pendências + se a emissão automática está ligada. */
+export async function situacaoFiscal(
+  org: string,
+): Promise<{ pendencias: string[]; automatica: boolean }> {
+  const cfg = await ensureFiscalConfig(org);
+  const r = resolveFiscalProvider(cfg);
+  const pendencias =
+    r.kind === "error"
+      ? [r.error]
+      : blockingForEmission(toSnapshot(cfg), "nfce", {
+          simulated: r.kind === "simulate",
+        }).map((f) => f.label);
+  return { pendencias, automatica: cfg.nfceAutomatica };
 }
 
 /** Prontidão fiscal calculada a partir do cadastro atual. */

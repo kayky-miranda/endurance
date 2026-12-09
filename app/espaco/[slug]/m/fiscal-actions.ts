@@ -3,11 +3,11 @@
 import { revalidatePath } from "next/cache";
 import { requirePermission, requirePermissionVerified } from "@/lib/auth";
 import { prisma } from "@/lib/db";
+import { cancelNfce, type EmitResult } from "@/lib/endurance/fiscal-service";
 import {
-  emitNfce,
-  cancelNfce,
-  type EmitResult,
-} from "@/lib/endurance/fiscal-service";
+  processarEmissao,
+  registrarCancelamentoNaFila,
+} from "@/lib/endurance/fiscal-emission";
 import { onboardFiscalCompany } from "@/lib/endurance/fiscal-onboarding";
 import { logActivity } from "@/lib/endurance/activity-log";
 import { FiscalConfigSchema, firstError } from "@/lib/validation";
@@ -17,17 +17,30 @@ export async function emitNfceAction(saleId: string): Promise<EmitResult> {
   const gate = await requirePermissionVerified("fiscal.manage");
   if (!gate.ok) return gate;
   const s = gate.session;
-  const res = await emitNfce(s.org, saleId);
-  if (res.ok) {
-    revalidatePath(`/espaco/${s.slug}/m/nfce`);
-    await logActivity(
-      s,
-      "nfce.emit",
-      `Emitiu NFC-e nº ${res.numero}`,
-      res.docId,
-    );
-  }
-  return res;
+  // Pela fila (D63): mesma trava contra duplicidade e mesmo histórico que a
+  // emissão do PDV — dois caminhos de emissão com regras diferentes era o
+  // que deixava nota sem rastro.
+  const r = await processarEmissao(s.org, saleId, {
+    origem: "manual",
+    actorName: s.name,
+  });
+  revalidatePath(`/espaco/${s.slug}/m/nfce`);
+  if (!r.ok) return r;
+  const v = r.view;
+  if (v.status !== "autorizada" || !v.docId || !v.chave)
+    return {
+      ok: false,
+      error: v.ultimoErro || v.mensagem,
+      retry: v.status === "erro" || v.status === "processando",
+    };
+  await logActivity(s, "nfce.emit", `Emitiu NFC-e nº ${v.numero}`, v.docId);
+  return {
+    ok: true,
+    docId: v.docId,
+    chave: v.chave,
+    numero: v.numero ?? 0,
+    avisoCota: v.avisoCota,
+  };
 }
 
 export async function cancelNfceAction(
@@ -39,6 +52,7 @@ export async function cancelNfceAction(
   const s = gate.session;
   const res = await cancelNfce(s.org, docId, motivo);
   if (res.ok) {
+    await registrarCancelamentoNaFila(s.org, docId, motivo.trim(), s.name);
     revalidatePath(`/espaco/${s.slug}/m/nfce`);
     await logActivity(
       s,

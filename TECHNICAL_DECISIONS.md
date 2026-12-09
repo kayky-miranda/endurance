@@ -1524,3 +1524,66 @@ Compras (sempre) e em NFC-e (às vezes), sem erro, com o payload RSC íntegro.
 Navegação que pode congelar em silêncio não vai para produção: os 54
 \`loading.tsx\` voltaram. Os 300 ms do C são esse piso, não o servidor (28 ms
 de média).
+
+## D63 · NFC-e no ato da venda: fila de emissão fora da transação da venda
+
+**Problema.** A venda do PDV não emitia nota. A NFC-e era um botão na tela
+Fiscal, venda a venda — para o varejo, o fluxo esperado é a nota sair no
+fechamento. E a emissão só deixava rastro quando dava certo: `FiscalDocument`
+nasce na autorização (chave e número obrigatórios), então "pedida",
+"processando", "rejeitada" e "SEFAZ fora" não existiam em lugar nenhum.
+
+**Decisão.**
+
+1. **A venda pede; a transmissão vem depois.** Com a emissão automática
+   ligada, `finalizeSaleAction` grava a venda e, NA MESMA transação, uma linha
+   `FiscalEmission` pendente (`solicitarEmissaoNaVenda`). A transmissão roda
+   FORA da transação: o caixa chama `emitirNotaDaVendaAction` logo após a
+   resposta e o operador já pode iniciar outra venda. A SEFAZ nunca segura nem
+   desfaz uma venda; falha fiscal não duplica venda, pagamento ou estoque.
+2. **Uma linha por venda é a trava contra duplicidade.** Só transmite quem
+   "pega" a linha num `updateMany` condicional (status permitido + `updatedAt`
+   inalterado, ou trava vencida há 2 min). Verificado: 5 processamentos
+   simultâneos da mesma venda → 1 documento, 1 tentativa.
+3. **Referência idempotente no provedor.** A mesma por tentativa (o id da
+   venda, compatível com o que já foi emitido); reemissão depois de cancelar
+   usa `<venda>-<n>` (`sequencia`), porque a ref antiga continua existindo lá
+   como cancelada. A nota cancelada vai para o arquivo (D59).
+4. **Falha transitória × falha que pede ação.** Provedor 5xx/429/408, rede,
+   "processando" → `erro`, reenvio automático com espera crescente (1, 2, 5, 15,
+   30, 60, 120, 240 min; depois só manual). Rejeição da SEFAZ e recusa do
+   provedor (4xx) → `rejeitada`, sem reenvio automático. **Achado no teste real
+   de homologação:** o Focus responde "CNPJ do emitente não autorizado" com 4xx
+   e sem `status`; o adaptador chamava isso de `erro` e reenviaria oito vezes.
+   Agora 4xx é recusa (`transitorio()` no adaptador).
+5. **Retomada sem infraestrutura nova.** O que ficou para trás (navegador
+   fechado, SEFAZ fora) é retransmitido ao abrir o PDV ou a central fiscal, em
+   `after()` (não atrasa a página), e por um cron diário `fiscal-retry` como
+   rede de segurança. Diário porque o plano atual da Vercel só aceita cron
+   diário; num plano que aceite, `*/10 * * * *`.
+6. **Emissão automática é opt-in** (`FiscalConfig.nfceAutomatica`, padrão
+   desligado), e só liga com o cadastro apto (`pendenciasParaEmitir`): ligar
+   incompleto encheria a fila com uma rejeição por venda. Desligada, o caixa
+   tem "Emitir NFC-e" com um clique após a venda.
+7. **"CPF/CNPJ na nota?"** (`Sale.consumerDoc`) sem cadastrar cliente,
+   validado pelo dígito verificador ANTES de gravar a venda. CNPJ → NF-e (55);
+   sem documento ou CPF → NFC-e (65). O digitado vence o cadastro do cliente.
+8. **Histórico fiscal** (`FiscalEvent`): solicitada, transmitida, reenvio,
+   autorizada, rejeitada, erro, cancelada — com quem e quando. Sem FK para a
+   venda, como o arquivo de notas.
+9. **NF-e simulada recusada em produção.** `emitNfe` montava um documento
+   simulado "autorizado" mesmo com a empresa em Produção ou com provedor real.
+   Agora recusa com mensagem clara: a NF-e real (modelo 55) ainda não existe.
+
+**Contingência — o que foi feito e o que NÃO.** A venda segue com a SEFAZ fora
+e a nota é transmitida quando ela volta (fila + reenvio). Isso NÃO é a
+contingência offline legal da NFC-e (tpEmis 9, emitida e assinada no ato e
+transmitida em até 24 h): ela exige assinar o XML com o certificado do
+cliente, que fica no provedor, e o suporte do provedor a esse modo não foi
+confirmado. Registrado em BLOCKERS (B13). Até lá, o tempo sem nota é o tempo de
+indisponibilidade da SEFAZ/provedor, visível na central.
+
+**Verificação.** `scripts/verificar-nfce-pdv.mts` no staging: 38/38 (inclui
+uma NFC-e real enviada ao Focus em homologação, sem valor fiscal: rejeitada
+por "CNPJ do emitente não autorizado", classificada certo). 36 testes novos.
+E2E `nfce-no-pdv.spec.ts`.

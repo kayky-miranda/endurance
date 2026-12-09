@@ -43,12 +43,17 @@ const INPUT: NfceEmitInput = {
 
 /** fetch falso: delega a um handler que decide a resposta por método/URL. */
 function fakeFetch(
-  handler: (url: string, init: { method: string }) => { ok?: boolean; body?: unknown },
+  handler: (
+    url: string,
+    init: { method: string },
+  ) => { ok?: boolean; status?: number; body?: unknown },
 ): typeof fetch {
   return (async (url: string, init: { method: string }) => {
     const r = handler(String(url), init);
+    const ok = r.ok ?? true;
     return {
-      ok: r.ok ?? true,
+      ok,
+      status: r.status ?? (ok ? 200 : 422),
       json: async () => r.body ?? {},
     } as Response;
   }) as unknown as typeof fetch;
@@ -140,6 +145,51 @@ describe("createFocusNfeProvider.emitNfce", () => {
     });
     const r = await provider.emitNfce(INPUT);
     expect(r.status).toBe("processando");
+  });
+});
+
+describe("createFocusNfeProvider.emitNfce — recusa × indisponibilidade (D63)", () => {
+  const prov = (status: number, body: unknown) =>
+    createFocusNfeProvider({
+      token: "t",
+      baseUrl: "https://homologacao.focusnfe.com.br",
+      sleepImpl: async () => {},
+      pollDelayMs: 0,
+      maxPolls: 1,
+      fetchImpl: fakeFetch(() => ({ ok: false, status, body })),
+    });
+
+  it("403 'CNPJ do emitente não autorizado' é recusa (pede ação), não queda", async () => {
+    // Resposta real vista no teste de homologação de 09/12/2026.
+    const r = await prov(403, {
+      codigo: "permissao_negada",
+      mensagem: "CNPJ do emitente não autorizado.",
+    }).emitNfce(INPUT);
+    expect(r.status).toBe("rejeitado");
+    expect(r.mensagem).toBe("CNPJ do emitente não autorizado.");
+  });
+
+  it("503 do provedor é indisponibilidade passageira", async () => {
+    const r = await prov(503, { mensagem: "Serviço indisponível" }).emitNfce(INPUT);
+    expect(r.status).toBe("erro");
+  });
+
+  it("429 (limite de requisições) também é passageiro", async () => {
+    const r = await prov(429, { mensagem: "Muitas requisições" }).emitNfce(INPUT);
+    expect(r.status).toBe("erro");
+  });
+
+  it("falha de rede (exceção) é passageira", async () => {
+    const provider = createFocusNfeProvider({
+      token: "t",
+      baseUrl: "https://homologacao.focusnfe.com.br",
+      fetchImpl: (async () => {
+        throw new Error("ECONNRESET");
+      }) as unknown as typeof fetch,
+    });
+    const r = await provider.emitNfce(INPUT);
+    expect(r.status).toBe("erro");
+    expect(r.mensagem).toMatch(/comunicação/);
   });
 });
 

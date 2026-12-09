@@ -1,4 +1,11 @@
+import { after } from "next/server";
 import { prisma } from "@/lib/db";
+import { comEscopo } from "@/lib/db-rls";
+import {
+  retomarPendentesDaEmpresa,
+  situacaoFiscal,
+} from "@/lib/endurance/fiscal-emission";
+import { logger } from "@/lib/logger";
 import { money } from "@/lib/endurance/money";
 import { getPixConfigView } from "@/lib/endurance/pix-service";
 import { hasPermission } from "@/lib/endurance/permissions";
@@ -16,15 +23,27 @@ export default async function PdvPage({
   const { mod, session, denied } = await loadModule(slug, "pdv");
   if (denied) return <DeniedModule slug={slug} mod={mod} />;
 
-  const [rows, pixConfig] = session
+  const [rows, pixConfig, fiscalSit] = session
     ? await Promise.all([
         prisma.product.findMany({
           where: { organizationId: session.org },
           orderBy: { createdAt: "desc" },
         }),
         getPixConfigView(session.org),
+        situacaoFiscal(session.org),
       ])
-    : [[], null];
+    : [[], null, { automatica: false, pendencias: ["sessão"] }];
+
+  // Notas que ficaram para trás (SEFAZ fora, navegador fechado no meio):
+  // retomadas DEPOIS de a página ser entregue — abrir o caixa não espera.
+  if (session) {
+    const org = session.org;
+    after(() =>
+      comEscopo(org, () => retomarPendentesDaEmpresa(org, 5)).catch((e) =>
+        logger.error("Retomada fiscal no PDV falhou", { org, err: String(e) }),
+      ),
+    );
+  }
   const products: Product[] = rows.map((p) => ({
     id: p.id,
     name: p.name,
@@ -39,6 +58,10 @@ export default async function PdvPage({
       products={products}
       slug={slug}
       pixHasDevice={pixConfig?.hasDevice ?? false}
+      fiscal={{
+        automatica: fiscalSit.automatica,
+        pronto: fiscalSit.pendencias.length === 0,
+      }}
       canManageProducts={
         !!session &&
         hasPermission(session.role, session.permissions, "products.manage")

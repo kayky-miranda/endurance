@@ -1,4 +1,8 @@
 import { CheckCircle2, Clock, DollarSign, FileText } from "lucide-react";
+import { after } from "next/server";
+import { comEscopo } from "@/lib/db-rls";
+import { logger } from "@/lib/logger";
+import { retomarPendentesDaEmpresa } from "@/lib/endurance/fiscal-emission";
 import {
   getNfceOverview,
   getFiscalReadiness,
@@ -27,7 +31,15 @@ export default async function NfcePage({
   searchParams,
 }: {
   params: Promise<{ slug: string }>;
-  searchParams: Promise<{ pagina?: string }>;
+  searchParams: Promise<{
+    pagina?: string;
+    de?: string;
+    ate?: string;
+    status?: string;
+    q?: string;
+    modelo?: string;
+    venda?: string;
+  }>;
 }) {
   const { slug } = await params;
   const sp = await searchParams;
@@ -38,11 +50,28 @@ export default async function NfcePage({
   // esperas seguidas, cada uma com suas idas ao banco).
   const [data, imported, readiness] = session
     ? await Promise.all([
-        getNfceOverview(session.org, parsePage(sp.pagina)),
+        getNfceOverview(session.org, parsePage(sp.pagina), {
+          de: sp.de,
+          ate: sp.ate,
+          status: sp.status,
+          q: sp.q,
+          modelo: sp.modelo,
+          venda: sp.venda,
+        }),
         getImportedInvoices(session.org),
         getFiscalReadiness(session.org),
       ])
     : [null, [], null];
+
+  // Notas que ficaram para trás são retomadas depois de a página sair.
+  if (session) {
+    const org = session.org;
+    after(() =>
+      comEscopo(org, () => retomarPendentesDaEmpresa(org, 5)).catch((e) =>
+        logger.error("Retomada fiscal na central falhou", { org, err: String(e) }),
+      ),
+    );
+  }
 
   return (
     <div className="space-y-6">
@@ -79,7 +108,7 @@ export default async function NfcePage({
             />
             <KpiCard
               icon={Clock}
-              label="Vendas sem NFC-e"
+              label="Vendas sem nota"
               value={String(data.kpis.pendentes)}
               from="from-amber-500"
               to="to-amber-600"
@@ -94,7 +123,22 @@ export default async function NfcePage({
             />
           )}
           <FiscalQuotaMeter org={session!.org} />
-          <FiscalClient slug={slug} rows={data.rows} config={data.config} />
+          <FiscalClient
+            slug={slug}
+            rows={data.rows}
+            config={data.config}
+            automatica={data.automatica}
+            comFalha={data.kpis.comFalha}
+            produtosSemNcm={data.produtosSemNcm}
+            filtros={{
+              de: sp.de ?? "",
+              ate: sp.ate ?? "",
+              status: sp.status ?? "",
+              q: sp.q ?? "",
+              modelo: sp.modelo ?? "",
+              venda: sp.venda ?? "",
+            }}
+          />
           <Pager param="pagina" meta={data.pageMeta} />
           <ImportedInvoicesList rows={imported} />
         </>

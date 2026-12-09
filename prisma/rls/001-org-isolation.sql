@@ -160,6 +160,16 @@ ALTER TABLE endurance_main."FiscalDocument" FORCE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS org_isolation ON endurance_main."FiscalDocument";
 CREATE POLICY org_isolation ON endurance_main."FiscalDocument" USING ("organizationId" = endurance_main.current_org()) WITH CHECK ("organizationId" = endurance_main.current_org());
 
+ALTER TABLE endurance_main."FiscalEmission" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE endurance_main."FiscalEmission" FORCE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS org_isolation ON endurance_main."FiscalEmission";
+CREATE POLICY org_isolation ON endurance_main."FiscalEmission" USING ("organizationId" = endurance_main.current_org()) WITH CHECK ("organizationId" = endurance_main.current_org());
+
+ALTER TABLE endurance_main."FiscalEvent" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE endurance_main."FiscalEvent" FORCE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS org_isolation ON endurance_main."FiscalEvent";
+CREATE POLICY org_isolation ON endurance_main."FiscalEvent" USING ("organizationId" = endurance_main.current_org()) WITH CHECK ("organizationId" = endurance_main.current_org());
+
 ALTER TABLE endurance_main."FiscalDocumentArchive" ENABLE ROW LEVEL SECURITY;
 ALTER TABLE endurance_main."FiscalDocumentArchive" FORCE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS org_isolation ON endurance_main."FiscalDocumentArchive";

@@ -974,3 +974,26 @@ Testes: 1183 unitários (BRT e UTC), E2E 14/15 + varredura de rotas 27/27 em
 duas execuções isoladas, `verificar-agregados` 13/13 no código novo e no
 anterior. Com `DB_RLS=on` o cadastro falha — defeito pré-existente, registrado
 em B7.
+
+### 09/12 · NFC-e no ato da venda (PDV) ✅ (local) · produção aguarda migração + deploy
+Migração `20261209120000_nfce_no_ato_da_venda` (aditiva, aplicada no STAGING) ·
+`lib/endurance/fiscal-emission.ts` · `fiscal-emission-rules.ts` ·
+`fiscal-service.ts` · `nfe-service.ts` · `fiscal-providers/focus-nfe.ts` ·
+`m/pdv-actions.ts` · `m/pdv-client.tsx` · `m/pdv/page.tsx` ·
+`m/fiscal-emission-actions.ts` · `m/fiscal-actions.ts` · `m/fiscal-client.tsx` ·
+`m/nfce/page.tsx` · `nfce/[docId]/xml/route.ts` · `api/cron/fiscal-retry` ·
+`vercel.json` · `prisma/rls/001-org-isolation.sql` · D63 · B13
+
+- Venda pede a nota na mesma transação; transmissão fora dela, sem segurar o
+  caixa. Emissão automática opt-in (liga só com cadastro apto) ou um clique.
+- "CPF/CNPJ na nota" no caixa, validado por dígito antes de gravar; CNPJ → NF-e.
+- Estados: pendente, processando, autorizada, rejeitada, sem comunicação,
+  cancelada. Reenvio automático com espera crescente; rejeição só manual.
+- Central: filtros (período, status, tipo, cliente/venda), reenviar, emitir de
+  novo após cancelamento, histórico por venda, aviso de produtos sem NCM,
+  liga/desliga da emissão automática, XML para baixar.
+- Achado e corrigido no teste real de homologação: recusa 4xx do Focus era
+  tratada como queda (reenviaria 8 vezes).
+- Corrigido: NF-e simulada saía "autorizada" com a empresa em Produção.
+- Verificação: `scripts/verificar-nfce-pdv.mts` 38/38 no staging (inclui
+  Focus homologação real); unitários novos (regras, central, adaptador).

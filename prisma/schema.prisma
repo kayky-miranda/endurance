@@ -34,6 +34,8 @@ model Organization {
   companyContacts      CompanyContact[]
   fiscalDocs           FiscalDocument[]
   fiscalDocsArquivados FiscalDocumentArchive[]
+  fiscalEmissions      FiscalEmission[]
+  fiscalEvents         FiscalEvent[]
   cashSessions         CashSession[]
   finEntries           FinancialEntry[]
   suppliers            Supplier[]
@@ -897,6 +899,10 @@ model FiscalConfig {
   // NCM padrão dos itens (8 díg.) quando o produto não tem NCM próprio. A SEFAZ
   // valida o NCM, então a emissão real exige ao menos este default por empresa.
   defaultNcm            String    @default("")
+  /// Emite a NFC-e sozinha ao finalizar a venda no PDV. Opt-in: a empresa
+  /// liga quando o cadastro fiscal está pronto; desligado, o caixa tem o
+  /// botão "Emitir NFC-e" logo após a venda.
+  nfceAutomatica        Boolean   @default(false)
   updatedAt             DateTime  @updatedAt
 
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
@@ -940,6 +946,66 @@ model FiscalDocument {
   @@index([organizationId])
   /// Medição de uso: soma o que foi cancelado DENTRO do ciclo.
   @@index([organizationId, status, dataCancel])
+}
+
+/// Fila de emissão fiscal de UMA venda (NFC-e no ato da compra).
+///
+/// FiscalDocument só nasce quando a SEFAZ autoriza: chave e número são
+/// obrigatórios lá. O que acontece ANTES — pedida, processando, rejeitada, sem
+/// comunicação — precisava de um lugar, senão uma falha no caixa sumia sem
+/// rastro e ninguém reenviava. Uma linha por venda (saleId único) é também a
+/// trava contra emissão duplicada: quem quer transmitir precisa "pegar" a linha
+/// com um UPDATE condicional (status + lockedAt) — ver fiscal-emission.ts.
+model FiscalEmission {
+  id               String    @id @default(cuid())
+  organizationId   String
+  saleId           String    @unique
+  /// "65" NFC-e (consumidor) | "55" NF-e (destinatário com CNPJ).
+  modelo           String    @default("65")
+  /// pendente | processando | autorizada | rejeitada | erro | cancelada
+  status           String    @default("pendente")
+  /// auto (PDV com emissão automática) | manual (botão do caixa ou da central)
+  origem           String    @default("auto")
+  tentativas       Int       @default(0)
+  /// Sobe a cada nova emissão da MESMA venda depois de um cancelamento. Entra
+  /// na referência idempotente do provedor: a ref antiga já está "cancelada"
+  /// lá, e reutilizá-la devolveria a nota cancelada em vez de emitir outra.
+  sequencia        Int       @default(1)
+  ultimoErro       String    @default("")
+  /// Trava de processamento: quem pegou a linha e quando. Vencida (> 2 min),
+  /// outro processo pode reassumir — cobre a função que morreu no meio.
+  lockedAt         DateTime?
+  proximaTentativa DateTime?
+  docId            String?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  sale         Sale         @relation(fields: [saleId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId, status])
+  @@index([status, proximaTentativa])
+}
+
+/// Histórico fiscal de uma venda, para auditoria: pedido, transmissão,
+/// autorização, rejeição, reenvio, cancelamento. Só cresce. Sem FK para a
+/// venda de propósito — como o arquivo de notas, o histórico fiscal não pode
+/// sumir junto com ela.
+model FiscalEvent {
+  id             String   @id @default(cuid())
+  organizationId String
+  saleId         String
+  /// solicitada | transmitida | autorizada | rejeitada | erro | reenvio | cancelada | configuracao
+  tipo           String
+  detalhe        String   @default("")
+  modelo         String   @default("65")
+  actorName      String   @default("")
+  createdAt      DateTime @default(now())
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId, saleId])
+  @@index([organizationId, createdAt])
 }
 
 /// Documento fiscal CANCELADO que foi substituído por uma nova emissão na
@@ -1380,17 +1446,21 @@ model Sale {
   itemsCount     Int
   createdAt      DateTime @default(now())
 
-  locationId String? // local (loja) onde a venda foi feita
+  locationId  String? // local (loja) onde a venda foi feita
+  /// CPF ou CNPJ informado no caixa para sair na nota ("CPF na nota?"),
+  /// sem obrigar o cadastro do cliente. Vazio = consumidor não identificado.
+  consumerDoc String  @default("")
 
-  organization Organization    @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  customer     Customer?       @relation(fields: [customerId], references: [id], onDelete: SetNull)
-  seller       User?           @relation(fields: [userId], references: [id], onDelete: SetNull)
-  cashSession  CashSession?    @relation(fields: [cashSessionId], references: [id], onDelete: SetNull)
-  location     Location?       @relation(fields: [locationId], references: [id], onDelete: SetNull)
-  items        SaleItem[]
-  payments     SalePayment[]
-  fiscalDoc    FiscalDocument?
-  pixCharge    PixCharge?
+  organization   Organization    @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  customer       Customer?       @relation(fields: [customerId], references: [id], onDelete: SetNull)
+  seller         User?           @relation(fields: [userId], references: [id], onDelete: SetNull)
+  cashSession    CashSession?    @relation(fields: [cashSessionId], references: [id], onDelete: SetNull)
+  location       Location?       @relation(fields: [locationId], references: [id], onDelete: SetNull)
+  items          SaleItem[]
+  payments       SalePayment[]
+  fiscalDoc      FiscalDocument?
+  fiscalEmission FiscalEmission?
+  pixCharge      PixCharge?
 
   @@index([organizationId])
   @@index([customerId])

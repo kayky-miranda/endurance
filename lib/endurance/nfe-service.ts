@@ -16,6 +16,7 @@ import {
   getFiscalConfigView,
   type FiscalConfigView,
 } from "./fiscal-service";
+import { docDaNota } from "./fiscal-emission-rules";
 
 export type EmitNfeResult =
   | { ok: true; docId: string; chave: string; numero: number }
@@ -35,7 +36,9 @@ export async function emitNfe(
   });
   if (!sale || sale.organizationId !== org)
     return { ok: false, error: "Venda não encontrada." };
-  if (!sale.customer?.document)
+  // Documento do destinatário: o digitado no caixa ou o do cadastro.
+  const destDoc = docDaNota(sale.consumerDoc, sale.customer?.document);
+  if (!destDoc)
     return {
       ok: false,
       error:
@@ -54,6 +57,18 @@ export async function emitNfe(
   }
 
   const cfg = await ensureFiscalConfig(org);
+
+  // A NF-e AINDA NÃO tem emissão real — este caminho só monta um documento
+  // simulado. Com a empresa em Produção ou com provedor real configurado, um
+  // "autorizada" daqui seria uma nota sem valor fiscal com cara de válida (o
+  // mesmo risco que a NFC-e já recusa em resolveFiscalProvider). Recusar.
+  if (cfg.ambiente === "1" || cfg.provider === "focusnfe")
+    return {
+      ok: false,
+      error:
+        "A emissão real de NF-e (modelo 55) ainda não está disponível. Para venda a CNPJ, emita a NF-e no emissor da sua contabilidade ou da SEFAZ.",
+    };
+
   if (!cfg.cnpj || !cfg.razaoSocial)
     return {
       ok: false,
@@ -99,7 +114,7 @@ export async function emitNfe(
       municipio: cfg.municipio,
       cMun: cfg.cMun,
     },
-    dest: { nome: sale.customer.name, doc: sale.customer.document },
+    dest: { nome: sale.customer?.name ?? "", doc: destDoc },
     itens: sale.items.map((it) => ({
       nome: it.name,
       quantidade: it.quantity,

@@ -198,6 +198,8 @@ export const FinalizeSaleSchema = z.object({
   token: z.string().trim().min(8, "Token de venda ausente.").max(80),
   customerId: z.string().trim().max(40).nullish(),
   pixChargeId: z.string().trim().max(40).nullish(),
+  /** "CPF/CNPJ na nota?" digitado no caixa — validado por dígito no servidor. */
+  consumerDoc: z.string().trim().max(20, "Documento muito longo.").nullish(),
   discount: z.coerce
     .number()
     .catch(0)

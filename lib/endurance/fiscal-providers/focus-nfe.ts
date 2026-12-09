@@ -153,6 +153,11 @@ export interface FocusNfeDeps {
   pollDelayMs?: number;
 }
 
+/** Indisponibilidade passageira do provedor (vale tentar de novo). */
+export function transitorio(httpStatus: number): boolean {
+  return httpStatus >= 500 || httpStatus === 429 || httpStatus === 408;
+}
+
 const defaultSleep = (ms: number) =>
   new Promise<void>((r) => setTimeout(r, ms));
 
@@ -169,7 +174,7 @@ export function createFocusNfeProvider(deps: FocusNfeDeps): FiscalProvider {
     method: string,
     path: string,
     body?: unknown,
-  ): Promise<{ httpOk: boolean; data: FocusResponse }> {
+  ): Promise<{ httpOk: boolean; httpStatus: number; data: FocusResponse }> {
     const res = await fetchImpl(`${base}${path}`, {
       method,
       headers: {
@@ -184,7 +189,7 @@ export function createFocusNfeProvider(deps: FocusNfeDeps): FiscalProvider {
     } catch {
       data = {};
     }
-    return { httpOk: res.ok, data };
+    return { httpOk: res.ok, httpStatus: res.status, data };
   }
 
   function fullUrl(p: string | undefined): string {
@@ -231,7 +236,13 @@ export function createFocusNfeProvider(deps: FocusNfeDeps): FiscalProvider {
             .includes("referência");
           if (!dupRef && post.data.status == null)
             return {
-              status: "erro",
+              // 4xx = o provedor RECUSOU o pedido (CNPJ não habilitado, token
+              // inválido, payload malformado): repetir dá o mesmo erro, então
+              // é "rejeitado" — pede correção. Só 5xx/429 são indisponibilidade
+              // passageira. Visto no teste real de homologação (D63): "CNPJ do
+              // emitente não autorizado" vinha como "erro" e seria reenviado
+              // oito vezes sem chance de dar certo.
+              status: transitorio(post.httpStatus) ? "erro" : "rejeitado",
               mensagem:
                 firstError(post.data) ?? "Falha ao enviar a NFC-e ao provedor.",
             };

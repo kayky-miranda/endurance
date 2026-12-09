@@ -442,6 +442,29 @@ resposta (o webhook de status já funciona, inclusive sob RLS — D56).
 
 ---
 
+## B13 · NFC-e no ato da venda: o que depende de fora ⚠️ (09/12)
+
+A emissão no PDV (D63) está pronta e verificada no staging, incluindo uma
+transmissão real ao Focus em homologação. Falta, e não é código:
+
+1. **Contingência offline legal (tpEmis 9).** A venda segue com a SEFAZ fora e
+   a nota é reenviada quando ela volta, mas o modo de contingência da NFC-e
+   (emitir e assinar no ato, transmitir em até 24 h) não está implementado:
+   exige assinar com o certificado do cliente, que fica no provedor.
+   **Próximo passo:** confirmar com o Focus NFe se a conta contratada oferece
+   contingência offline de NFC-e e como ela é sinalizada na API. Não implementei
+   no escuro — contingência mal feita é nota inválida.
+2. **Primeira NFC-e autorizada** continua dependendo do primeiro cliente com
+   certificado A1 (B2). O teste real de homologação parou em "CNPJ do emitente
+   não autorizado" — esperado, nenhuma empresa real está habilitada.
+3. **Contrato do Focus.** `FiscalSupplierContract` em produção diz
+   `contratado=false` (tabela pública); B2 diz que o plano foi contratado.
+   Registrar o contrato real para o custo por empresa ficar certo.
+4. **Cron `fiscal-retry` é diário** (limite do plano da Vercel). A retomada
+   principal é ao abrir o PDV/central. Num plano que permita, `*/10 * * * *`.
+
+---
+
 ## Dívida técnica registrada
 
 ### T1 · `billing-service.ts` numera fatura por `count()+1` ⚠️ ✅ RESOLVIDO (07/12)

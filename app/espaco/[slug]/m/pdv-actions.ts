@@ -20,9 +20,28 @@ import {
   applyStockMovement,
   InsufficientStockError,
 } from "@/lib/endurance/stock-ledger";
+import {
+  emissaoAutomaticaLigada,
+  solicitarEmissaoNaVenda,
+} from "@/lib/endurance/fiscal-emission";
+import {
+  escolherModelo,
+  normalizarDocConsumidor,
+  type ModeloFiscal,
+} from "@/lib/endurance/fiscal-emission-rules";
 
 type Result =
-  | { ok: true; total: number; saleId: string; change: number }
+  | {
+      ok: true;
+      total: number;
+      saleId: string;
+      change: number;
+      /**
+       * A venda deixou a nota PEDIDA (emissão automática ligada). O caixa
+       * dispara a transmissão em seguida, sem esperar por ela.
+       */
+      fiscal?: { automatica: boolean; modelo: ModeloFiscal };
+    }
   | { ok: false; error: string };
 
 export interface CartItem {
@@ -43,6 +62,8 @@ export interface FinalizeInput {
   payments?: PaymentInput[];
   /** Cobrança PIX já confirmada (paga) que cobre a parcela pix da venda. */
   pixChargeId?: string | null;
+  /** "CPF/CNPJ na nota?" — opcional; sai na nota sem cadastrar o cliente. */
+  consumerDoc?: string | null;
 }
 
 const VALID_METHODS = ["dinheiro", "credito", "debito", "pix"];
@@ -68,22 +89,41 @@ export async function finalizeSaleAction(
 
   const { token } = input;
   if (!token) return { ok: false, error: "Token de venda ausente." };
-  const existing = await prisma.sale.findUnique({ where: { token } });
+  const existing = await prisma.sale.findUnique({
+    where: { token },
+    include: { fiscalEmission: { select: { modelo: true } } },
+  });
   if (existing)
     return {
       ok: true,
       total: money(existing.total),
       saleId: existing.id,
       change: money(existing.change),
+      fiscal: existing.fiscalEmission
+        ? {
+            automatica: true,
+            modelo: existing.fiscalEmission.modelo === "55" ? "55" : "65",
+          }
+        : undefined,
     };
+
+  // CPF/CNPJ na nota: validado pelos dígitos verificadores AQUI, antes de
+  // gravar a venda — descobrir na rejeição da SEFAZ seria tarde demais.
+  const docCheck = normalizarDocConsumidor(input.consumerDoc);
+  if (!docCheck.ok) return { ok: false, error: docCheck.error };
+  const consumerDoc = docCheck.doc;
 
   // Cliente (só se existir e for do mesmo espaço).
   let saleCustomerId: string | null = null;
+  let customerDoc = "";
   if (input.customerId) {
     const c = await prisma.customer.findUnique({
       where: { id: input.customerId },
     });
-    if (c && c.organizationId === s.org) saleCustomerId = c.id;
+    if (c && c.organizationId === s.org) {
+      saleCustomerId = c.id;
+      customerDoc = c.document;
+    }
   }
 
   const clean = (input.items ?? []).filter(
@@ -212,7 +252,16 @@ export async function finalizeSaleAction(
   }
 
   // Vincula a venda ao caixa aberto DO OPERADOR (multi-caixa por operador).
-  const openSession = await getOpenSession(s.org, s.sub);
+  // Em paralelo: a empresa emite a nota sozinha? (lido antes da transação)
+  const [openSession, autoFiscal] = await Promise.all([
+    getOpenSession(s.org, s.sub),
+    emissaoAutomaticaLigada(s.org),
+  ]);
+  // Modelo da nota pelo documento que vai nela (digitado ou do cadastro).
+  const modeloEscolhido = escolherModelo(consumerDoc || customerDoc);
+  const modelo: ModeloFiscal = modeloEscolhido.ok
+    ? modeloEscolhido.modelo
+    : "65";
 
   let saleId = "";
   try {
@@ -225,6 +274,7 @@ export async function finalizeSaleAction(
           cashSessionId: openSession?.id ?? null,
           locationId,
           token,
+          consumerDoc,
           subtotal,
           discount,
           total,
@@ -288,6 +338,17 @@ export async function finalizeSaleAction(
         });
       }
 
+      // Nota fiscal PEDIDA na mesma transação (não transmitida): se a venda
+      // for desfeita, o pedido some junto; se a venda existe, o pedido existe
+      // e sobrevive ao navegador fechar antes da transmissão.
+      if (autoFiscal)
+        await solicitarEmissaoNaVenda(tx, {
+          org: s.org,
+          saleId: sale.id,
+          modelo,
+          actorName: s.name,
+        });
+
       return sale.id;
     });
   } catch (e) {
@@ -312,7 +373,13 @@ export async function finalizeSaleAction(
   revalidatePath(`/espaco/${s.slug}/m/caixa`);
   revalidatePath(`/espaco/${s.slug}/m/financeiro`);
   revalidatePath(`/espaco/${s.slug}`);
-  return { ok: true, total, saleId, change };
+  return {
+    ok: true,
+    total,
+    saleId,
+    change,
+    fiscal: autoFiscal ? { automatica: true, modelo } : undefined,
+  };
 }
 
 export interface CustomerInput {

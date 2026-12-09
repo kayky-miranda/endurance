@@ -24,6 +24,10 @@ import {
   MessageCircle,
   Send,
   AlertTriangle,
+  FileText,
+  Download,
+  Share2,
+  RotateCw,
 } from "lucide-react";
 import { destinatarioKind } from "@/lib/endurance/nfce-destinatario";
 import type { Product } from "./products-client";
@@ -41,6 +45,11 @@ import {
   cancelPixChargeAction,
 } from "./pix-actions";
 import { sendSaleReceiptAction } from "./whatsapp-actions";
+import {
+  emitirNotaDaVendaAction,
+  statusDaNotaAction,
+} from "./fiscal-emission-actions";
+import type { EmissionView } from "@/lib/endurance/fiscal-emission";
 import type { PixChargeView } from "@/lib/endurance/pix-service";
 import { useModalA11y } from "../use-modal-a11y";
 
@@ -71,11 +80,18 @@ export default function PdvClient({
   slug,
   pixHasDevice = false,
   canManageProducts = false,
+  fiscal = { automatica: false, pronto: false },
 }: {
   products: Product[];
   slug: string;
   pixHasDevice?: boolean;
   canManageProducts?: boolean;
+  /**
+   * Situação fiscal da empresa: `automatica` = a nota sai sozinha ao fechar
+   * a venda; `pronto` = o cadastro permite emitir (mostra "CPF na nota?" e o
+   * botão de emissão manual).
+   */
+  fiscal?: { automatica: boolean; pronto: boolean };
 }) {
   const router = useRouter();
   const [active, setActive] = useState(false);
@@ -101,6 +117,12 @@ export default function PdvClient({
   const [cPhone, setCPhone] = useState("");
   const [cEmail, setCEmail] = useState("");
   const [savingCustomer, setSavingCustomer] = useState(false);
+
+  // nota fiscal: "CPF/CNPJ na nota?" e o estado da emissão da última venda
+  const [cpfNota, setCpfNota] = useState("");
+  const [nota, setNota] = useState<EmissionView | null>(null);
+  const [notaBusy, setNotaBusy] = useState(false);
+  const [notaErro, setNotaErro] = useState("");
 
   // desconto e pagamentos
   const [discType, setDiscType] = useState<"value" | "percent">("value");
@@ -495,6 +517,7 @@ export default function PdvClient({
         discount: discountValue,
         payments,
         pixChargeId,
+        consumerDoc: cpfNota,
       });
       if (res.ok) {
         setLastSale(
@@ -510,8 +533,15 @@ export default function PdvClient({
         setCustomer(null);
         setPayments([]);
         setDiscInput("");
+        setCpfNota("");
         resetPix();
         tokenRef.current = newToken();
+        // Nota fiscal: a venda JÁ está gravada. A transmissão roda depois, sem
+        // segurar o caixa — o operador pode iniciar a próxima venda enquanto
+        // a SEFAZ responde. Falha aqui não desfaz nada da venda.
+        setNota(null);
+        setNotaErro("");
+        if (res.fiscal?.automatica) void transmitirNota(res.saleId, "auto");
         router.refresh();
       } else {
         setError(res.error);
@@ -522,6 +552,38 @@ export default function PdvClient({
       submitting.current = false;
     }
   }
+
+  async function transmitirNota(saleId: string, modo: "auto" | "manual") {
+    setNotaBusy(true);
+    setNotaErro("");
+    try {
+      const r = await emitirNotaDaVendaAction(saleId, modo);
+      if (r.ok) setNota(r.view);
+      else setNotaErro(r.error);
+    } catch {
+      setNotaErro(
+        "Sem resposta do servidor. A nota fica na fila e é reenviada automaticamente.",
+      );
+    } finally {
+      setNotaBusy(false);
+    }
+  }
+
+  // Nota "processando" na SEFAZ: consulta o estado até sair dele (o provedor
+  // responde em segundos; o reenvio automático cobre o resto).
+  const notaSale = nota?.saleId;
+  const notaStatus = nota?.status;
+  useEffect(() => {
+    if (!notaSale || notaStatus !== "processando") return;
+    let vezes = 0;
+    const t = setInterval(async () => {
+      vezes++;
+      const r = await statusDaNotaAction(notaSale);
+      if (r.ok) setNota(r.view);
+      if (vezes >= 15) clearInterval(t);
+    }, 4000);
+    return () => clearInterval(t);
+  }, [notaSale, notaStatus]);
 
   // Cobrança REAL: faz polling do status até pagar/expirar (o webhook do PSP
   // também marca a cobrança; aqui garantimos a reação no caixa). No modo
@@ -564,6 +626,17 @@ export default function PdvClient({
               <CheckCircle2 className="h-4 w-4 shrink-0" />
               {lastSale}
             </div>
+            {lastSaleId && (fiscal.pronto || fiscal.automatica) && (
+              <NotaFiscalCard
+                slug={slug}
+                saleId={lastSaleId}
+                nota={nota}
+                busy={notaBusy}
+                erro={notaErro}
+                automatica={fiscal.automatica}
+                onEmitir={() => transmitirNota(lastSaleId, "manual")}
+              />
+            )}
             {lastSaleId && (
               <div className="flex flex-col items-center gap-2">
                 <a
@@ -843,6 +916,46 @@ export default function PdvClient({
               </div>
             )}
           </div>
+
+          {/* "CPF na nota?" — sem cadastrar o cliente. Só aparece quando a
+              empresa emite nota; o servidor confere os dígitos verificadores. */}
+          {(fiscal.pronto || fiscal.automatica) && (
+            <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-ink-700 dark:bg-ink-900">
+              <label
+                htmlFor="cpf-nota"
+                className="flex items-center gap-1.5 text-xs uppercase tracking-wider text-slate-400"
+              >
+                <FileText className="h-3.5 w-3.5" />
+                CPF/CNPJ na nota
+                <span className="normal-case tracking-normal">(opcional)</span>
+              </label>
+              <input
+                id="cpf-nota"
+                value={cpfNota}
+                onChange={(e) =>
+                  setCpfNota(e.target.value.replace(/[^\d./-]/g, "").slice(0, 18))
+                }
+                inputMode="numeric"
+                placeholder={
+                  customer?.document
+                    ? `Do cadastro: ${customer.document}`
+                    : "Somente números"
+                }
+                className="mt-1.5 w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-800 outline-none focus:border-brand-500 dark:border-ink-600 dark:bg-ink-950 dark:text-slate-100"
+              />
+              {destinatarioKind(cpfNota) === "cnpj" && (
+                <p className="mt-1.5 flex items-start gap-1 text-[11px] text-amber-700 dark:text-amber-300">
+                  <AlertTriangle className="mt-px h-3 w-3 shrink-0" />
+                  CNPJ: a venda vai para NF-e (modelo 55), não NFC-e.
+                </p>
+              )}
+              {destinatarioKind(cpfNota) === "invalido" && (
+                <p className="mt-1.5 text-[11px] text-red-500">
+                  Informe 11 dígitos (CPF) ou 14 (CNPJ).
+                </p>
+              )}
+            </div>
+          )}
 
           {/* Carrinho + totais + pagamento */}
           <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-ink-700 dark:bg-ink-900">
@@ -1450,6 +1563,166 @@ function QuickProductModal({
           )}
           Cadastrar e adicionar à venda
         </button>
+      </div>
+    </div>
+  );
+}
+
+const NOTA_CLS: Record<EmissionView["status"], string> = {
+  autorizada: "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300",
+  processando: "border-sky-500/30 bg-sky-500/10 text-sky-700 dark:text-sky-300",
+  pendente: "border-sky-500/30 bg-sky-500/10 text-sky-700 dark:text-sky-300",
+  erro: "border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-300",
+  rejeitada: "border-red-500/30 bg-red-500/10 text-red-700 dark:text-red-300",
+  cancelada: "border-slate-300 bg-slate-100 text-slate-600 dark:border-ink-600 dark:bg-ink-800 dark:text-slate-300",
+};
+
+/**
+ * Nota fiscal da última venda, logo abaixo do "Venda finalizada". Um só lugar
+ * para o operador: o estado (com o motivo, quando falha) e as ações do
+ * balcão — imprimir o cupom, baixar o XML, mandar o link de consulta.
+ */
+function NotaFiscalCard({
+  slug,
+  saleId,
+  nota,
+  busy,
+  erro,
+  automatica,
+  onEmitir,
+}: {
+  slug: string;
+  saleId: string;
+  nota: EmissionView | null;
+  busy: boolean;
+  erro: string;
+  automatica: boolean;
+  onEmitir: () => void;
+}) {
+  const [copiado, setCopiado] = useState(false);
+  const doc = nota?.modelo === "55" ? "NF-e" : "NFC-e";
+
+  async function compartilhar(url: string) {
+    try {
+      if (typeof navigator !== "undefined" && navigator.share) {
+        await navigator.share({ title: `${doc} — consulta`, url });
+        return;
+      }
+      await navigator.clipboard.writeText(url);
+      setCopiado(true);
+      setTimeout(() => setCopiado(false), 1800);
+    } catch {
+      /* o operador cancelou o compartilhamento */
+    }
+  }
+
+  if (busy && !nota)
+    return (
+      <div
+        role="status"
+        className="flex items-center gap-2 rounded-lg border border-sky-500/30 bg-sky-500/10 px-4 py-2 text-sm text-sky-700 dark:text-sky-300"
+      >
+        <Loader2 className="h-4 w-4 animate-spin" />
+        Emitindo {doc}…
+      </div>
+    );
+
+  if (!nota)
+    return (
+      <div className="flex flex-col items-center gap-1.5">
+        {erro && (
+          <p role="alert" className="max-w-md text-xs text-red-500">
+            {erro}
+          </p>
+        )}
+        {!automatica && (
+          <button
+            type="button"
+            onClick={onEmitir}
+            disabled={busy}
+            className="inline-flex items-center gap-1.5 rounded-lg bg-brand-500 px-3 py-1.5 text-xs font-semibold text-ink-950 transition hover:bg-brand-400 disabled:opacity-50"
+          >
+            <FileText className="h-3.5 w-3.5" />
+            Emitir NFC-e
+          </button>
+        )}
+      </div>
+    );
+
+  return (
+    <div
+      role="status"
+      aria-live="polite"
+      data-nota-status={nota.status}
+      className={`flex max-w-md flex-col items-center gap-2 rounded-lg border px-4 py-2 text-sm ${NOTA_CLS[nota.status]}`}
+    >
+      <p className="flex items-center gap-2 text-center">
+        {nota.status === "processando" || busy ? (
+          <Loader2 className="h-4 w-4 shrink-0 animate-spin" />
+        ) : nota.status === "autorizada" ? (
+          <CheckCircle2 className="h-4 w-4 shrink-0" />
+        ) : (
+          <AlertCircle className="h-4 w-4 shrink-0" />
+        )}
+        <span>
+          {nota.mensagem}
+          {nota.simulado && nota.status === "autorizada" && (
+            <span className="ml-1 text-[10px] font-semibold uppercase">
+              (simulada — sem valor fiscal)
+            </span>
+          )}
+        </span>
+      </p>
+      <div className="flex flex-wrap items-center justify-center gap-2">
+        {nota.status === "autorizada" && nota.docId && (
+          <>
+            <a
+              href={`/espaco/${slug}/nfce/${nota.docId}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1 rounded-md border border-current/30 px-2 py-1 text-xs font-medium hover:bg-white/40"
+            >
+              <Printer className="h-3.5 w-3.5" />
+              Imprimir cupom fiscal
+            </a>
+            <a
+              href={`/espaco/${slug}/nfce/${nota.docId}/xml`}
+              className="inline-flex items-center gap-1 rounded-md border border-current/30 px-2 py-1 text-xs font-medium hover:bg-white/40"
+            >
+              <Download className="h-3.5 w-3.5" />
+              XML
+            </a>
+            {nota.consultaUrl && (
+              <button
+                type="button"
+                onClick={() => compartilhar(nota.consultaUrl!)}
+                className="inline-flex items-center gap-1 rounded-md border border-current/30 px-2 py-1 text-xs font-medium hover:bg-white/40"
+              >
+                <Share2 className="h-3.5 w-3.5" />
+                {copiado ? "Link copiado" : "Compartilhar"}
+              </button>
+            )}
+          </>
+        )}
+        {(nota.status === "rejeitada" || nota.status === "erro") && (
+          <>
+            <button
+              type="button"
+              onClick={onEmitir}
+              disabled={busy}
+              className="inline-flex items-center gap-1 rounded-md border border-current/30 px-2 py-1 text-xs font-medium hover:bg-white/40 disabled:opacity-50"
+            >
+              <RotateCw className="h-3.5 w-3.5" />
+              Tentar de novo
+            </button>
+            <a
+              href={`/espaco/${slug}/m/nfce?venda=${saleId}`}
+              className="text-xs underline"
+            >
+              Ver na central fiscal
+            </a>
+          </>
+        )}
       </div>
     </div>
   );
