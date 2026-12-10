@@ -39,6 +39,7 @@ export function buildReceiptMessage(
 ): string {
   const saleCode = `#${sale.id.slice(-6).toUpperCase()}`;
   const when = sale.createdAt.toLocaleString("pt-BR", {
+    timeZone: "America/Sao_Paulo",
     day: "2-digit",
     month: "2-digit",
     year: "numeric",

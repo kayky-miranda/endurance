@@ -187,6 +187,9 @@ export async function emitNfce(
   });
   if (!sale || sale.organizationId !== org)
     return { ok: false, error: "Venda não encontrada." };
+  // Venda cancelada não tem nota (D64).
+  if (sale.canceledAt)
+    return { ok: false, error: "Venda cancelada — não há nota a emitir." };
   if (sale.fiscalDoc && sale.fiscalDoc.status !== "cancelada")
     return {
       ok: true,

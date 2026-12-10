@@ -38,11 +38,26 @@ const dec = (s: string) => ({ toFixed: () => s }) as never;
 const INICIO = new Date("2026-12-01T00:00:00Z");
 const FIM = new Date("2027-01-01T00:00:00Z");
 
-function medir(bruto: string | null, cancelado: string | null, n = 1, c = 0) {
-  prisma.sale.aggregate.mockResolvedValue({
-    _sum: { total: bruto == null ? null : dec(bruto) },
-    _count: n,
-  });
+function medir(
+  bruto: string | null,
+  cancelado: string | null,
+  n = 1,
+  c = 0,
+  vendaCanceladaSemNota: string | null = null,
+) {
+  // Duas somas de venda: o bruto (por data da venda) e as canceladas sem nota
+  // (por data do cancelamento). Diferenciadas pelo filtro.
+  prisma.sale.aggregate.mockImplementation(
+    async (a: { where: { canceledAt?: unknown } }) =>
+      a.where.canceledAt
+        ? {
+            _sum: {
+              total: vendaCanceladaSemNota == null ? null : dec(vendaCanceladaSemNota),
+            },
+            _count: vendaCanceladaSemNota == null ? 0 : 1,
+          }
+        : { _sum: { total: bruto == null ? null : dec(bruto) }, _count: n },
+  );
   prisma.fiscalDocument.aggregate.mockResolvedValue({
     _sum: { valorTotal: cancelado == null ? null : dec(cancelado) },
     _count: c,
@@ -51,6 +66,36 @@ function medir(bruto: string | null, cancelado: string | null, n = 1, c = 0) {
 }
 
 beforeEach(() => vi.clearAllMocks());
+
+describe("venda cancelada (D64)", () => {
+  it("o bruto inclui a venda cancelada depois — ela aconteceu no ciclo", async () => {
+    await medir("100.00", null);
+    const bruto = prisma.sale.aggregate.mock.calls.find(
+      (c: any[]) => "createdAt" in c[0].where,
+    )![0].where;
+    expect("canceledAt" in bruto).toBe(true);
+    expect(bruto.canceledAt).toBeUndefined();
+  });
+
+  it("cancelada SEM nota é descontada pela data do cancelamento", async () => {
+    const m = await medir("100.00", null, 2, 0, "30.00");
+    expect(m.canceladoCents).toBe(3000);
+    expect(m.liquidoCents).toBe(7000);
+    expect(m.cancelamentos).toBe(1);
+    const filtro = prisma.sale.aggregate.mock.calls.find(
+      (c: any[]) => c[0].where.canceledAt,
+    )![0].where;
+    expect(filtro.canceledAt).toEqual({ gte: INICIO, lt: FIM });
+    // Com nota, o desconto já vem da nota cancelada — não pode somar de novo.
+    expect(filtro.fiscalDoc).toEqual({ is: null });
+  });
+
+  it("nota cancelada + venda cancelada sem nota somam, sem dobrar", async () => {
+    const m = await medir("200.00", "50.00", 3, 1, "20.00");
+    expect(m.canceladoCents).toBe(7000);
+    expect(m.liquidoCents).toBe(13000);
+  });
+});
 
 describe("conversão de Decimal", () => {
   it("nulo é zero, não NaN — mês sem venda nenhuma", async () => {

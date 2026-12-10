@@ -3,7 +3,6 @@ import { readFileSync } from "node:fs";
 import {
   LIMITACOES_DA_BASE,
   LIMITACAO_DEVOLUCAO,
-  LIMITACAO_SEM_NOTA,
 } from "@/lib/endurance/usage-metering";
 
 /**
@@ -27,12 +26,13 @@ import {
  */
 
 describe("as ressalvas são parte do contrato com o cliente", () => {
-  it("cobre os dois caminhos pelos quais uma venda sai sem baixar a base", () => {
-    // Devolução por estoque e venda desfeita sem nota: os dois casos em que o
-    // dinheiro voltou ao cliente final e a nossa base não soube.
-    expect(LIMITACOES_DA_BASE).toHaveLength(2);
+  it("cobre o caminho pelo qual uma venda ainda sai sem baixar a base", () => {
+    // Devolução lançada só no estoque: o dinheiro voltou ao cliente final e a
+    // base não soube. "Venda desfeita sem nota" deixou de ser ressalva em
+    // 09/12 — o cancelamento de venda (D64) registra e desconta.
+    expect(LIMITACOES_DA_BASE).toHaveLength(1);
     expect(LIMITACOES_DA_BASE.some((l) => /devolu/i.test(l))).toBe(true);
-    expect(LIMITACOES_DA_BASE.some((l) => /nota fiscal/i.test(l))).toBe(true);
+    expect(LIMITACOES_DA_BASE.some((l) => /desfeita sem nota/i.test(l))).toBe(false);
   });
 
   it("cada ressalva nomeia a consequência, sem eufemismo", () => {
@@ -58,10 +58,7 @@ describe("as ressalvas são parte do contrato com o cliente", () => {
   it("a lista agregada e as constantes individuais não divergem", () => {
     // Duas fontes para o mesmo texto é como a redação da tela e a do relatório
     // se separam. `LIMITACOES_DA_BASE` é a única que a medição usa.
-    expect([...LIMITACOES_DA_BASE]).toEqual([
-      LIMITACAO_DEVOLUCAO,
-      LIMITACAO_SEM_NOTA,
-    ]);
+    expect([...LIMITACOES_DA_BASE]).toEqual([LIMITACAO_DEVOLUCAO]);
   });
 
   it("a medição devolve exatamente estas, não uma cópia paralela", () => {

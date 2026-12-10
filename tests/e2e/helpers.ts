@@ -163,6 +163,24 @@ export async function createProduct(
   await expect(page.getByText(p.name)).toBeVisible();
 }
 
+/**
+ * Inicia uma venda no PDV, abrindo o caixa antes se estiver fechado (desde a
+ * auditoria do PDV, D64, venda sem caixa aberto é recusada).
+ */
+export async function iniciarVenda(page: Page): Promise<void> {
+  const iniciar = page.getByRole("button", { name: "Iniciar venda" });
+  const abrir = page.getByRole("button", { name: "Abrir caixa" });
+  // Espera a tela do caixa renderizar antes de decidir: "Iniciar venda" existe
+  // sempre; desabilitado = caixa fechado.
+  await iniciar.waitFor();
+  if (await iniciar.isDisabled()) {
+    await page.getByLabel("Valor de abertura do caixa").fill("0");
+    await abrir.click();
+    await expect(abrir).toBeHidden();
+  }
+  await iniciar.click();
+}
+
 /** Vende 1 unidade do produto no PDV, paga em dinheiro e finaliza. */
 export async function sellOneInCash(
   page: Page,
@@ -170,7 +188,7 @@ export async function sellOneInCash(
   productName: string,
 ): Promise<void> {
   await page.goto(`/espaco/${slug}/m/pdv`);
-  await page.getByRole("button", { name: "Iniciar venda" }).click();
+  await iniciarVenda(page);
   await page
     .getByRole("button")
     .filter({ hasText: productName })

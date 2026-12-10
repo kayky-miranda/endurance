@@ -1446,10 +1446,17 @@ model Sale {
   itemsCount     Int
   createdAt      DateTime @default(now())
 
-  locationId  String? // local (loja) onde a venda foi feita
+  locationId     String? // local (loja) onde a venda foi feita
   /// CPF ou CNPJ informado no caixa para sair na nota ("CPF na nota?"),
   /// sem obrigar o cadastro do cliente. Vazio = consumidor não identificado.
-  consumerDoc String  @default("")
+  consumerDoc    String    @default("")
+  /// Venda CANCELADA depois de concluída (D64). A linha fica (auditoria),
+  /// mas sai de relatórios, caixa, medição da cobrança e painéis: a extensão
+  /// `vendaCancelada` em lib/db.ts filtra `canceledAt: null` nas leituras
+  /// agregadas. Para ver canceladas de propósito, ponha `canceledAt` no where.
+  canceledAt     DateTime?
+  cancelReason   String    @default("")
+  canceledByName String    @default("")
 
   organization   Organization    @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   customer       Customer?       @relation(fields: [customerId], references: [id], onDelete: SetNull)

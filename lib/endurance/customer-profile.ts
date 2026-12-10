@@ -134,6 +134,7 @@ export async function getCustomerProfile(
         AND f."kind" = 'receber'
         AND f."status" = 'pendente'
         AND s."customerId" = ${customerId}
+        AND s."canceledAt" IS NULL
       ORDER BY f."dueDate" ASC`,
   ]);
 

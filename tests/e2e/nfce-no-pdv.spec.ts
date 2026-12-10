@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import {
+  iniciarVenda,
   configureFiscal,
   createProduct,
   signupWorkspace,
@@ -50,7 +51,7 @@ test("PDV emite a NFC-e sozinho ao finalizar a venda, com CPF na nota", async ({
 
   // ---- CPF inválido: a venda NÃO é gravada ----
   await page.goto(`/espaco/${slug}/m/pdv`);
-  await page.getByRole("button", { name: "Iniciar venda" }).click();
+  await iniciarVenda(page);
   await page.getByRole("button").filter({ hasText: "Água E2E 500ml" }).first().click();
   await page.getByLabel(/CPF\/CNPJ na nota/).fill("52998224724"); // dígito errado
   await page.getByRole("button", { name: "Dinheiro", exact: true }).click();

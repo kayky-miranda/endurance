@@ -51,7 +51,7 @@ export const AUDIT_DOMAINS: AuditDomain[] = [
   {
     id: "financeiro",
     label: "Financeiro",
-    prefixes: ["finance", "cash", "commission", "receipt", "pix"],
+    prefixes: ["finance", "cash", "commission", "receipt", "pix", "sale"],
   },
   {
     id: "fiscal",

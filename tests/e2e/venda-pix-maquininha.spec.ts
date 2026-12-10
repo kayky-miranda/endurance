@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import path from "path";
-import { createProduct, signupWorkspace } from "./helpers";
+import { createProduct, iniciarVenda, signupWorkspace } from "./helpers";
 
 const shot = (name: string) =>
   path.join(process.cwd(), "pix-screens", `${name}.png`);
@@ -32,7 +32,7 @@ test("cobra PIX na maquininha a partir do PDV", async ({ page }) => {
 
   // PDV: inicia a venda, adiciona o produto e liga "na maquininha".
   await page.goto(`/espaco/${slug}/m/pdv`);
-  await page.getByRole("button", { name: "Iniciar venda" }).click();
+  await iniciarVenda(page);
   await page
     .getByRole("button")
     .filter({ hasText: "Suco Point 1L" })

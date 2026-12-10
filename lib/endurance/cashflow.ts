@@ -70,7 +70,8 @@ export async function getCashflow(
       FROM ${T("SaleItem")} i
       JOIN ${T("Sale")} s ON s."id" = i."saleId"
       JOIN ${T("Product")} p ON p."id" = i."productId" AND p."deletedAt" IS NULL
-      WHERE s."organizationId" = ${org} AND s."createdAt" >= ${start}`,
+      WHERE s."organizationId" = ${org} AND s."createdAt" >= ${start}
+        AND s."canceledAt" IS NULL`,
     // Despesas operacionais: contas a pagar com vencimento no período.
     prisma.financialEntry.aggregate({
       where: {

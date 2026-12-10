@@ -242,14 +242,24 @@ export async function openCash(
   const existing = await getOpenSession(org, userId);
   if (existing) return { ok: false, error: "Você já tem um caixa aberto." };
   const amount = Math.max(0, round2(Number(openingAmount) || 0));
-  await prisma.cashSession.create({
-    data: {
-      organizationId: org,
-      userId,
-      openingAmount: amount,
-      status: "aberto",
-    },
-  });
+  try {
+    await prisma.cashSession.create({
+      data: {
+        organizationId: org,
+        userId,
+        openingAmount: amount,
+        status: "aberto",
+      },
+    });
+  } catch (e) {
+    // Dois cliques/abas ao mesmo tempo: os dois passavam pela leitura acima e
+    // abriam DOIS caixas — as vendas se dividiam entre eles. O índice único
+    // parcial "um caixa aberto por operador" (migração da auditoria do PDV,
+    // D64) recusa o segundo; aqui ele vira a mensagem de sempre.
+    if ((e as { code?: string }).code === "P2002")
+      return { ok: false, error: "Você já tem um caixa aberto." };
+    throw e;
+  }
   return { ok: true };
 }
 
@@ -298,8 +308,10 @@ export async function closeCash(
   const breakdown = await computeBreakdown(open.id, money(open.openingAmount));
   const counted = round2(Number(countedAmount) || 0);
   const difference = round2(counted - breakdown.expected);
-  await prisma.cashSession.update({
-    where: { id: open.id },
+  // Condicional: fechar duas vezes (duplo clique, duas abas) não regrava a
+  // conferência com números de outro instante.
+  const fechou = await prisma.cashSession.updateMany({
+    where: { id: open.id, organizationId: org, status: "aberto" },
     data: {
       status: "fechado",
       countedAmount: counted,
@@ -309,5 +321,6 @@ export async function closeCash(
       closedAt: new Date(),
     },
   });
+  if (fechou.count === 0) return { ok: false, error: "Este caixa já foi fechado." };
   return { ok: true };
 }

@@ -997,3 +997,21 @@ Migração `20261209120000_nfce_no_ato_da_venda` (aditiva, aplicada no STAGING) 
 - Corrigido: NF-e simulada saía "autorizada" com a empresa em Produção.
 - Verificação: `scripts/verificar-nfce-pdv.mts` 38/38 no staging (inclui
   Focus homologação real); unitários novos (regras, central, adaptador).
+
+### 10/12 · Auditoria do PDV ✅ (local) · produção aguarda migração + deploy
+Migração `20261209180000_auditoria_pdv` (aditiva, aplicada no STAGING) ·
+`lib/endurance/sale-service.ts` · `sale-rules.ts` · `lib/db.ts` · `cash.ts` ·
+`usage-metering.ts` · `finance.ts` · `cashflow.ts` · `sales-analytics.ts` ·
+`customer-profile.ts` · `fiscal-service.ts` · `fiscal-emission.ts` ·
+`nfe-service.ts` · `receipt.ts` · `suppliers.ts` · `permissions.ts` ·
+`audit-taxonomy.ts` · `m/pdv-actions.ts` · `m/pdv-client.tsx` ·
+`m/pdv/page.tsx` · `m/vendas-actions.ts` · `m/vendas-client.tsx` ·
+`m/caixa/page.tsx` · `m/finance-client.tsx` · `recibo/[saleId]` ·
+`nfce/[docId]` · `scripts/verificar-pdv.mts` · `scripts/_next-shim/` ·
+`tests/e2e/pdv-auditoria.spec.ts` · D64 · B14
+
+Cancelamento de venda (não existia), caixa obrigatório, um caixa por
+operador, dinheiro em centavos (R$ 9,99 pagava R$ 10,00), token de outra
+empresa, resposta perdida sem aviso, recuperação após recarregar, horário 3 h
+adiantado nos cupons, histórico de vendas. `verificar-pdv.mts` 60/60 no
+staging; verificadores de segurança de volta (nenhum ataque passou).

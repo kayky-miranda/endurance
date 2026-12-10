@@ -58,6 +58,7 @@ export default async function ReciboPage({
   const cashTendedExtra = change > 0 ? change : 0;
   const firstCashId = sale.payments.find((p) => p.method === "dinheiro")?.id;
   const when = sale.createdAt.toLocaleString("pt-BR", {
+    timeZone: "America/Sao_Paulo",
     day: "2-digit",
     month: "2-digit",
     year: "numeric",
@@ -97,6 +98,18 @@ export default async function ReciboPage({
           )}
           <p className="mt-1 text-[11px] text-slate-500">CUPOM NÃO FISCAL</p>
         </div>
+        {/* Venda cancelada (D64): o recibo continua acessível (auditoria), mas
+            não pode sair parecendo válido. */}
+        {sale.canceledAt && (
+          <p className="mt-2 rounded border border-red-300 py-1 text-center text-[11px] font-bold uppercase text-red-600">
+            Venda cancelada
+            {sale.cancelReason && (
+              <span className="block text-[10px] font-normal normal-case">
+                {sale.cancelReason}
+              </span>
+            )}
+          </p>
+        )}
 
         <div className="my-3 border-t border-dashed border-slate-300" />
 

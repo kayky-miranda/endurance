@@ -226,12 +226,21 @@ export async function processarEmissao(
       id: true,
       organizationId: true,
       consumerDoc: true,
+      canceledAt: true,
       customer: { select: { document: true } },
       fiscalDoc: { select: { id: true, status: true, modelo: true } },
     },
   });
   if (!sale || sale.organizationId !== org)
     return { ok: false, error: "Venda não encontrada." };
+  // Venda cancelada (D64): nada a transmitir; a fila, se existir, fecha.
+  if (sale.canceledAt) {
+    await prisma.fiscalEmission.updateMany({
+      where: { saleId, organizationId: org, status: { not: "autorizada" } },
+      data: { status: "cancelada", lockedAt: null, proximaTentativa: null },
+    });
+    return { ok: false, error: "Venda cancelada — não há nota a emitir." };
+  }
 
   const escolha = escolherModelo(
     docDaNota(sale.consumerDoc, sale.customer?.document),

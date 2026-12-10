@@ -36,6 +36,8 @@ export async function emitNfe(
   });
   if (!sale || sale.organizationId !== org)
     return { ok: false, error: "Venda não encontrada." };
+  if (sale.canceledAt)
+    return { ok: false, error: "Venda cancelada — não há nota a emitir." };
   // Documento do destinatário: o digitado no caixa ou o do cadastro.
   const destDoc = docDaNota(sale.consumerDoc, sale.customer?.document);
   if (!destDoc)
@@ -270,6 +272,7 @@ export async function getNfeOverview(
         cliente: s.customer?.name ?? "—",
         documento: s.customer?.document ?? "",
         quando: s.createdAt.toLocaleString("pt-BR", {
+          timeZone: "America/Sao_Paulo",
           day: "2-digit",
           month: "2-digit",
           hour: "2-digit",

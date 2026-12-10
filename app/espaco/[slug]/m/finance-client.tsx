@@ -209,6 +209,10 @@ export default function FinanceClient({
                             <CheckCircle2 className="h-3.5 w-3.5" />
                             {tab === "receber" ? "Recebido" : "Pago"}
                           </span>
+                        ) : r.status === "cancelado" ? (
+                          <span className="inline-flex items-center gap-1 rounded-full bg-slate-500/10 px-2.5 py-1 text-xs font-medium text-slate-500 line-through">
+                            Cancelado
+                          </span>
                         ) : (
                           <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/15 px-2.5 py-1 text-xs font-medium text-amber-600 dark:text-amber-400">
                             Pendente

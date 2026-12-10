@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import path from "path";
-import { createProduct, signupWorkspace } from "./helpers";
+import { createProduct, iniciarVenda, signupWorkspace } from "./helpers";
 
 const shot = (name: string) =>
   path.join(process.cwd(), "pix-screens", `${name}.png`);
@@ -20,7 +20,7 @@ test("venda PIX no PDV gera QR, confirma e concilia", async ({ page }) => {
 
   // PDV: inicia a venda e adiciona o produto.
   await page.goto(`/espaco/${slug}/m/pdv`);
-  await page.getByRole("button", { name: "Iniciar venda" }).click();
+  await iniciarVenda(page);
   await page
     .getByRole("button")
     .filter({ hasText: "Refri PIX 2L" })

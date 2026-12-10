@@ -102,7 +102,8 @@ export interface FinanceRow {
   description: string;
   category: string;
   amount: number;
-  status: "pendente" | "pago";
+  /** "cancelado": recebível de venda cancelada (D64) — não conta em nada. */
+  status: "pendente" | "pago" | "cancelado";
   dueDate: string;
   overdue: boolean;
   method: string;
@@ -138,7 +139,7 @@ function toRow(e: {
     description: e.description,
     category: e.category,
     amount: e.amount,
-    status: e.status as "pendente" | "pago",
+    status: e.status as FinanceRow["status"],
     method: e.method,
     dueDate: e.dueDate.toLocaleDateString("pt-BR", {
       day: "2-digit",
@@ -275,6 +276,9 @@ export async function markEntryPaid(
   if (!e || e.organizationId !== org)
     return { ok: false, error: "Lançamento não encontrado." };
   if (e.status === "pago") return { ok: true };
+  // Recebível de venda cancelada não volta à vida por um clique em "Receber".
+  if (e.status === "cancelado")
+    return { ok: false, error: "Lançamento cancelado junto com a venda." };
   await prisma.financialEntry.update({
     where: { id },
     data: { status: "pago", paidAt: new Date() },

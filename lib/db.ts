@@ -69,6 +69,15 @@ const comLatenciaSimulada = Prisma.defineExtension({
   },
 });
 
+/** Operações de leitura em lote — onde venda cancelada deixa de contar. */
+const LEITURAS_EM_LOTE = new Set([
+  "findMany",
+  "findFirst",
+  "count",
+  "aggregate",
+  "groupBy",
+]);
+
 /** Extensão do soft-delete, compartilhada pelo client do app e pelo do dono. */
 const softDelete = Prisma.defineExtension({
   query: {
@@ -87,6 +96,27 @@ const softDelete = Prisma.defineExtension({
           const a = args as { where?: Record<string, unknown> };
           if (!a.where || !("deletedAt" in a.where))
             a.where = { ...(a.where ?? {}), deletedAt: null };
+        }
+        // VENDA CANCELADA (D64): a linha fica para auditoria, mas não conta.
+        // Mesma ideia do soft delete, para as LEITURAS EM LOTE de vendas,
+        // itens e pagamentos — relatórios, caixa, medição da cobrança, painéis.
+        // Leitura por id/token (findUnique) não é filtrada: recibo, nota e a
+        // idempotência do PDV precisam achar a venda mesmo cancelada.
+        // Para incluir canceladas de propósito: `canceledAt` no where (vendas)
+        // ou `sale: { canceledAt: ... }` (itens/pagamentos).
+        if (model && LEITURAS_EM_LOTE.has(operation)) {
+          const a = args as { where?: Record<string, unknown> };
+          if (model === "Sale") {
+            if (!a.where || !("canceledAt" in a.where))
+              a.where = { ...(a.where ?? {}), canceledAt: null };
+          } else if (model === "SaleItem" || model === "SalePayment") {
+            const sale = (a.where?.sale ?? {}) as Record<string, unknown>;
+            if (!("canceledAt" in sale))
+              a.where = {
+                ...(a.where ?? {}),
+                sale: { ...sale, canceledAt: null },
+              };
+          }
         }
         return query(args);
       },

@@ -16,6 +16,7 @@ export type PermissionId =
   | "count.approve"
   | "fiscal.manage"
   | "pdv.sell"
+  | "pdv.cancel"
   | "customers.manage"
   | "suppliers.manage"
   | "purchasing.request"
@@ -60,6 +61,13 @@ export const PERMISSIONS: PermissionDef[] = [
     id: "pdv.sell",
     label: "Realizar vendas no PDV",
     description: "Operar a frente de caixa e o fechamento de caixa.",
+    group: "Operação",
+  },
+  {
+    id: "pdv.cancel",
+    label: "Cancelar vendas concluídas",
+    description:
+      "Desfazer uma venda já finalizada: devolve o estoque, cancela os recebíveis e a nota fiscal (dentro do prazo).",
     group: "Operação",
   },
   {
@@ -299,6 +307,7 @@ export const PROFILES: ProfileDef[] = [
       "sales.view_all",
       "dashboard.view",
       "pdv.sell",
+      "pdv.cancel",
       "customers.manage",
       "products.manage",
       "stock.manage",

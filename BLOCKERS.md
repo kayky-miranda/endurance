@@ -465,6 +465,25 @@ transmissão real ao Focus em homologação. Falta, e não é código:
 
 ---
 
+## B14 · PDV: o que depende de decisão sua ❓ (10/12)
+
+Da auditoria do PDV (D64). O que era defeito foi corrigido; isto é regra de
+negócio, e não inventei:
+
+1. **Limite de desconto por perfil.** Hoje qualquer operador com
+   `pdv.sell` dá até 100% de desconto (o servidor só impede passar do
+   subtotal; o valor fica gravado na venda e aparece no histórico). Decidir:
+   teto por perfil (ex.: Caixa até X%), ou senha do gerente acima de X%.
+2. **Acréscimo / taxa de serviço / juros de cartão.** Não existe. Precisa
+   decidir se entra e como sai na nota (`valor_outras_despesas`).
+3. **Troca e devolução com valor** (C3): hoje há o cancelamento da venda
+   inteira; devolução parcial e troca precisam do fluxo definido.
+4. **Estorno automático** de cartão/PIX: o sistema informa o valor; o
+   estorno é feito na maquininha/banco. Integração exige contrato com o PSP.
+5. **Contingência offline legal da NFC-e** — continua em B13.
+
+---
+
 ## Dívida técnica registrada
 
 ### T1 · `billing-service.ts` numera fatura por `count()+1` ⚠️ ✅ RESOLVIDO (07/12)

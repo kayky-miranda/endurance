@@ -8,6 +8,7 @@ import {
 import { logger } from "@/lib/logger";
 import { money } from "@/lib/endurance/money";
 import { getPixConfigView } from "@/lib/endurance/pix-service";
+import { getOpenSession } from "@/lib/endurance/cash";
 import { hasPermission } from "@/lib/endurance/permissions";
 import PdvClient from "../pdv-client";
 import { type Product } from "../products-client";
@@ -23,7 +24,7 @@ export default async function PdvPage({
   const { mod, session, denied } = await loadModule(slug, "pdv");
   if (denied) return <DeniedModule slug={slug} mod={mod} />;
 
-  const [rows, pixConfig, fiscalSit] = session
+  const [rows, pixConfig, fiscalSit, caixa] = session
     ? await Promise.all([
         prisma.product.findMany({
           where: { organizationId: session.org },
@@ -31,8 +32,9 @@ export default async function PdvPage({
         }),
         getPixConfigView(session.org),
         situacaoFiscal(session.org),
+        getOpenSession(session.org, session.sub),
       ])
-    : [[], null, { automatica: false, pendencias: ["sessão"] }];
+    : [[], null, { automatica: false, pendencias: ["sessão"] }, null];
 
   // Notas que ficaram para trás (SEFAZ fora, navegador fechado no meio):
   // retomadas DEPOIS de a página ser entregue — abrir o caixa não espera.
@@ -58,6 +60,7 @@ export default async function PdvPage({
       products={products}
       slug={slug}
       pixHasDevice={pixConfig?.hasDevice ?? false}
+      caixaAberto={Boolean(caixa)}
       fiscal={{
         automatica: fiscalSit.automatica,
         pronto: fiscalSit.pendencias.length === 0,

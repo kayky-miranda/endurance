@@ -91,6 +91,7 @@ export async function getSalesSummary(
         FROM ${T("SaleItem")} i
         JOIN ${T("Sale")} s ON s."id" = i."saleId"
         WHERE s."organizationId" = ${orgId} AND s."createdAt" >= ${since} ${sqlSeller}
+          AND s."canceledAt" IS NULL
         GROUP BY i."name"
         ORDER BY qty DESC
         LIMIT 5`,
@@ -102,6 +103,7 @@ export async function getSalesSummary(
                SUM(s."total")::float8                                  AS total
         FROM ${T("Sale")} s
         WHERE s."organizationId" = ${orgId} AND s."createdAt" >= ${since} ${sqlSeller}
+          AND s."canceledAt" IS NULL
         GROUP BY 1`,
       prisma.$queryRaw<{ name: string; total: number; vendas: number }[]>`
         SELECT COALESCE(u."name", '—') AS name,
@@ -110,6 +112,7 @@ export async function getSalesSummary(
         FROM ${T("Sale")} s
         LEFT JOIN ${T("User")} u ON u."id" = s."userId"
         WHERE s."organizationId" = ${orgId} AND s."createdAt" >= ${since} ${sqlSeller}
+          AND s."canceledAt" IS NULL
         GROUP BY 1
         ORDER BY total DESC
         LIMIT 5`,

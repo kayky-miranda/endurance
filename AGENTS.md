@@ -241,6 +241,10 @@ via `demo-backup.json`).
 `check-rls.mts` (ataques no nível SQL), `check-rls-app.mts` (isolamento no
 nível da aplicação, com regressão de rollback).
 
+**Scripts que importam `lib/auth.ts`** (check-auth, check-ataques,
+check-ataques2) precisam do shim do Next:
+`npx tsx --conditions=react-server --import ./scripts/_next-shim/register.mjs --env-file=.env.staging.local scripts/<nome>.mts`.
+
 **Verificadores de domínio** (o padrão da casa — cada um ataca uma área e
 imprime `ok`/`FALHOU`): `check-auth`, `check-permissoes`, `check-isolamento`,
 `check-caixa`, `check-estoque`, `check-compras`, `check-fiscal`, `check-pix`,

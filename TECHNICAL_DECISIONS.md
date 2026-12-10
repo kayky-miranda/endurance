@@ -1587,3 +1587,69 @@ indisponibilidade da SEFAZ/provedor, visível na central.
 uma NFC-e real enviada ao Focus em homologação, sem valor fiscal: rejeitada
 por "CNPJ do emitente não autorizado", classificada certo). 36 testes novos.
 E2E `nfce-no-pdv.spec.ts`.
+
+## D64 · Auditoria do PDV: cancelamento de venda, caixa obrigatório e dinheiro em centavos
+
+Auditoria funcional do PDV com testes reais (staging, sandbox, homologação).
+O que mudou e por quê:
+
+1. **Cancelamento de venda concluída — não existia.** O motivo de estoque
+   `cancelamento_venda` estava no catálogo e nada o usava. Agora
+   `cancelarVenda` (permissão nova `pdv.cancel`, Administrador e Gerente):
+   cancela a NFC-e na SEFAZ ANTES (se falhar — fora do prazo — nada é
+   desfeito; o caminho é devolução), depois numa transação: marca a venda
+   (condicional: dois cliques cancelam uma vez), devolve o estoque pelo razão,
+   cancela os recebíveis (`status: "cancelado"`, que não entra em nenhuma
+   soma), tira a nota da fila e, se o caixa da venda já foi fechado, registra
+   a devolução em dinheiro como sangria no caixa ABERTO de quem cancela — o
+   fechamento gravado não muda. Cartão/PIX: o sistema diz quanto estornar;
+   não estorna sozinho (não há integração de estorno).
+2. **Venda cancelada fica no banco e sai das contas.** `Sale.canceledAt`. A
+   extensão do soft delete em `lib/db.ts` passou a filtrar `canceledAt: null`
+   nas leituras EM LOTE de `Sale`, `SaleItem` e `SalePayment` (findMany,
+   findFirst, count, aggregate, groupBy) — relatórios, painel, caixa, DRE,
+   ranking de produtos, reposição, CRM. Leitura por id/token não é filtrada
+   (recibo, nota, idempotência). Os 5 SQL crus ganharam
+   `s."canceledAt" IS NULL`. Para ver canceladas: `canceledAt` no where.
+3. **Medição da cobrança.** O bruto inclui a venda cancelada (aconteceu no
+   ciclo); o desconto entra no ciclo do cancelamento — o modelo da nota (D6).
+   Venda cancelada COM nota já é descontada pela nota cancelada; só a SEM nota
+   é somada à parte (`fiscalDoc: { is: null }`), senão descontaria em dobro.
+   A ressalva "venda desfeita sem nota não é descontada" deixou de valer.
+4. **Caixa obrigatório.** Venda sem caixa aberto entrava com
+   `cashSessionId` nulo — fora de qualquer fechamento (41 vendas assim em
+   produção, 42 no staging). Agora é recusada (`CAIXA_FECHADO`), com
+   "Abrir caixa" no próprio PDV. O caixa é relido DENTRO da transação: fechado
+   por outro terminal no meio, a venda não entra num caixa já conferido.
+5. **Um caixa aberto por operador** — índice único parcial (migração
+   `20261209180000_auditoria_pdv`). Abrir lia e depois criava: dois cliques
+   abriam dois caixas. Fechar é condicional (fechar duas vezes não regrava).
+6. **Dinheiro em centavos inteiros** (`sale-rules.ts`). A folga
+   `pago + 0,01 < total` aceitava R$ 9,99 por uma venda de R$ 10,00: venda com
+   total 10,00, recebível e gaveta com 9,99. Agora sem folga. O mesmo para
+   cartão/PIX acima do total e o valor do PIX.
+7. **Token de venda de outra empresa** devolvia a venda dela. Confere a
+   empresa. A vinculação da cobrança PIX à venda ficou condicional
+   (`saleId: null`) dentro da transação.
+8. **Resposta perdida / página recarregada.** O PDV mostrava NADA quando a
+   finalização falhava na rede. Agora avisa e mantém o token: finalizar de
+   novo devolve a mesma venda (provado no E2E com a resposta descartada
+   depois de gravar). O carrinho, o token e a cobrança PIX vão para o
+   `localStorage`; recarregar recupera a venda — e avisa se o PIX JÁ foi pago.
+9. **Horário dos documentos.** Recibo, DANFE, recibo por WhatsApp, lista de
+   NF-e e histórico de fornecedor formatavam a hora sem fuso: com o servidor
+   em UTC, o cupom impresso saía 3 h adiantado. `timeZone: America/Sao_Paulo`.
+10. **Histórico de vendas** no módulo Caixa (do dia, com filtro de data, só as
+    próprias sem `sales.view_all`), com cancelamento e recibo marcado
+    "Venda cancelada".
+11. **Regra da venda mudou de lugar** — `lib/endurance/sale-service.ts`
+    (`registrarVenda`); a action ficou com autorização e revalidação. Assim a
+    concorrência e a integridade são testadas direto contra o banco.
+12. **Verificadores de segurança voltaram a rodar.** `check-auth`,
+    `check-ataques` e `check-ataques2` quebravam ao importar `next/navigation`
+    fora do Next. `scripts/_next-shim/register.mjs` troca `next/navigation` e
+    `next/headers` por stubs só nos scripts (`--import`).
+
+**Fica de fora, por depender de decisão:** limite de desconto por perfil
+(hoje qualquer operador dá até 100%, registrado na venda), acréscimo/taxa de
+serviço, troca e devolução com valor (C3). Ver B14.

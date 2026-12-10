@@ -45,6 +45,7 @@ import {
   cancelPixChargeAction,
 } from "./pix-actions";
 import { sendSaleReceiptAction } from "./whatsapp-actions";
+import { openCashAction } from "./caixa-actions";
 import {
   emitirNotaDaVendaAction,
   statusDaNotaAction,
@@ -81,6 +82,7 @@ export default function PdvClient({
   pixHasDevice = false,
   canManageProducts = false,
   fiscal = { automatica: false, pronto: false },
+  caixaAberto: caixaAbertoInicial = true,
 }: {
   products: Product[];
   slug: string;
@@ -92,6 +94,8 @@ export default function PdvClient({
    * botão de emissão manual).
    */
   fiscal?: { automatica: boolean; pronto: boolean };
+  /** O operador tem caixa aberto? Sem caixa a venda é recusada (D64). */
+  caixaAberto?: boolean;
 }) {
   const router = useRouter();
   const [active, setActive] = useState(false);
@@ -117,6 +121,9 @@ export default function PdvClient({
   const [cPhone, setCPhone] = useState("");
   const [cEmail, setCEmail] = useState("");
   const [savingCustomer, setSavingCustomer] = useState(false);
+
+  const [caixaAberto, setCaixaAberto] = useState(caixaAbertoInicial);
+  const [recuperada, setRecuperada] = useState("");
 
   // nota fiscal: "CPF/CNPJ na nota?" e o estado da emissão da última venda
   const [cpfNota, setCpfNota] = useState("");
@@ -294,7 +301,105 @@ export default function PdvClient({
     pixCharge,
     showCustomerForm,
     quickOpen,
+    caixaAberto,
   ]);
+
+  // ---- Venda em andamento sobrevive a recarregar/fechar a página ----------
+  //
+  // O carrinho vivia só na memória da aba: F5, queda de energia ou aba
+  // fechada no meio do pagamento perdiam a venda — e com PIX já pago, o
+  // dinheiro entrava sem venda nenhuma. O rascunho guarda o TOKEN junto: ao
+  // voltar, finalizar com ele devolve a venda se ela já tinha sido gravada, e
+  // a cobrança PIX (achada pelo token) é recuperada em vez de gerada de novo.
+  const chaveRascunho = `endurance:pdv:${slug}`;
+  function apagarRascunho() {
+    try {
+      localStorage.removeItem(chaveRascunho);
+    } catch {
+      /* armazenamento indisponível */
+    }
+  }
+  useEffect(() => {
+    if (!active || Object.keys(cart).length === 0) return;
+    try {
+      localStorage.setItem(
+        chaveRascunho,
+        JSON.stringify({
+          at: Date.now(),
+          token: tokenRef.current,
+          cart,
+          customer,
+          discType,
+          discInput,
+          payments,
+          cpfNota,
+          pixChargeId: pixCharge?.id ?? null,
+        }),
+      );
+    } catch {
+      /* armazenamento cheio/bloqueado: segue sem rascunho */
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [active, cart, customer, discType, discInput, payments, cpfNota, pixCharge?.id]);
+  useEffect(() => {
+    let raw: string | null = null;
+    try {
+      raw = localStorage.getItem(chaveRascunho);
+    } catch {
+      return;
+    }
+    if (!raw) return;
+    try {
+      const r = JSON.parse(raw) as {
+        at: number;
+        token: string;
+        cart: Record<string, number>;
+        customer: CustomerData | null;
+        discType: "value" | "percent";
+        discInput: string;
+        payments: { method: string; amount: number }[];
+        cpfNota: string;
+        pixChargeId: string | null;
+      };
+      // Rascunho de mais de 12 h é de outro turno: descarta.
+      if (!r.token || Date.now() - r.at > 12 * 3600_000) {
+        apagarRascunho();
+        return;
+      }
+      const conhecidos = new Set(products.map((p) => p.id));
+      const cartOk = Object.fromEntries(
+        Object.entries(r.cart ?? {}).filter(([id, q]) => conhecidos.has(id) && q > 0),
+      );
+      if (Object.keys(cartOk).length === 0) {
+        apagarRascunho();
+        return;
+      }
+      tokenRef.current = r.token;
+      setCart(cartOk);
+      setCustomer(r.customer ?? null);
+      setDiscType(r.discType ?? "value");
+      setDiscInput(r.discInput ?? "");
+      setPayments(r.payments ?? []);
+      setCpfNota(r.cpfNota ?? "");
+      setActive(true);
+      setRecuperada(
+        "Venda em andamento recuperada depois de recarregar a página. Confira e finalize.",
+      );
+      if (r.pixChargeId)
+        void getPixChargeStatusAction(r.pixChargeId).then((st) => {
+          if (!st.ok) return;
+          setPixCharge(st.charge);
+          if (st.charge.status === "pago")
+            setRecuperada(
+              "Venda recuperada: o PIX desta venda JÁ FOI PAGO. Toque em Finalizar para concluir — não cobre de novo.",
+            );
+        });
+    } catch {
+      apagarRascunho();
+    }
+    // Só na montagem: restaurar uma vez.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   /** Cria o produto na hora e já joga no carrinho, sem largar a venda. */
   function onQuickCreated(p: Product) {
@@ -306,6 +411,8 @@ export default function PdvClient({
   }
 
   function startSale() {
+    // F2 com o caixa fechado não abre venda que não poderá ser finalizada.
+    if (!caixaAberto) return;
     setActive(true);
     setCart({});
     setCustomer(null);
@@ -322,6 +429,7 @@ export default function PdvClient({
     setTimeout(() => searchRef.current?.focus(), 50);
   }
   function cancelSale() {
+    apagarRascunho();
     // Cancela best-effort uma cobrança PIX ainda pendente desta venda.
     if (pixCharge && pixCharge.status === "pendente")
       void cancelPixChargeAction(pixCharge.id);
@@ -535,6 +643,7 @@ export default function PdvClient({
         setDiscInput("");
         setCpfNota("");
         resetPix();
+        apagarRascunho();
         tokenRef.current = newToken();
         // Nota fiscal: a venda JÁ está gravada. A transmissão roda depois, sem
         // segurar o caixa — o operador pode iniciar a próxima venda enquanto
@@ -545,8 +654,16 @@ export default function PdvClient({
         router.refresh();
       } else {
         setError(res.error);
+        if ("code" in res && res.code === "CAIXA_FECHADO") setCaixaAberto(false);
         resetPix();
       }
+    } catch {
+      // Sem resposta (rede caiu, servidor reiniciou). Antes caía no vazio: o
+      // botão destravava e NADA aparecia. O token da venda é mantido, então
+      // finalizar de novo devolve a mesma venda se ela chegou a ser gravada.
+      setError(
+        "Sem resposta do servidor. Confira a conexão e toque em Finalizar de novo — a venda não será duplicada.",
+      );
     } finally {
       setBusy(false);
       submitting.current = false;
@@ -668,8 +785,12 @@ export default function PdvClient({
           Inicie uma venda para buscar produtos, ler código de barras e
           identificar o cliente.
         </p>
+        {!caixaAberto && (
+          <AbrirCaixaInline onAberto={() => setCaixaAberto(true)} />
+        )}
         <button
           type="button"
+          disabled={!caixaAberto}
           onClick={startSale}
           className="mt-5 inline-flex items-center gap-2 rounded-xl bg-brand-500 px-6 py-3 text-sm font-semibold text-ink-950 transition hover:bg-brand-400"
         >
@@ -723,11 +844,40 @@ export default function PdvClient({
             </div>
           )}
 
+          {recuperada && (
+            <div
+              role="status"
+              className="flex items-start gap-2 rounded-lg border border-sky-500/30 bg-sky-500/10 px-3 py-2 text-sm text-sky-700 dark:text-sky-300"
+            >
+              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+              <span className="flex-1">{recuperada}</span>
+              <button
+                type="button"
+                onClick={() => setRecuperada("")}
+                aria-label="Fechar aviso"
+                className="text-sky-500 hover:text-sky-700"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+          )}
+
           {error && (
-            <div className="flex items-center gap-2 rounded-lg bg-red-500/10 px-3 py-2 text-sm text-red-500">
+            <div
+              role="alert"
+              className="flex items-center gap-2 rounded-lg bg-red-500/10 px-3 py-2 text-sm text-red-500"
+            >
               <AlertCircle className="h-4 w-4 shrink-0" />
               {error}
             </div>
+          )}
+          {!caixaAberto && (
+            <AbrirCaixaInline
+              onAberto={() => {
+                setCaixaAberto(true);
+                setError("");
+              }}
+            />
           )}
 
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4">
@@ -1724,6 +1874,60 @@ function NotaFiscalCard({
           </>
         )}
       </div>
+    </div>
+  );
+}
+
+/**
+ * Abrir o caixa sem sair do PDV. A venda exige caixa aberto (D64); mandar o
+ * operador para outra tela no meio do atendimento seria perder a venda.
+ */
+function AbrirCaixaInline({ onAberto }: { onAberto: () => void }) {
+  const [valor, setValor] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [erro, setErro] = useState("");
+  async function abrir() {
+    if (busy) return;
+    setBusy(true);
+    setErro("");
+    const r = await openCashAction(
+      parseFloat(valor.replace(",", ".")) || 0,
+    ).catch(() => ({ ok: false, error: "Sem resposta do servidor." }));
+    setBusy(false);
+    // "Já tem caixa aberto" também libera: o caixa existe.
+    if (r.ok || /já tem um caixa aberto/i.test(r.error ?? "")) onAberto();
+    else setErro(r.error ?? "Não foi possível abrir o caixa.");
+  }
+  return (
+    <div className="mx-auto my-4 w-full max-w-sm rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-left">
+      <p className="text-sm font-medium text-amber-700 dark:text-amber-300">
+        Caixa fechado — abra o caixa para vender
+      </p>
+      <div className="mt-2 flex gap-2">
+        <input
+          value={valor}
+          onChange={(e) => setValor(e.target.value)}
+          onKeyDown={(e) => e.key === "Enter" && abrir()}
+          inputMode="decimal"
+          placeholder="Troco inicial (R$)"
+          aria-label="Valor de abertura do caixa"
+          className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 outline-none focus:border-brand-500 dark:border-ink-600 dark:bg-ink-950 dark:text-slate-100"
+        />
+        <button
+          type="button"
+          onClick={abrir}
+          disabled={busy}
+          className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-brand-500 px-3 py-2 text-sm font-semibold text-ink-950 transition hover:bg-brand-400 disabled:opacity-50"
+        >
+          {busy && <Loader2 className="h-4 w-4 animate-spin" />}
+          Abrir caixa
+        </button>
+      </div>
+      {erro && (
+        <p role="alert" className="mt-1.5 text-xs text-red-500">
+          {erro}
+        </p>
+      )}
     </div>
   );
 }

@@ -85,14 +85,14 @@ export interface VendasElegiveis {
  */
 export const LIMITACAO_DEVOLUCAO =
   "Devolução lançada só como movimentação de estoque não tem valor registrado e não é descontada.";
-export const LIMITACAO_SEM_NOTA =
-  "Venda desfeita sem nota fiscal emitida não deixa registro de cancelamento e não é descontada.";
+/**
+ * Até 09/12 havia uma segunda ressalva — "venda desfeita sem nota fiscal não
+ * deixa registro e não é descontada". Deixou de ser verdade: o cancelamento de
+ * venda (D64) registra a data e entra no desconto, com ou sem nota.
+ */
 
 /** Todas as ressalvas, na ordem em que a medição as devolve. */
-export const LIMITACOES_DA_BASE = [
-  LIMITACAO_DEVOLUCAO,
-  LIMITACAO_SEM_NOTA,
-] as const;
+export const LIMITACOES_DA_BASE = [LIMITACAO_DEVOLUCAO] as const;
 
 /**
  * Vendas elegíveis de um período.
@@ -105,9 +105,16 @@ export async function vendasElegiveis(
   inicio: Date,
   fim: Date,
 ): Promise<VendasElegiveis> {
-  const [vendas, cancelados] = await Promise.all([
+  // O BRUTO inclui as vendas canceladas depois (`canceledAt: undefined`
+  // desliga o filtro da extensão): a venda aconteceu no ciclo dela, e o
+  // desconto entra no ciclo do CANCELAMENTO — o mesmo modelo da nota (D6).
+  const [vendas, cancelados, vendasCanceladasSemNota] = await Promise.all([
     prisma.sale.aggregate({
-      where: { organizationId: orgId, createdAt: { gte: inicio, lt: fim } },
+      where: {
+        organizationId: orgId,
+        createdAt: { gte: inicio, lt: fim },
+        canceledAt: undefined,
+      },
       _sum: { total: true },
       _count: true,
     }),
@@ -120,10 +127,23 @@ export async function vendasElegiveis(
       _sum: { valorTotal: true },
       _count: true,
     }),
+    // Venda cancelada SEM nota: o desconto vem da própria venda. Com nota, já
+    // entrou acima pela nota cancelada — somar as duas descontaria em dobro.
+    prisma.sale.aggregate({
+      where: {
+        organizationId: orgId,
+        canceledAt: { gte: inicio, lt: fim },
+        fiscalDoc: { is: null },
+      },
+      _sum: { total: true },
+      _count: true,
+    }),
   ]);
 
   const brutoCents = decimalParaCents(vendas._sum.total);
-  const canceladoCents = decimalParaCents(cancelados._sum.valorTotal);
+  const canceladoCents =
+    decimalParaCents(cancelados._sum.valorTotal) +
+    decimalParaCents(vendasCanceladasSemNota._sum.total);
 
   return {
     inicio,
@@ -132,7 +152,7 @@ export async function vendasElegiveis(
     canceladoCents,
     liquidoCents: brutoCents - canceladoCents,
     vendas: vendas._count,
-    cancelamentos: cancelados._count,
+    cancelamentos: cancelados._count + vendasCanceladasSemNota._count,
     limitacoes: [...LIMITACOES_DA_BASE],
   };
 }
