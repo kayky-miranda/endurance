@@ -103,25 +103,34 @@ export default function PurchasingClient({
   );
 }
 
-function NewOrder({
+export function NewOrder({
   suppliers,
   products,
   suggestion,
   onSaved,
+  locations = [],
 }: {
   suppliers: SupplierRow[];
   products: ProductPick[];
   suggestion: SuggestedItem[];
   onSaved: () => void;
+  locations?: { id: string; name: string }[];
 }) {
   const [supplierId, setSupplierId] = useState(suppliers[0]?.id ?? "");
   const [items, setItems] = useState<POItem[]>([]);
   const [note, setNote] = useState("");
+  const [frete, setFrete] = useState("");
+  const [desconto, setDesconto] = useState("");
+  const [previsao, setPrevisao] = useState("");
+  const [condicao, setCondicao] = useState("");
+  const [localId, setLocalId] = useState("");
   const [pick, setPick] = useState("");
   const [err, setErr] = useState<string | null>(null);
   const [pending, start] = useTransition();
 
-  const total = items.reduce((a, i) => a + i.quantity * i.unitCost, 0);
+  const num = (v: string) => Number(v.replace(",", ".")) || 0;
+  const subtotal = items.reduce((a, i) => a + i.quantity * i.unitCost, 0);
+  const total = Math.max(0, subtotal + num(frete) - Math.min(subtotal, num(desconto)));
 
   function addProduct(id: string) {
     const p = products.find((x) => x.id === id);
@@ -158,10 +167,20 @@ function NewOrder({
   function save() {
     setErr(null);
     start(async () => {
-      const res = await createPurchaseOrderAction(supplierId, items, note);
+      const res = await createPurchaseOrderAction(supplierId, items, note, {
+        frete: num(frete),
+        desconto: num(desconto),
+        expectedDate: previsao || null,
+        paymentTerm: condicao,
+        deliveryLocationId: localId || null,
+      });
       if (res.ok) {
         setItems([]);
         setNote("");
+        setFrete("");
+        setDesconto("");
+        setPrevisao("");
+        setCondicao("");
         onSaved();
       } else setErr(res.error ?? "Falha ao criar pedido.");
     });
@@ -270,6 +289,25 @@ function NewOrder({
             </div>
           )}
 
+          <div className="grid gap-2 sm:grid-cols-2">
+            <input value={frete} onChange={(e) => setFrete(e.target.value)} inputMode="decimal" placeholder="Frete (R$)" aria-label="Frete" className={inputCls} />
+            <input value={desconto} onChange={(e) => setDesconto(e.target.value)} inputMode="decimal" placeholder="Desconto (R$)" aria-label="Desconto" className={inputCls} />
+            <input value={condicao} onChange={(e) => setCondicao(e.target.value)} placeholder="Condição de pagamento (ex.: 30/60 dias)" aria-label="Condição de pagamento" className={inputCls} />
+            <input type="date" value={previsao} onChange={(e) => setPrevisao(e.target.value)} aria-label="Previsão de entrega" className={inputCls} />
+            {locations.length > 1 && (
+              <select value={localId} onChange={(e) => setLocalId(e.target.value)} aria-label="Local de entrega" className={`${inputCls} sm:col-span-2`}>
+                <option value="">Local de entrega: padrão</option>
+                {locations.map((l) => (
+                  <option key={l.id} value={l.id}>{l.name}</option>
+                ))}
+              </select>
+            )}
+          </div>
+          {(num(frete) > 0 || num(desconto) > 0) && (
+            <p className="text-right text-xs text-slate-500">
+              itens {brl(subtotal)} + frete {brl(num(frete))} − desconto {brl(Math.min(subtotal, num(desconto)))} = <strong>{brl(total)}</strong>
+            </p>
+          )}
           <input
             value={note}
             onChange={(e) => setNote(e.target.value)}

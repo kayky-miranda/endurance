@@ -8,6 +8,7 @@ import {
   receivePurchaseOrder,
   markOrderSent,
   type POItemInput,
+  type POExtras,
 } from "@/lib/endurance/purchasing";
 import { logActivity } from "@/lib/endurance/activity-log";
 
@@ -42,11 +43,12 @@ export async function createPurchaseOrderAction(
   supplierId: string,
   items: POItemInput[],
   note: string,
+  extras: POExtras = {},
 ): Promise<R> {
-  const gate = await requirePermission("suppliers.manage");
+  const gate = await requirePermission("purchasing.manage");
   if (!gate.ok) return gate;
   const s = gate.session;
-  const res = await createPurchaseOrder(s.org, supplierId, items, note);
+  const res = await createPurchaseOrder(s.org, supplierId, items, note, extras);
   if (res.ok) {
     rev(s.slug);
     await logActivity(

@@ -268,11 +268,22 @@ export interface POItemInput {
   unitCost: number;
 }
 
+/** Condições comerciais do pedido (D65). Tudo opcional. */
+export interface POExtras {
+  frete?: number;
+  desconto?: number;
+  /** AAAA-MM-DD */
+  expectedDate?: string | null;
+  paymentTerm?: string;
+  deliveryLocationId?: string | null;
+}
+
 export async function createPurchaseOrder(
   org: string,
   supplierId: string,
   items: POItemInput[],
   note: string,
+  extras: POExtras = {},
 ): Promise<{ ok: boolean; error?: string }> {
   const supplier = await prisma.supplier.findUnique({
     where: { id: supplierId },
@@ -291,16 +302,40 @@ export async function createPurchaseOrder(
   if (clean.length === 0)
     return { ok: false, error: "Adicione ao menos um item ao pedido." };
 
-  const total = round2(clean.reduce((a, i) => a + i.quantity * i.unitCost, 0));
-  // Pedido direto (sem solicitação). Antes nascia "enviado" — pulava
-  // qualquer aprovação. Agora passa pela política da empresa (D65): sem
-  // aprovação exigida, segue como antes; com aprovação pendente, trava.
+  const frete = Math.max(0, round2(Number(extras.frete) || 0));
+  const subtotal = round2(clean.reduce((a, i) => a + i.quantity * i.unitCost, 0));
+  const desconto = Math.min(subtotal, Math.max(0, round2(Number(extras.desconto) || 0)));
+  const total = round2(subtotal + frete - desconto);
+  let expectedDate: Date | null = null;
+  if (extras.expectedDate) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(extras.expectedDate))
+      return { ok: false, error: "Previsão de entrega inválida." };
+    expectedDate = new Date(`${extras.expectedDate}T12:00:00-03:00`);
+  }
+  let deliveryLocationId: string | null = null;
+  if (extras.deliveryLocationId) {
+    const loc = await prisma.location.findFirst({
+      where: { id: extras.deliveryLocationId, organizationId: org },
+      select: { id: true },
+    });
+    if (!loc) return { ok: false, error: "Local de entrega inválido." };
+    deliveryLocationId = loc.id;
+  }
+  // Pedido direto (sem solicitação). Antes nascia "enviado" — sem ter ido a
+  // lugar nenhum e sem passar por aprovação. Agora nasce em RASCUNHO
+  // ("aberto"): vira "enviado" quando sai de fato (PDF/WhatsApp/e-mail), e a
+  // política de aprovação da empresa é aplicada antes (D65).
   const criado = await prisma.purchaseOrder.create({
     data: {
       organizationId: org,
       supplierId,
-      status: "enviado",
+      status: "aberto",
       total,
+      frete,
+      desconto,
+      expectedDate,
+      deliveryLocationId,
+      paymentTerm: (extras.paymentTerm ?? "").trim().slice(0, 80),
       note: (note ?? "").trim().slice(0, 200),
       items: { create: clean },
     },

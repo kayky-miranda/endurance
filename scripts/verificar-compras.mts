@@ -338,6 +338,24 @@ try {
     const perf = await getDesempenhoFornecedor(A.org, forn.id);
     check(Boolean(perf) && perf!.indicadores.volumeComprado > 0 && perf!.precos.some((p) => p.name.includes("DISJUNTOR")), "fornecedor: volume, histórico de preços", JSON.stringify(perf?.indicadores));
 
+    secao("10a. Pedido direto com frete/desconto e solicitação com data e fornecedor");
+    const { createPurchaseOrder } = await import("../lib/endurance/purchasing.ts");
+    const { createRequisition, getRequisitionDetail } = await import("../lib/endurance/requisitions.ts");
+    const pd = await createPurchaseOrder(A.org, forn.id, [{ productId: cabo.id, name: "Cabo", quantity: 2, unitCost: 100 }], "direto", { frete: 30, desconto: 10, expectedDate: "2026-12-20", paymentTerm: "30 dias" });
+    const pdRow = await db.purchaseOrder.findFirst({ where: { organizationId: A.org, note: "direto" } });
+    check(pd.ok && Number(pdRow?.total) === 220 && Number(pdRow?.frete) === 30 && Number(pdRow?.desconto) === 10, "total = itens 200 + frete 30 − desconto 10 = 220", String(pdRow?.total));
+    check(pdRow?.status === "aberto" && Boolean(pdRow?.approvedAt), "R$ 220 abaixo do automático: aprovado sozinho, em rascunho pronto para enviar", pdRow?.status);
+    check(pdRow?.paymentTerm === "30 dias" && pdRow?.expectedDate?.toISOString().startsWith("2026-12-20"), "condição e previsão gravadas");
+    const outraLoc = await db.location.create({ data: { organizationId: B.org, name: "Depósito B" } });
+    const pdX = await createPurchaseOrder(A.org, forn.id, [{ productId: cabo.id, name: "Cabo", quantity: 1, unitCost: 1 }], "x", { deliveryLocationId: outraLoc.id });
+    check(!pdX.ok, "local de entrega de outra empresa é recusado", pdX.error);
+    const rq = await createRequisition(A.org, { id: A.comprador.id, name: "Comprador" }, { neededBy: "2026-12-18", suggestedSupplierId: forn.id, items: [{ productId: cabo.id, name: "Cabo", quantity: 3 }] });
+    const rqd = rq.id ? await getRequisitionDetail(A.org, rq.id) : null;
+    check(rqd?.neededBy === "2026-12-18" && rqd.suggestedSupplierId === forn.id, "solicitação com data de necessidade e fornecedor sugerido");
+    const fornB = await db.supplier.create({ data: { organizationId: B.org, name: "Fornecedor da B" } });
+    const rqX = await createRequisition(A.org, { id: A.comprador.id, name: "Comprador" }, { suggestedSupplierId: fornB.id, items: [{ name: "x", quantity: 1 }] });
+    check(!rqX.ok, "fornecedor sugerido de outra empresa é recusado", rqX.error);
+
     secao("10b. Reposição: estoque mínimo e compra em um clique");
     const { getReplenishment, gerarComprasDaReposicao } = await import("../lib/endurance/replenishment.ts");
     const fita = await db.product.create({ data: { organizationId: A.org, name: "Fita isolante", price: "8", cost: "3", stock: 0, minStock: 20 } });

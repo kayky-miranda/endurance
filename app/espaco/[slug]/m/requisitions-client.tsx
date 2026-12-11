@@ -75,6 +75,7 @@ export default function RequisitionsClient({
   products,
   costCenters,
   canManage,
+  suppliers = [],
 }: {
   slug: string;
   rows: RequisitionRow[];
@@ -83,6 +84,7 @@ export default function RequisitionsClient({
   products: Product[];
   costCenters: CostCenter[];
   canManage: boolean;
+  suppliers?: { id: string; name: string }[];
 }) {
   const router = useRouter();
   const pathname = usePathname();
@@ -94,6 +96,8 @@ export default function RequisitionsClient({
   const [costCenterId, setCostCenterId] = useState("");
   const [priority, setPriority] = useState("media");
   const [note, setNote] = useState("");
+  const [neededBy, setNeededBy] = useState("");
+  const [suggestedSupplierId, setSuggestedSupplierId] = useState("");
   const [items, setItems] = useState<ItemDraft[]>([emptyItem()]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -114,6 +118,8 @@ export default function RequisitionsClient({
     setCostCenterId("");
     setPriority("media");
     setNote("");
+    setNeededBy("");
+    setSuggestedSupplierId("");
     setItems([emptyItem()]);
     setError("");
     setDrawer("form");
@@ -133,6 +139,8 @@ export default function RequisitionsClient({
     setCostCenterId(d.costCenterId ?? "");
     setPriority(d.priority);
     setNote(d.note);
+    setNeededBy(d.neededBy ?? "");
+    setSuggestedSupplierId(d.suggestedSupplierId ?? "");
     setItems(
       d.items.map((it) => ({
         productId: it.productId ?? "",
@@ -176,6 +184,8 @@ export default function RequisitionsClient({
       costCenterId: costCenterId || null,
       priority,
       note,
+      neededBy: neededBy || null,
+      suggestedSupplierId: suggestedSupplierId || null,
       items: items.map((it) => ({
         productId: it.productId || null,
         name: it.name,
@@ -381,6 +391,30 @@ export default function RequisitionsClient({
                   <option key={p.id} value={p.id}>
                     {p.label}
                   </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className={labelCls} htmlFor="req-needed-by">Data de necessidade</label>
+              <input
+                id="req-needed-by"
+                type="date"
+                className={inputCls}
+                value={neededBy}
+                onChange={(e) => setNeededBy(e.target.value)}
+              />
+            </div>
+            <div>
+              <label className={labelCls} htmlFor="req-supplier">Fornecedor sugerido (opcional)</label>
+              <select
+                id="req-supplier"
+                className={inputCls}
+                value={suggestedSupplierId}
+                onChange={(e) => setSuggestedSupplierId(e.target.value)}
+              >
+                <option value="">— sem sugestão —</option>
+                {suppliers.map((f) => (
+                  <option key={f.id} value={f.id}>{f.name}</option>
                 ))}
               </select>
             </div>

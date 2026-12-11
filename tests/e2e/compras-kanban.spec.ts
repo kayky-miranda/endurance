@@ -106,4 +106,23 @@ test("compras: nota importada no quadro até a conferência, com estoque e conta
   await expect(page.getByText("Volume comprado (notas conferidas)")).toBeVisible();
   await expect(page.getByText(/R\$\s*600,00/).first()).toBeVisible();
   await prints(page, "4-fornecedor");
+
+  // ---- Pedido DIRETO (sem cotação) com frete e desconto → coluna Pedido ----
+  await page.goto(`/espaco/${slug}/m/pedidos_compra`);
+  await expect(page.getByText("Novo pedido de compra")).toBeVisible();
+  const prod = await page
+    .getByLabel("Adicionar produto ao pedido")
+    .locator("option", { hasText: "Fio 2,5mm rolo" })
+    .getAttribute("value");
+  await page.getByLabel("Adicionar produto ao pedido").selectOption(prod!);
+  await page.getByLabel("Quantidade do item").fill("3");
+  await page.getByLabel("Frete").fill("20");
+  await page.getByLabel("Desconto").fill("5");
+  await page.getByRole("button", { name: "Criar pedido" }).click();
+  // Sucesso limpa o formulário (os itens somem); erro apareceria aqui.
+  await expect(page.getByLabel("Quantidade do item")).toHaveCount(0, { timeout: 30_000 });
+  await page.goto(`/espaco/${slug}/m/compras`);
+  const ped = page.locator('[data-coluna="pedido"]');
+  await expect(ped.locator("[data-contador]")).toHaveText("1");
+  await expect(ped.locator("[data-cartao]").first()).toContainText("Distribuidora Elétrica E2E");
 });

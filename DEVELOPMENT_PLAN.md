@@ -199,6 +199,13 @@ empresa, Kanban, painel do fornecedor, dashboard ampliado.
 - [x] F7 Painel do fornecedor (pontualidade, divergências, preços, volume)
 - [x] F7 Dashboard de compras ampliado
 - [x] F8 Testes: unitários, integração no staging, E2E, isolamento, volume
+- [x] Solicitação: data de necessidade e fornecedor sugerido (11/12)
+- [x] Pedido direto na tela de Pedidos (o formulário existia e nenhuma página o
+      usava), com frete, desconto, previsão, condição e local de entrega;
+      nasce em rascunho (antes nascia "enviado") (11/12)
+- [x] Reposição → pedido por fornecedor + solicitação em um clique; estoque
+      mínimo passa a contar (11/12)
+- [ ] Anexos/evidências em solicitação e recebimento
 
 **Pendente de fora (B15):** certificado A1 de cada cliente no Focus, ambiente
 de produção, decisão de custo do documento recebido (C6).

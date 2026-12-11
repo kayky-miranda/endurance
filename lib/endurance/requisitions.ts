@@ -39,6 +39,9 @@ export interface RequisitionInput {
   costCenterId?: string | null;
   priority?: string;
   note?: string;
+  /** AAAA-MM-DD — data em que o material é necessário. */
+  neededBy?: string | null;
+  suggestedSupplierId?: string | null;
   items: RequisitionItemInput[];
 }
 
@@ -63,6 +66,8 @@ export interface RequisitionDetail {
   status: string;
   priority: string;
   note: string;
+  neededBy: string | null;
+  suggestedSupplierId: string | null;
   estimatedTotal: number;
   createdAt: string;
   items: {
@@ -223,6 +228,8 @@ export async function getRequisitionDetail(
     status: r.status,
     priority: r.priority,
     note: r.note,
+    neededBy: r.neededBy ? r.neededBy.toISOString().slice(0, 10) : null,
+    suggestedSupplierId: r.suggestedSupplierId,
     estimatedTotal: money(r.estimatedTotal),
     createdAt: fmtDateTime(r.createdAt),
     items: r.items.map((it) => ({
@@ -245,6 +252,28 @@ export async function getRequisitionDetail(
   };
 }
 
+/** Data de necessidade e fornecedor sugerido, validados (fornecedor da empresa). */
+async function extrasDaSolicitacao(
+  org: string,
+  input: RequisitionInput,
+): Promise<{ ok: true; neededBy: Date | null; suggestedSupplierId: string | null } | { ok: false; error: string }> {
+  let neededBy: Date | null = null;
+  if (input.neededBy) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(input.neededBy)) return { ok: false, error: "Data de necessidade inválida." };
+    neededBy = new Date(`${input.neededBy}T12:00:00-03:00`);
+  }
+  let suggestedSupplierId: string | null = null;
+  if (input.suggestedSupplierId) {
+    const sup = await prisma.supplier.findFirst({
+      where: { id: input.suggestedSupplierId, organizationId: org },
+      select: { id: true },
+    });
+    if (!sup) return { ok: false, error: "Fornecedor sugerido inválido." };
+    suggestedSupplierId = sup.id;
+  }
+  return { ok: true, neededBy, suggestedSupplierId };
+}
+
 export async function createRequisition(
   org: string,
   requester: { id: string; name: string },
@@ -252,6 +281,8 @@ export async function createRequisition(
 ): Promise<{ ok: boolean; id?: string; error?: string }> {
   const norm = normalizeItems(input.items);
   if (!norm.ok) return norm;
+  const extras = await extrasDaSolicitacao(org, input);
+  if (!extras.ok) return extras;
 
   let costCenterId: string | null = null;
   if (input.costCenterId) {
@@ -277,6 +308,8 @@ export async function createRequisition(
           priority: prio(input.priority),
           estimatedTotal: norm.total,
           note: str(input.note, 500),
+          neededBy: extras.neededBy,
+          suggestedSupplierId: extras.suggestedSupplierId,
           items: { create: norm.items },
         },
       });
@@ -304,6 +337,8 @@ export async function updateRequisition(
     return { ok: false, error: "Só é possível editar solicitações abertas." };
   const norm = normalizeItems(input.items);
   if (!norm.ok) return norm;
+  const extras = await extrasDaSolicitacao(org, input);
+  if (!extras.ok) return extras;
 
   let costCenterId: string | null = null;
   if (input.costCenterId) {
@@ -325,6 +360,8 @@ export async function updateRequisition(
         costCenterId,
         priority: prio(input.priority),
         note: str(input.note, 500),
+        neededBy: extras.neededBy,
+        suggestedSupplierId: extras.suggestedSupplierId,
         estimatedTotal: norm.total,
         items: { create: norm.items },
       },

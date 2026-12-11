@@ -5,6 +5,10 @@ import {
 } from "@/lib/endurance/purchase-orders";
 import { parsePage } from "@/lib/endurance/pagination";
 import PurchaseOrdersClient from "../purchase-orders-client";
+import NovoPedidoDireto from "./novo-pedido";
+import { getPurchasingOverview } from "@/lib/endurance/purchasing";
+import { listLocations } from "@/lib/endurance/locations";
+import { hasPermission } from "@/lib/endurance/permissions";
 import {
   loadModule,
   DeniedModule,
@@ -39,12 +43,18 @@ export default async function PedidosCompraPage({
     );
   }
 
-  const [data, orderable] = await Promise.all([
+  // Pedido DIRETO (sem solicitação/cotação) — D65. O formulário existia em
+  // purchasing-client.tsx, mas nenhuma página o usava: só dava para criar
+  // pedido a partir de uma cotação vencedora.
+  const podeCriar = hasPermission(session.role, session.permissions, "purchasing.manage");
+  const [data, orderable, overview, locations] = await Promise.all([
     listPurchaseOrders(session.org, {
       status: sp.status,
       page: parsePage(sp.pagina),
     }),
     listOrderableQuotations(session.org),
+    podeCriar ? getPurchasingOverview(session.org) : Promise.resolve(null),
+    podeCriar ? listLocations(session.org) : Promise.resolve([]),
   ]);
 
   return (
@@ -85,6 +95,14 @@ export default async function PedidosCompraPage({
         />
       </div>
 
+      {overview && overview.suppliers.length > 0 && (
+        <NovoPedidoDireto
+          suppliers={overview.suppliers}
+          products={overview.products}
+          suggestion={overview.suggestion}
+          locations={locations.map((l) => ({ id: l.id, name: l.name }))}
+        />
+      )}
       <PurchaseOrdersClient
         slug={slug}
         rows={data.rows}

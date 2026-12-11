@@ -832,25 +832,27 @@ model CostCenter {
 // Pedido de compra. Ao ser RECEBIDO: dá entrada no estoque dos itens e gera uma
 // conta a pagar no financeiro (fechando o ciclo reposição → compra → estoque → $).
 model PurchaseOrder {
-  id             String    @id @default(cuid())
-  organizationId String
-  supplierId     String
-  requisitionId  String? // origem (quando gerado de uma solicitação)
-  quotationId    String? // origem (quando gerado da cotação vencedora)
-  status         String    @default("aberto") // aberto | enviado | confirmado | parcial | recebido | cancelado
-  total          Decimal   @default(0) @db.Decimal(12, 2)
-  paymentTerm    String    @default("") // condição de pagamento (texto livre)
-  note           String    @default("")
-  createdAt      DateTime  @default(now())
-  expectedDate   DateTime? // previsão de entrega
-  confirmedAt    DateTime? // confirmação do fornecedor
-  receivedAt     DateTime?
-  sentAt         DateTime? // quando o pedido foi enviado ao fornecedor
-  sentVia        String    @default("") // whatsapp | email | manual
+  id                 String    @id @default(cuid())
+  organizationId     String
+  supplierId         String
+  requisitionId      String? // origem (quando gerado de uma solicitação)
+  quotationId        String? // origem (quando gerado da cotação vencedora)
+  status             String    @default("aberto") // aberto | enviado | confirmado | parcial | recebido | cancelado
+  total              Decimal   @default(0) @db.Decimal(12, 2)
+  paymentTerm        String    @default("") // condição de pagamento (texto livre)
+  note               String    @default("")
+  createdAt          DateTime  @default(now())
+  expectedDate       DateTime? // previsão de entrega
+  confirmedAt        DateTime? // confirmação do fornecedor
+  receivedAt         DateTime?
+  sentAt             DateTime? // quando o pedido foi enviado ao fornecedor
+  sentVia            String    @default("") // whatsapp | email | manual
   // ---- D65 ----
-  frete          Decimal   @default(0) @db.Decimal(12, 2)
-  desconto       Decimal   @default(0) @db.Decimal(12, 2)
-  approvedAt     DateTime?
+  frete              Decimal   @default(0) @db.Decimal(12, 2)
+  desconto           Decimal   @default(0) @db.Decimal(12, 2)
+  approvedAt         DateTime?
+  /// Local de entrega (loja/depósito). Nulo = local padrão da empresa.
+  deliveryLocationId String?
 
   organization Organization            @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   supplier     Supplier                @relation(fields: [supplierId], references: [id], onDelete: Cascade)
@@ -1909,18 +1911,21 @@ model WhatsAppMessage {
 // Solicitação de compra: um usuário pede materiais. Passa por aprovação e pode
 // virar cotação. `number` é sequencial humano por organização (ex.: SC-000123).
 model PurchaseRequisition {
-  id             String   @id @default(cuid())
-  organizationId String
-  number         String
-  requesterId    String? // usuário solicitante
-  requesterName  String   @default("")
-  costCenterId   String?
-  status         String   @default("aberta") // aberta | em_aprovacao | aprovada | rejeitada | convertida
-  priority       String   @default("media") // baixa | media | alta | urgente
-  estimatedTotal Decimal  @default(0) @db.Decimal(12, 2)
-  note           String   @default("")
-  createdAt      DateTime @default(now())
-  updatedAt      DateTime @updatedAt
+  id                  String    @id @default(cuid())
+  organizationId      String
+  number              String
+  requesterId         String? // usuário solicitante
+  requesterName       String    @default("")
+  costCenterId        String?
+  status              String    @default("aberta") // aberta | em_aprovacao | aprovada | rejeitada | convertida
+  priority            String    @default("media") // baixa | media | alta | urgente
+  estimatedTotal      Decimal   @default(0) @db.Decimal(12, 2)
+  note                String    @default("")
+  /// Data de necessidade (D65) e fornecedor sugerido pelo solicitante.
+  neededBy            DateTime?
+  suggestedSupplierId String?
+  createdAt           DateTime  @default(now())
+  updatedAt           DateTime  @updatedAt
 
   organization Organization              @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   costCenter   CostCenter?               @relation(fields: [costCenterId], references: [id], onDelete: SetNull)

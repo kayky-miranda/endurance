@@ -53,7 +53,7 @@ export default async function SolicitacoesPage({
     );
   }
 
-  const [data, costCenters, productList] = await Promise.all([
+  const [data, costCenters, productList, suppliers] = await Promise.all([
     listRequisitions(session.org, {
       status: sp.status,
       page: parsePage(sp.pagina),
@@ -63,6 +63,12 @@ export default async function SolicitacoesPage({
       where: { organizationId: session.org },
       orderBy: { name: "asc" },
       select: { id: true, name: true, cost: true },
+    }),
+    prisma.supplier.findMany({
+      where: { organizationId: session.org, status: "ativo" },
+      select: { id: true, name: true },
+      orderBy: { name: "asc" },
+      take: 500,
     }),
   ]);
 
@@ -111,6 +117,7 @@ export default async function SolicitacoesPage({
       </div>
 
       <RequisitionsClient
+        suppliers={suppliers}
         slug={slug}
         rows={data.rows}
         meta={data.meta}
