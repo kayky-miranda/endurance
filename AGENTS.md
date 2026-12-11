@@ -471,7 +471,9 @@ npx tsc --noEmit         # typecheck
 npm run lint
 npm test                 # Vitest
 npm run test:e2e         # Playwright — usa o STAGING e recusa o banco do .env (D58)
-npm run db:push          # sincroniza schema (dev)
+npm run db:push          # schema sem migração — RECUSA o banco do .env (produção); use DATABASE_URL=<staging>
+# db:migrate / db:deploy / db:studio passam pela mesma guarda (scripts/db-guard.mjs):
+# contra produção só com ALLOW_PRODUCTION_DB=1 explícito (deploy/studio).
 npm run db:studio
 ```
 

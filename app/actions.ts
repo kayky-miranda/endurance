@@ -15,7 +15,7 @@ import {
 } from "@/lib/auth";
 import { createWorkspace, EmailTakenError } from "@/lib/endurance/workspace";
 import { allPermissionIds } from "@/lib/endurance/permissions";
-import { hit, peek, record, clientIp } from "@/lib/rate-limit";
+import { hit, clientIp, peekFalhas, registrarFalha } from "@/lib/rate-limit";
 import { sendVerificationFor } from "@/lib/endurance/email-verification";
 import { logger } from "@/lib/logger";
 import {
@@ -248,7 +248,7 @@ export async function loginAction(
   if (!(await hit(`login:ip:${await clientIp()}`, 20, 60_000)).ok)
     return { ok: false, error: "Muitas tentativas. Aguarde um instante." };
   const failKey = `login:fail:${email}`;
-  const lock = peek(failKey, 5);
+  const lock = await peekFalhas(failKey, 5);
   if (!lock.ok)
     return {
       ok: false,
@@ -266,7 +266,7 @@ export async function loginAction(
     include: { organization: true },
   });
   if (!user || !(await verifyPassword(password, user.passwordHash))) {
-    record(failKey, 15 * 60_000);
+    await registrarFalha(failKey, 15 * 60_000);
     return { ok: false, error: "E-mail ou senha inválidos." };
   }
 

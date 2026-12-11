@@ -144,6 +144,62 @@ export function record(key: string, windowMs: number): void {
   b.count += 1;
 }
 
+// ---------------------------------------------------------------------------
+// Lockout DISTRIBUÍDO (S1 da auditoria, 11/12).
+//
+// `peek`/`record` acima são por instância. Na Vercel cada requisição pode cair
+// numa instância diferente, então "5 senhas erradas para este e-mail" quase
+// nunca era alcançado — o atacante distribui as tentativas e o contador de
+// cada instância fica baixo. Com o Upstash configurado (é o caso da
+// produção), o contador passa a ser um só, no Redis. Sem Redis, ou se ele
+// falhar, cai na memória (mesmo comportamento de antes).
+// ---------------------------------------------------------------------------
+
+async function upstash(cmds: (string | number)[][]): Promise<Array<{ result?: unknown }>> {
+  const res = await fetch(`${UPSTASH_URL}/pipeline`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${UPSTASH_TOKEN}`, "Content-Type": "application/json" },
+    body: JSON.stringify(cmds),
+    signal: AbortSignal.timeout(2000),
+  });
+  if (!res.ok) throw new Error(`upstash_${res.status}`);
+  return (await res.json()) as Array<{ result?: unknown }>;
+}
+
+/** Já atingiu o limite de falhas? (não consome) */
+export async function peekFalhas(key: string, limit: number): Promise<RateVerdict> {
+  if (!DISTRIBUTED) return peek(key, limit);
+  try {
+    const [cnt, ttl] = await upstash([
+      ["GET", `lf:${key}`],
+      ["PTTL", `lf:${key}`],
+    ]);
+    const n = Number(cnt?.result ?? 0);
+    if (n < limit) return { ok: true, retryAfterSec: 0 };
+    const ms = Math.max(1000, Number(ttl?.result ?? 60_000));
+    return { ok: false, retryAfterSec: Math.ceil(ms / 1000) };
+  } catch (e) {
+    logger.warn("Lockout distribuído indisponível — usando memória", { err: String(e) });
+    return peek(key, limit);
+  }
+}
+
+/** Registra uma falha (ex.: senha errada). A janela começa na 1ª falha. */
+export async function registrarFalha(key: string, windowMs: number): Promise<void> {
+  record(key, windowMs); // camada local sempre (cobre queda do Redis)
+  if (!DISTRIBUTED) return;
+  try {
+    // NX: só a primeira falha define a expiração — a janela não se estende a
+    // cada tentativa (quem erra devagar não fica bloqueado para sempre).
+    await upstash([
+      ["INCR", `lf:${key}`],
+      ["PEXPIRE", `lf:${key}`, windowMs, "NX"],
+    ]);
+  } catch (e) {
+    logger.warn("Lockout distribuído indisponível — falha registrada só na memória", { err: String(e) });
+  }
+}
+
 /** IP do cliente (atrás de proxy usa o primeiro x-forwarded-for). */
 export async function clientIp(): Promise<string> {
   const h = await headers();

@@ -11,10 +11,10 @@
     "test:watch": "vitest",
     "test:e2e": "playwright test",
     "postinstall": "prisma generate",
-    "db:push": "prisma db push",
-    "db:migrate": "prisma migrate dev",
-    "db:deploy": "prisma migrate deploy",
-    "db:studio": "prisma studio",
+    "db:push": "node scripts/db-guard.mjs db push",
+    "db:migrate": "node scripts/db-guard.mjs migrate dev",
+    "db:deploy": "node scripts/db-guard.mjs migrate deploy",
+    "db:studio": "node scripts/db-guard.mjs studio",
     "check:ai": "node scripts/check-ai.mjs"
   },
   "dependencies": {
