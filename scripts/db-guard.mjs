@@ -18,7 +18,11 @@
 import { readFileSync, existsSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 
-const host = (u) => (String(u ?? "").match(/@([^/:?]+)/) ?? [])[1] ?? "";
+// Host normalizado: a conexão direta do Neon é o mesmo banco do pooler
+// ("ep-x-pooler.região" ≡ "ep-x.região") — comparar cru deixaria a produção
+// passar pela porta direta.
+const host = (u) =>
+  ((String(u ?? "").match(/@([^/:?]+)/) ?? [])[1] ?? "").replace("-pooler.", ".");
 const doEnv = existsSync(".env")
   ? (readFileSync(".env", "utf8").match(/^DATABASE_URL=(.*)$/m)?.[1] ?? "").replace(/^"|"$/g, "")
   : "";

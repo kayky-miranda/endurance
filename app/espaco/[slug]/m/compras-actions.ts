@@ -227,3 +227,42 @@ export async function gerarComprasReposicaoAction(linhas: { productId: string; q
   }
   return r;
 }
+
+/** Anexo (FormData: entidade, entidadeId, arquivo). O arquivo vai ao storage privado. */
+export async function anexarAction(form: FormData) {
+  const gate = await requirePermission("purchasing.request");
+  if (!gate.ok) return gate;
+  const f = form.get("arquivo");
+  if (!(f instanceof File)) return { ok: false as const, error: "Selecione um arquivo." };
+  const { anexar, TAMANHO_MAXIMO } = await import("@/lib/endurance/attachments");
+  if (f.size > TAMANHO_MAXIMO) return { ok: false as const, error: "Arquivo acima de 10 MB." };
+  const r = await anexar(
+    gate.session.org,
+    {
+      entidade: String(form.get("entidade") ?? ""),
+      entidadeId: String(form.get("entidadeId") ?? ""),
+      nome: f.name,
+      mime: f.type,
+      dados: Buffer.from(await f.arrayBuffer()),
+    },
+    gate.session.name,
+  );
+  if (r.ok) await logActivity(gate.session, "purchase.attach", `Anexou "${f.name.slice(0, 60)}"`, String(form.get("entidadeId") ?? ""));
+  return r;
+}
+
+export async function listarAnexosAction(entidade: "requisicao" | "documento_entrada", entidadeId: string) {
+  const gate = await requirePermission("purchasing.request");
+  if (!gate.ok) return gate;
+  const { listarAnexos } = await import("@/lib/endurance/attachments");
+  return { ok: true as const, anexos: await listarAnexos(gate.session.org, entidade, entidadeId) };
+}
+
+export async function removerAnexoAction(id: string): Promise<R> {
+  const gate = await requirePermission("purchasing.manage");
+  if (!gate.ok) return gate;
+  const { removerAnexo } = await import("@/lib/endurance/attachments");
+  const r = await removerAnexo(gate.session.org, id);
+  if (r.ok) await logActivity(gate.session, "purchase.attach_remove", "Removeu um anexo", id);
+  return r;
+}

@@ -5,6 +5,7 @@ import { hasPermission } from "@/lib/endurance/permissions";
 import { getDocumentoDetalhe } from "@/lib/endurance/purchase-docs";
 import { loadModule, DeniedModule, EmptyCard } from "../../../module-kit";
 import NotaClient from "./nota-client";
+import Anexos from "../../../anexos";
 
 /** Documento de entrada: receber, conferir e concluir (D65). */
 export default async function NotaPage({
@@ -30,6 +31,13 @@ export default async function NotaPage({
         podeGerenciar={pode("purchasing.manage")}
         podeManifestar={pode("fiscal.manage")}
         podeCadastrarFornecedor={pode("suppliers.manage")}
+      />
+      <Anexos
+        slug={slug}
+        entidade="documento_entrada"
+        entidadeId={doc.id}
+        titulo="Evidências do recebimento (fotos, canhoto, avarias)"
+        podeRemover={pode("purchasing.manage")}
       />
     </div>
   );

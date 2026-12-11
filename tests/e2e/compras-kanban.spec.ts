@@ -89,6 +89,18 @@ test("compras: nota importada no quadro até a conferência, com estoque e conta
   await expect(page.getByText(/Parcela 1 · vence 15\/01\/2027/)).toBeVisible();
   await prints(page, "3-conferido");
 
+  // Evidência do recebimento: anexo privado, lido só pela rota da empresa.
+  await page.getByLabel(/Arquivo para Evidências do recebimento/).setInputFiles({
+    name: "canhoto.pdf",
+    mimeType: "application/pdf",
+    buffer: Buffer.from("%PDF-1.4 canhoto assinado"),
+  });
+  const link = page.getByRole("link", { name: "canhoto.pdf" });
+  await expect(link).toBeVisible({ timeout: 30_000 });
+  const resp = await page.request.get((await link.getAttribute("href"))!);
+  expect(resp.status()).toBe(200);
+  expect(await resp.text()).toContain("canhoto assinado");
+
   // ---- Quadro: conferido; estoque; financeiro; fornecedor ----
   await page.goto(`/espaco/${slug}/m/compras`);
   await expect(page.locator('[data-coluna="conferido"] [data-contador]')).toHaveText("1");

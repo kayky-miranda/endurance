@@ -356,6 +356,19 @@ try {
     const rqX = await createRequisition(A.org, { id: A.comprador.id, name: "Comprador" }, { suggestedSupplierId: fornB.id, items: [{ name: "x", quantity: 1 }] });
     check(!rqX.ok, "fornecedor sugerido de outra empresa é recusado", rqX.error);
 
+    secao("10c. Anexos privados");
+    const anx = await import("../lib/endurance/attachments.ts");
+    const pdf = Buffer.from("%PDF-1.4 cotacao de teste");
+    const anexo1 = await anx.anexar(A.org, { entidade: "documento_entrada", entidadeId: d1!.id, nome: "foto avaria.pdf", mime: "application/pdf", dados: pdf }, "Comprador");
+    check(anexo1.ok, "anexo gravado no storage privado", anexo1.ok ? "" : anexo1.error);
+    const lido = anexo1.ok ? await anx.lerAnexo(A.org, anexo1.id) : null;
+    check(lido?.dados.equals(pdf) === true, "conteúdo lido de volta é o mesmo");
+    check((await anx.listarAnexos(A.org, "documento_entrada", d1!.id)).length === 1, "listado no documento");
+    const exe = await anx.anexar(A.org, { entidade: "documento_entrada", entidadeId: d1!.id, nome: "x.exe", mime: "application/x-msdownload", dados: Buffer.from("MZ") }, "x");
+    check(!exe.ok, "tipo de arquivo perigoso recusado", exe.ok ? "ACEITOU" : exe.error);
+    const grande = await anx.anexar(A.org, { entidade: "requisicao", entidadeId: d1!.id, nome: "g.pdf", mime: "application/pdf", dados: Buffer.alloc(11 * 1024 * 1024) }, "x");
+    check(!grande.ok, "acima de 10 MB recusado");
+
     secao("10b. Reposição: estoque mínimo e compra em um clique");
     const { getReplenishment, gerarComprasDaReposicao } = await import("../lib/endurance/replenishment.ts");
     const fita = await db.product.create({ data: { organizationId: A.org, name: "Fita isolante", price: "8", cost: "3", stock: 0, minStock: 20 } });
@@ -388,6 +401,12 @@ try {
     check(!(await apr.decidirPedido(B.org, pedA!.id, "aprovado", "", { id: B.dono.id, name: "x", fullAccess: true })).ok, "B não aprova pedido da A");
     check((await docs.getDocumentoDetalhe(B.org, docA!.id)) === null, "B não lê o documento da A");
     check((await getDesempenhoFornecedor(B.org, docA!.supplierId!)) === null, "B não vê o fornecedor da A");
+    const anxB = await import("../lib/endurance/attachments.ts");
+    const anexoA = await db.attachment.findFirst({ where: { organizationId: A.org } });
+    check((await anxB.lerAnexo(B.org, anexoA!.id)) === null, "B não lê anexo da A");
+    check(!(await anxB.removerAnexo(B.org, anexoA!.id)).ok, "B não remove anexo da A");
+    const anexarNaA = await anxB.anexar(B.org, { entidade: "documento_entrada", entidadeId: docA!.id, nome: "x.pdf", mime: "application/pdf", dados: Buffer.from("%PDF") }, "x");
+    check(!anexarNaA.ok, "B não anexa em documento da A");
     const qb = await getQuadroCompras(B.org, {}, "x");
     check(qb.every((c) => c.total === 0), "quadro da B vazio");
   });

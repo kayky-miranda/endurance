@@ -1,5 +1,7 @@
 "use client";
 
+import Anexos from "./anexos";
+
 import { useEffect, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
@@ -671,6 +673,14 @@ export default function RequisitionsClient({
                   </div>
                 </div>
               )}
+
+              <Anexos
+                slug={slug}
+                entidade="requisicao"
+                entidadeId={detail.id}
+                titulo="Anexos da solicitação"
+                podeRemover={canManage}
+              />
             </div>
           )}
         </Drawer>

@@ -47,3 +47,6 @@ next-env.d.ts
 /scripts/_brand-preview/
 
 .vercel
+
+# Anexos privados no desenvolvimento (lib/storage.ts — putPrivado)
+.data/

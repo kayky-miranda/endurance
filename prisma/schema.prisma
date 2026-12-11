@@ -41,6 +41,7 @@ model Organization {
   purchaseSettings     PurchaseSettings?
   purchaseApprovers    PurchaseApprover[]
   orderApprovals       PurchaseOrderApproval[]
+  attachments          Attachment[]
   cashSessions         CashSession[]
   finEntries           FinancialEntry[]
   suppliers            Supplier[]
@@ -2537,4 +2538,25 @@ model FiscalSupplierContract {
   updatedAt DateTime @updatedAt
 
   @@index([provider, vigenteDe])
+}
+
+/// Anexo privado de compras (D65): evidência do recebimento, cotação em PDF,
+/// foto de avaria. O arquivo fica no storage PRIVADO (lib/storage.ts); a
+/// leitura passa por uma rota que confere a empresa.
+model Attachment {
+  id             String   @id @default(cuid())
+  organizationId String
+  /// requisicao | documento_entrada
+  entidade       String
+  entidadeId     String
+  nome           String
+  mime           String
+  tamanho        Int
+  key            String
+  autor          String   @default("")
+  createdAt      DateTime @default(now())
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId, entidade, entidadeId])
 }

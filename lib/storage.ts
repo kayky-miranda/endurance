@@ -182,3 +182,58 @@ export async function putObject(
 ): Promise<PutResult> {
   return USE_S3 ? putS3(key, body, contentType) : putLocal(key, body);
 }
+
+// ---------------------------------------------------------------------------
+// Armazenamento PRIVADO (anexos de compras, D65).
+//
+// `putObject` grava para ser servido publicamente (logo, carrossel; local:
+// em public/). Anexo — foto de mercadoria avariada, cotação em PDF — não pode
+// ter URL pública: é lido só por uma rota que confere a empresa. No S3/R2 o
+// objeto fica no bucket (privado) e é lido com assinatura; local, fora de
+// public/ (`.data/privado`, ignorado pelo git).
+// ---------------------------------------------------------------------------
+
+const PRIVADO_LOCAL = path.join(process.cwd(), ".data", "privado");
+
+function caminhoLocalSeguro(key: string): string {
+  const dest = path.resolve(PRIVADO_LOCAL, key);
+  // Nada de "../" escapando da pasta privada.
+  if (!dest.startsWith(path.resolve(PRIVADO_LOCAL) + path.sep))
+    throw new Error("chave_invalida");
+  return dest;
+}
+
+export async function putPrivado(key: string, body: Buffer, contentType: string): Promise<void> {
+  if (USE_S3) {
+    const res = await s3Request("PUT", key, body, contentType);
+    if (!res.ok) throw new Error(`storage_s3_${res.status}`);
+    return;
+  }
+  const dest = caminhoLocalSeguro(key);
+  await mkdir(path.dirname(dest), { recursive: true });
+  await writeFile(dest, body);
+}
+
+export async function getPrivado(key: string): Promise<Buffer | null> {
+  if (USE_S3) {
+    const res = await s3Request("GET", key);
+    if (res.status === 404) return null;
+    if (!res.ok) throw new Error(`storage_s3_${res.status}`);
+    return Buffer.from(await res.arrayBuffer());
+  }
+  try {
+    const { readFile } = await import("node:fs/promises");
+    return await readFile(caminhoLocalSeguro(key));
+  } catch {
+    return null;
+  }
+}
+
+export async function deletePrivado(key: string): Promise<void> {
+  if (USE_S3) {
+    await s3Request("DELETE", key).catch(() => undefined);
+    return;
+  }
+  const { rm } = await import("node:fs/promises");
+  await rm(caminhoLocalSeguro(key), { force: true }).catch(() => undefined);
+}

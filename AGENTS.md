@@ -241,6 +241,11 @@ via `demo-backup.json`).
 `check-rls.mts` (ataques no nível SQL), `check-rls-app.mts` (isolamento no
 nível da aplicação, com regressão de rollback).
 
+**Migração: use a conexão DIRETA do Neon (host sem `-pooler`).** Pelo pooler
+(PgBouncer em modo transação) o lock consultivo do `prisma migrate` fica preso
+numa conexão do pool e a próxima migração morre em P1002 ("Timed out trying to
+acquire a postgres advisory lock"). Visto no staging em 11/12.
+
 **Scripts que importam `lib/auth.ts`** (check-auth, check-ataques,
 check-ataques2) precisam do shim do Next:
 `npx tsx --conditions=react-server --import ./scripts/_next-shim/register.mjs --env-file=.env.staging.local scripts/<nome>.mts`.

@@ -205,7 +205,7 @@ empresa, Kanban, painel do fornecedor, dashboard ampliado.
       nasce em rascunho (antes nascia "enviado") (11/12)
 - [x] Reposição → pedido por fornecedor + solicitação em um clique; estoque
       mínimo passa a contar (11/12)
-- [ ] Anexos/evidências em solicitação e recebimento
+- [x] Anexos/evidências em solicitação e recebimento — storage privado, rota com checagem de empresa (11/12)
 
 **Pendente de fora (B15):** certificado A1 de cada cliente no Focus, ambiente
 de produção, decisão de custo do documento recebido (C6).
