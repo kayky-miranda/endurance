@@ -82,3 +82,34 @@ export const rlsLigado = process.env.DB_RLS === "on";
 
 /** SQL que fixa o escopo pela duração da transação (`is_local = true`). */
 export const SQL_SET_ESCOPO = `SELECT set_config('app.org_id', $1, true)`;
+
+/**
+ * Escopo do REQUEST, quando a cadeia assíncrona não tem um (B7).
+ *
+ * `entrarNoEscopo` (chamado pelo getSession) usa `enterWith`, e o escopo que
+ * ele liga NÃO volta para quem chamou: o getSession faz `await` antes de ligar,
+ * e a continuação do chamador roda no contexto antigo. Medido: depois de
+ * `await getSession()`, `escopoAtual()` é undefined. Com DB_RLS=on toda
+ * consulta das páginas saía sem escopo — e o RLS devolvia VAZIO, sem erro.
+ *
+ * A saída é tirar a empresa do próprio request: o cookie de sessão, com o JWT
+ * ASSINADO verificado — a mesma fonte do getSession. Fora de um request
+ * (scripts, testes) `cookies()` lança e o resultado é null: nada muda para
+ * quem já usa `comEscopo`/`orgTx`, que continuam tendo precedência.
+ *
+ * Import dinâmico: auth importa db, e db importa este arquivo — o ciclo só
+ * existe em tempo de carga, não na chamada.
+ */
+export async function escopoDoRequest(): Promise<string | null> {
+  try {
+    const { cookies } = await import("next/headers");
+    const store = await cookies();
+    const { SESSION_COOKIE, verifySession } = await import("./auth");
+    const token = store.get(SESSION_COOKIE)?.value;
+    if (!token) return null;
+    const claims = await verifySession(token);
+    return claims?.org ?? null;
+  } catch {
+    return null;
+  }
+}

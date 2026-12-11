@@ -267,7 +267,15 @@ do projeto no Sentry, exposta ao cliente de propósito — adicioná-la no Verce
 
 ---
 
-## B7 · RLS: aplicado em produção, mas o app ainda não usa ⚠️ 🔄 PARCIAL (07/12)
+## B7 · RLS: aplicado em produção, mas o app ainda não usa ⚠️ 🔄 código pronto (11/12) — falta só a virada no Vercel
+
+**Atualização 11/12 — o cadastro com RLS foi consertado, e o defeito era maior
+do que o cadastro.** O escopo aberto pelo `getSession` não chegava a quem o
+chamava: com `DB_RLS=on` o app inteiro leria vazio. Consertado na raiz (D66).
+**Suíte E2E inteira com `DB_RLS=on` no staging: 18/18**, zero violações de
+política. O que resta é seu: `DATABASE_URL_RLS` e `DB_RLS=on` no Vercel —
+primeiro no Preview, depois em Production (passos abaixo).
+
 
 **O que foi feito em produção, autorizado:** `scripts/apply-rls.mts` rodou e a
 transação se auto-testou antes do commit (14 organizações e 16 usuários

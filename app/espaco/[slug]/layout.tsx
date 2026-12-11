@@ -24,17 +24,18 @@ export default async function EspacoLayout({
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = await params;
-  // DESEMPENHO: duas ondas em vez de cinco esperas em fila. A sessão e a
-  // empresa não dependem uma da outra; o estado do cadastro, o tema e o plano
-  // só dependem da sessão. Cada espera é uma ida ao banco — na produção, ~115
-  // ms cada uma — e este layout roda em toda carga de página inteira.
-  // `requireOrgAccess` continua decidindo primeiro: se negar, o redirect dele
-  // rejeita o Promise.all e nada abaixo roda.
-  const [session, ws] = await Promise.all([
-    requireOrgAccess(slug),
+  // DESEMPENHO: duas ondas em vez de cinco esperas em fila (D62).
+  //
+  // A SESSÃO vem antes e sozinha, de propósito: é `getSession` que abre o
+  // escopo da empresa (RLS) — e o escopo vale só para a cadeia assíncrona de
+  // quem o abriu. Com a empresa no mesmo Promise.all da sessão, a consulta da
+  // empresa rodava SEM escopo: com DB_RLS=on o RLS devolvia vazio, o layout
+  // dava notFound() e o cadastro terminava num 404 (B7). Depois da sessão,
+  // tudo o que depende só dela vai junto, numa onda.
+  // `requireOrgAccess` continua decidindo primeiro: se negar, redireciona.
+  const session = await requireOrgAccess(slug);
+  const [ws, cadastro, theme, planCtx] = await Promise.all([
     getWorkspace(slug),
-  ]);
-  const [cadastro, theme, planCtx] = await Promise.all([
     estadoDoCadastro(session.org),
     // Tema white-label da org (cacheado por request via React cache()).
     resolveTheme(session.org),

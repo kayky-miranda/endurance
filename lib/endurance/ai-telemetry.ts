@@ -1,6 +1,7 @@
 import "server-only";
 import { inicioDoDiaReal } from "./scheduling";
-import { prisma } from "@/lib/db";
+import { prisma, prismaAdmin } from "@/lib/db";
+import { comEscopo } from "@/lib/db-rls";
 import type { AiFeatureId } from "./ai-features";
 
 /**
@@ -40,8 +41,13 @@ const int = (n: number | undefined) => Math.max(0, Math.round(n ?? 0));
  * gerou — falha vira só um log no servidor.
  */
 export function recordAiUsage(e: AiUsageEvent): void {
-  void prisma.aiUsage
-    .create({
+  // Com RLS (B7): o registro precisa do escopo da empresa dele — inclusive
+  // quando a chamada vem de fora de uma sessão (cron, webhook). Sem empresa
+  // (onboarding, antes do cadastro), vai pelo cliente sem escopo: é a linha
+  // de telemetria pré-tenant, deliberadamente de ninguém.
+  const org = e.organizationId ?? null;
+  const gravar = (db: typeof prisma) =>
+    db.aiUsage.create({
       data: {
         organizationId: e.organizationId ?? null,
         feature: e.feature,
@@ -54,8 +60,11 @@ export function recordAiUsage(e: AiUsageEvent): void {
         fallback: e.fallback ?? false,
         error: (e.error ?? "").slice(0, 300),
       },
-    })
-    .catch((err) => console.error("[ai-telemetry] falha ao registrar:", err));
+    });
+  const tarefa = org ? comEscopo(org, () => gravar(prisma)) : gravar(prismaAdmin);
+  void Promise.resolve(tarefa).catch((err) =>
+    console.error("[ai-telemetry] falha ao registrar:", err),
+  );
 }
 
 export interface AiUsageSummary {

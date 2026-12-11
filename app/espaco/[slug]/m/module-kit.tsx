@@ -46,9 +46,11 @@ export async function loadModule(
   slug: string,
   moduleId: string,
 ): Promise<ModuleContext> {
-  // Em paralelo: a empresa (2 consultas) e a sessão (1) não dependem uma da
-  // outra. Em fila eram 3 idas ao banco antes de qualquer dado do módulo.
-  const [ws, session] = await Promise.all([getWorkspace(slug), getSession()]);
+  // A sessão ANTES da empresa: é ela que abre o escopo da empresa (RLS) para
+  // esta cadeia assíncrona. Em paralelo, a consulta da empresa saía sem escopo
+  // e, com DB_RLS=on, voltava vazia → notFound() (B7).
+  const session = await getSession();
+  const ws = await getWorkspace(slug);
   if (!ws) notFound();
   const mod = ws.modules.find((m) => m.id === moduleId);
   if (!mod) notFound();

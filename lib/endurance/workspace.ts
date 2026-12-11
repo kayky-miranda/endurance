@@ -200,7 +200,15 @@ export interface WorkspaceView {
 export const getWorkspace = cache(async function getWorkspace(
   slug: string,
 ): Promise<WorkspaceView | null> {
-  const org = await prisma.organization.findUnique({
+  // DESCOBERTA da empresa pelo slug da URL — pelo cliente sem escopo, como o
+  // login (AGENTS §4, invariante 7). Motivo (B7): com DB_RLS=on, esta função
+  // roda em cadeias assíncronas que ainda não abriram o escopo (a página e o
+  // layout do Next renderizam em paralelo; vários Promise.all a chamam junto
+  // da sessão). Sem escopo o RLS devolvia null — e o cache() do React guardava
+  // esse null para o request inteiro: o espaço respondia 404. Aqui só se lê o
+  // nome, o ramo e os módulos ligados; QUEM pode entrar continua sendo decidido
+  // por requireOrgAccess no layout, que guarda todas as rotas /espaco/[slug].
+  const org = await prismaAdmin.organization.findUnique({
     where: { slug },
     include: { modules: true },
   });

@@ -4,6 +4,7 @@ import {
   dentroDaTransacao,
   rlsLigado,
   SQL_SET_ESCOPO,
+  escopoDoRequest,
 } from "./db-rls";
 
 /**
@@ -187,7 +188,11 @@ function makeClient() {
     query: {
       $allModels: {
         async $allOperations({ model, operation, args, query }) {
-          const escopo = escopoAtual();
+          // Escopo explícito (comEscopo/orgTx) primeiro; senão, o da sessão
+          // do request (B7 — ver escopoDoRequest).
+          const explicito = escopoAtual();
+          const doRequest = explicito ? null : await escopoDoRequest();
+          const escopo = explicito ?? (doRequest ? { orgId: doRequest, emTransacao: false } : undefined);
           if (!escopo || escopo.emTransacao || !model) return query(args);
 
           // Nome do modelo → nome do delegate ("SaleItem" → "saleItem").
@@ -235,7 +240,9 @@ function makeClient() {
   const escopoRlsCru = Prisma.defineExtension({
     query: {
       async $allOperations({ operation, args, query }) {
-        const escopo = escopoAtual();
+        const explicito = escopoAtual();
+        const doRequest = explicito ? null : await escopoDoRequest();
+        const escopo = explicito ?? (doRequest ? { orgId: doRequest, emTransacao: false } : undefined);
         const ehCru =
           operation === "$queryRaw" ||
           operation === "$queryRawUnsafe" ||

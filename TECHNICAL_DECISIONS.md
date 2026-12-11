@@ -1720,3 +1720,35 @@ verificado. Desconhecimento/não realizada descartam o documento.
 inteiro), NFS-e municipal recebida (o Focus só tem a Nacional), webhook
 `nfe_recebida` do Focus (precisa de endpoint público com segredo — a consulta
 incremental cobre), PDF do pedido já existia.
+
+## D66 · RLS: o escopo da empresa vem do request, não da cadeia assíncrona
+
+**Causa raiz do B7 (cadastro quebrado com `DB_RLS=on`).** `getSession` ligava o
+escopo com `AsyncLocalStorage.enterWith` depois de um `await` — e esse escopo
+NÃO volta para quem chamou (provado em `tests/unit/escopo-request.test.ts`).
+Toda consulta feita depois de `await getSession()` saía sem empresa e o RLS
+devolvia vazio, sem erro. O sintoma mais visível era o cadastro terminar num
+404; o efeito real seria o app inteiro em branco ao ligar o RLS.
+
+Agravado por duas coisas: o `Promise.all` do layout e do `loadModule` (D62)
+punha a consulta da empresa em paralelo com a sessão, e o `cache()` do React
+em `getWorkspace` guardava o `null` para o request inteiro (página e layout
+renderizam em paralelo no Next).
+
+**Conserto.**
+1. As extensões de RLS em `lib/db.ts` (modelo e SQL cru), sem escopo
+   explícito, pegam a empresa do PRÓPRIO REQUEST: cookie de sessão com o JWT
+   assinado verificado (`escopoDoRequest`, mesma fonte do `getSession`).
+   `comEscopo`/`orgTx` continuam tendo precedência (crons, webhooks). Fora de
+   request, `cookies()` lança e nada muda.
+2. `getWorkspace` descobre a empresa pelo slug com `prismaAdmin` (padrão do
+   login): só lê nome, ramo e módulos; o acesso continua decidido por
+   `requireOrgAccess` no layout.
+3. Layout e `loadModule`: sessão antes, o resto numa onda (sem custo extra).
+4. Telemetria de IA grava dentro do escopo da empresa (ou sem escopo no
+   onboarding, antes da empresa existir).
+
+**Prova.** Suíte E2E inteira com `DB_RLS=on` no staging: 18/18, nenhuma
+violação de política no log. `check-rls`, `check-rls-app` e
+`verificar-webhooks-rls` sem falhas. A virada em produção continua sendo só
+configuração (B7).
