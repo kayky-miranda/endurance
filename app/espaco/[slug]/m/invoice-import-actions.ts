@@ -31,7 +31,10 @@ export async function commitInvoicesAction(
   const gate = await requirePermission("fiscal.manage");
   if (!gate.ok) return gate;
   const s = gate.session;
-  const res = await commitInvoices(s.org, (files ?? []).slice(0, 200), options);
+  const res = await commitInvoices(s.org, (files ?? []).slice(0, 200), options, {
+    id: s.sub,
+    name: s.name,
+  });
   if (res.ok) {
     // A importação pode mexer em estoque/produtos/financeiro além do fiscal.
     revalidatePath(`/espaco/${s.slug}/m/nfce`);

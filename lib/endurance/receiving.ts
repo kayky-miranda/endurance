@@ -1,4 +1,5 @@
 import "server-only";
+import { custoMedio } from "./purchase-rules";
 import { inicioDoMesReal } from "./scheduling";
 import { prisma, orgTx } from "@/lib/db";
 import { resolveUserLocation } from "./locations";
@@ -278,6 +279,19 @@ export async function receiveOrder(
           if (l.qualityOk) {
             payable += l.qty * money(l.item.unitCost);
             if (l.item.productId) {
+              // Custo médio ponderado (D65): antes o recebimento não mexia no
+              // custo, e a margem do produto ficava com o preço antigo.
+              const prod = await tx.product.findFirst({
+                where: { id: l.item.productId, organizationId: org },
+                select: { stock: true, cost: true },
+              });
+              if (prod)
+                await tx.product.update({
+                  where: { id: l.item.productId },
+                  data: {
+                    cost: custoMedio(prod.stock, money(prod.cost), l.qty, money(l.item.unitCost)),
+                  },
+                });
               // Entrada no estoque pelo RAZÃO central (saldo anterior→posterior,
               // documento = recebimento, responsável).
               await applyStockMovement(tx, {
@@ -316,6 +330,12 @@ export async function receiveOrder(
 
         // Conta a pagar pelo valor efetivamente recebido (qualidade aprovada).
         payable = round2(payable);
+        // A nota deste pedido já gerou os títulos na conferência (D65)? Então
+        // o recebimento não gera outro — seria pagar a mesma compra duas vezes.
+        const notaComTitulo = await tx.importedInvoice.count({
+          where: { organizationId: org, orderId, appliedPayable: true },
+        });
+        if (notaComTitulo > 0) payable = 0;
         if (payable > 0) {
           const due = new Date(Date.now() + dueDays * 86400000);
           await tx.financialEntry.create({
@@ -327,6 +347,8 @@ export async function receiveOrder(
               amount: payable,
               status: "pendente",
               dueDate: due,
+              supplierId: order.supplierId,
+              purchaseOrderId: orderId,
             },
           });
         }

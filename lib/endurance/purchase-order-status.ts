@@ -1,11 +1,14 @@
 /**
  * Status do Pedido de Compra — PURO (sem banco / sem server-only), para o
  * serviço (server) e a UI (client). Ciclo de vida:
- *   aberto → enviado → confirmado → (parcial) → recebido | cancelado
+ *   aberto → [aguardando_aprovacao → aberto | reprovado] → enviado →
+ *   confirmado → (parcial) → recebido | cancelado
  */
 
 export const PO_STATUSES = [
   "aberto",
+  "aguardando_aprovacao",
+  "reprovado",
   "enviado",
   "confirmado",
   "parcial",
@@ -16,6 +19,8 @@ export type PoStatus = (typeof PO_STATUSES)[number];
 
 const LABEL: Record<string, string> = {
   aberto: "Aberto",
+  aguardando_aprovacao: "Aguardando aprovação",
+  reprovado: "Reprovado",
   enviado: "Enviado",
   confirmado: "Confirmado",
   parcial: "Parcialmente recebido",

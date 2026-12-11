@@ -279,6 +279,12 @@ export async function markEntryPaid(
   // Recebível de venda cancelada não volta à vida por um clique em "Receber".
   if (e.status === "cancelado")
     return { ok: false, error: "Lançamento cancelado junto com a venda." };
+  // Compras (D65): título travado por divergência da conferência.
+  if (e.bloqueado)
+    return {
+      ok: false,
+      error: "Pagamento bloqueado: a nota deste título tem divergência a revisar em Compras.",
+    };
   await prisma.financialEntry.update({
     where: { id },
     data: { status: "pago", paidAt: new Date() },

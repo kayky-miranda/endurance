@@ -147,3 +147,62 @@ detalhada persistida. Por isso vem antes de qualquer tela.
 - **1.7** — cliente vê fatura com linhas, consumo do ciclo e plano vigente.
 - **1.8** — administrador cria versão nova de plano sem deploy; versão vigente
   não é editável.
+
+## Compras — reestruturação (iniciada em 10/12/2026)
+
+Referência funcional: Kanban de compras do Omie (Requisição → Pedido →
+Aprovação → Faturado pelo fornecedor → Recebido → Conferido). Identidade e
+arquitetura do ENDURANCE. Decisão de integração em D65.
+
+### Fase 1 — Análise (✅ 10/12)
+
+**Reaproveita:** solicitações (`requisitions.ts`, centro de custo,
+prioridade), cotações, pedidos (`purchase-orders.ts`, PDF/WhatsApp/e-mail já
+existem), recebimento parcial (`receiving.ts`, razão de estoque), importação de
+XML (`invoice-import.ts`), vínculo produto×fornecedor com código do fornecedor
+(`ProductSupplier.supplierSku`), sugestão de reposição (`replenishment.ts`),
+indicadores (`purchasing-analytics.ts`), provedor fiscal Focus NFe com token
+por empresa.
+
+**Defeitos achados no que já existe (corrigir antes de construir em cima):**
+- [x] Importação de XML dá entrada direto em `Product.stock`, fora do razão e
+      sem saldo por local — o produto aparece com estoque e o PDV (que lê o
+      saldo do local) não vende.
+- [x] Conta a pagar em dobro: o recebimento do pedido gera uma e a importação
+      do XML da mesma compra gera outra.
+- [x] Recebimento não atualiza o custo do produto.
+
+**Novo:** distribuição de DF-e (NF-e/CT-e emitidos contra o CNPJ), manifestação
+do destinatário, documento de entrada com itens, vínculo nota↔pedido,
+conferência a três vias com tolerâncias, aprovação de PEDIDO configurável por
+empresa, Kanban, painel do fornecedor, dashboard ampliado.
+
+### Checklist
+
+- [x] F2 Kanban + tabela com contadores, filtros e busca
+- [x] F3 Aprovação de pedido configurável (política, aprovadores com limite,
+      várias aprovações, automática abaixo de X, histórico); pedido pendente
+      não pode ser enviado ao fornecedor
+- [x] F4 DF-e: adaptador Focus (`nfes_recebidas`, `ctes_recebidas`, XML,
+      manifestação), sincronização incremental por `versao`, manual + diária,
+      fornecedor sugerido, pedido compatível sugerido, cancelamento detectado
+- [x] F4 Manifestação (ciência, confirmação, desconhecimento, não realizada)
+      com permissão e e-mail verificado
+- [x] F5 Recebimento a partir da nota (total/parcial, faltante, excedente,
+      avaria) e por XML/chave
+- [x] F5 Conferência pedido × nota × recebido com tolerâncias e bloqueio
+- [x] F5 Código do fornecedor ↔ produto reaproveitado
+- [x] F6 Entrada no estoque pelo razão, custo médio, saldo do pedido; uma vez
+      por documento
+- [x] F6 Contas a pagar pelas duplicatas da nota, ligadas a fornecedor/nota/
+      pedido, sem duplicar; bloqueio de pagamento com divergência
+- [x] F7 Painel do fornecedor (pontualidade, divergências, preços, volume)
+- [x] F7 Dashboard de compras ampliado
+- [x] F8 Testes: unitários, integração no staging, E2E, isolamento, volume
+
+**Pendente de fora (B15):** certificado A1 de cada cliente no Focus, ambiente
+de produção, decisão de custo do documento recebido (C6).
+
+**Fora desta etapa (registrado em B15):** lote/validade e estoque bloqueado
+(mexem no PDV inteiro), NFS-e municipal recebida (o Focus só tem a Nacional),
+webhook do Focus (exige endpoint público e segredo).

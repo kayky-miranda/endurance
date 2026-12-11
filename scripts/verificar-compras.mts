@@ -1,0 +1,388 @@
+/**
+ * COMPRAS (D65) — verificação contra o banco de STAGING, ponta a ponta:
+ * DF-e (provedor simulado por fetch falso), XML, aprovação de pedido,
+ * recebimento, conferência a três vias, estoque, contas a pagar, fornecedor,
+ * isolamento e volume.
+ *
+ *   npx tsx --conditions=react-server --env-file=.env.staging.local scripts/verificar-compras.mts
+ *
+ * Aborta se o banco for o do `.env` (produção). Apaga as empresas ZZCMP no fim.
+ * Nenhuma chamada real ao Focus/SEFAZ: o provedor é um fetch falso.
+ */
+import { readFileSync } from "node:fs";
+
+const host = (u: string) => (u.match(/@([^/:?]+)/) ?? [])[1] ?? "";
+const alvo = host(process.env.DATABASE_URL ?? "");
+let prod = "";
+try {
+  prod = host(readFileSync(".env", "utf8").match(/^DATABASE_URL=.*$/m)?.[0] ?? "");
+} catch {
+  /* sem .env */
+}
+if (!alvo || alvo === prod) {
+  console.log(`ABORTADO: banco alvo (${alvo || "nenhum"}) é o do .env — produção.`);
+  process.exit(1);
+}
+
+const { prismaAdmin: db } = await import("../lib/db.ts");
+const { comEscopo } = await import("../lib/db-rls.ts");
+const docs = await import("../lib/endurance/purchase-docs.ts");
+const dfe = await import("../lib/endurance/dfe-service.ts");
+const apr = await import("../lib/endurance/order-approval.ts");
+const po = await import("../lib/endurance/purchase-orders.ts");
+const { receiveOrder } = await import("../lib/endurance/receiving.ts");
+const { markEntryPaid } = await import("../lib/endurance/finance.ts");
+const { getQuadroCompras } = await import("../lib/endurance/purchasing-board.ts");
+const { getDesempenhoFornecedor } = await import("../lib/endurance/supplier-performance.ts");
+const { commitInvoices } = await import("../lib/endurance/invoice-import.ts");
+
+let total = 0;
+const falhas: string[] = [];
+const check = (ok: boolean, d: string, x = "") => {
+  total++;
+  console.log(`  ${ok ? "OK   " : "FALHA"} ${d}${x ? " :: " + x : ""}`);
+  if (!ok) falhas.push(d);
+};
+const secao = (t: string) => console.log(`\n${t}`);
+const marca = Date.now();
+const orgs: string[] = [];
+
+// ---- XML de NF-e de teste (layout 4.00, só o que o sistema lê) ----
+let seqNota = 0;
+function chaveNova(cnpj: string, modelo = "55") {
+  const n = String(++seqNota + (marca % 100000)).padStart(9, "0");
+  return `3526${"12"}${cnpj}${modelo}001${n}1${String(marca % 100000000).padStart(8, "0")}`.slice(0, 43) + "7";
+}
+function xmlNota(o: {
+  chave: string;
+  cnpj: string;
+  nome: string;
+  itens: { cProd: string; nome: string; qtd: number; unit: number; ean?: string }[];
+  frete?: number;
+  dups?: { n: string; venc: string; valor: number }[];
+}) {
+  const vProd = o.itens.reduce((a, i) => a + i.qtd * i.unit, 0);
+  const vNF = Math.round((vProd + (o.frete ?? 0)) * 100) / 100;
+  return `<nfeProc><NFe><infNFe Id="NFe${o.chave}"><ide><mod>55</mod><serie>1</serie><nNF>${Number(o.chave.slice(25, 34))}</nNF><dhEmi>2026-12-09T10:00:00-03:00</dhEmi></ide>
+<emit><CNPJ>${o.cnpj}</CNPJ><xNome>${o.nome}</xNome></emit>
+${o.itens.map((i, k) => `<det nItem="${k + 1}"><prod><cProd>${i.cProd}</cProd><cEAN>${i.ean ?? "SEM GTIN"}</cEAN><xProd>${i.nome}</xProd><NCM>85444900</NCM><uCom>UN</uCom><qCom>${i.qtd}</qCom><vUnCom>${i.unit}</vUnCom><vProd>${(i.qtd * i.unit).toFixed(2)}</vProd></prod></det>`).join("\n")}
+<total><ICMSTot><vProd>${vProd.toFixed(2)}</vProd><vFrete>${(o.frete ?? 0).toFixed(2)}</vFrete><vDesc>0.00</vDesc><vIPI>0.00</vIPI><vST>0.00</vST><vNF>${vNF.toFixed(2)}</vNF></ICMSTot></total>
+${o.dups?.length ? `<cobr>${o.dups.map((d) => `<dup><nDup>${d.n}</nDup><dVenc>${d.venc}</dVenc><vDup>${d.valor.toFixed(2)}</vDup></dup>`).join("")}</cobr>` : ""}
+</infNFe></NFe></nfeProc>`;
+}
+
+async function empresa(nome: string) {
+  const org = await db.organization.create({
+    data: { slug: `zzcmp-${nome}-${marca}`, name: `ZZCMP ${nome}`, niche: "mercado_varejo", nicheLabel: "x" },
+  });
+  orgs.push(org.id);
+  const mk = (n: string, role: string) =>
+    db.user.create({
+      data: { organizationId: org.id, email: `zzcmp-${nome}-${n}-${marca}@e2e.endurance.test`, passwordHash: "x", name: `${n} ${nome}`, role },
+    });
+  return { org: org.id, dono: await mk("Dono", "OWNER"), comprador: await mk("Comprador", "MEMBER"), gerente: await mk("Gerente", "MEMBER"), diretor: await mk("Diretor", "MEMBER") };
+}
+const saldoLocal = async (productId: string) =>
+  (await db.productStock.aggregate({ where: { productId }, _sum: { qty: true } }))._sum.qty ?? 0;
+
+try {
+  console.log(`Banco: ${alvo}`);
+  const A = await empresa("a");
+  const B = await empresa("b");
+  const FORN = "11222333000181";
+  const ator = { id: A.comprador.id, name: A.comprador.name };
+
+  await comEscopo(A.org, async () => {
+    const forn = await db.supplier.create({ data: { organizationId: A.org, name: "Elétrica Fornecedora", cnpj: FORN, paymentTermDays: 30 } });
+    const cabo = await db.product.create({ data: { organizationId: A.org, name: "Cabo 2,5mm", price: "150", cost: "80", stock: 0, sku: "INT-CABO", barcode: "7891234567895" } });
+    const disj = await db.product.create({ data: { organizationId: A.org, name: "Disjuntor 20A", price: "35", cost: "15", stock: 0 } });
+
+    // ------------------------------------------------------------------
+    secao("1. Aprovação de pedido configurável");
+    await apr.salvarPolitica(A.org, {
+      exigeAprovacao: true, autoAprovarAte: 500, aprovacoesNecessarias: 2,
+      toleranciaQtdPct: 0, toleranciaValorPct: 0, bloquearDivergenciaQtd: true, bloquearDivergenciaValor: true, cienciaAutomatica: false,
+    });
+    await apr.salvarAprovador(A.org, A.gerente.id, true, 5000);
+    await apr.salvarAprovador(A.org, A.diretor.id, true, 0);
+    const pedido = await db.purchaseOrder.create({
+      data: {
+        organizationId: A.org, supplierId: forn.id, status: "aberto", total: 1084.5, frete: 0,
+        expectedDate: new Date(Date.now() + 5 * 864e5),
+        items: { create: [{ productId: cabo.id, name: "Cabo 2,5mm", quantity: 10, unitCost: 89.9 }, { productId: disj.id, name: "Disjuntor 20A", quantity: 10, unitCost: 18.55 }] },
+      },
+    });
+    const est = await apr.aplicarPolitica(A.org, pedido.id);
+    check(est === "pendente", "pedido de R$ 1.084,50 fica pendente", String(est));
+    check((await db.purchaseOrder.findUnique({ where: { id: pedido.id } }))?.status === "aguardando_aprovacao", "status 'aguardando_aprovacao'");
+    const env = await po.sendOrder(A.org, pedido.id, "email");
+    check(!env.ok, "não pode ir ao fornecedor antes de aprovar", env.ok ? "ENVIOU" : env.error);
+    const naoAprovador = await apr.decidirPedido(A.org, pedido.id, "aprovado", "", { id: A.comprador.id, name: "x", fullAccess: false });
+    check(!naoAprovador.ok, "quem não é aprovador não aprova");
+    const a1 = await apr.decidirPedido(A.org, pedido.id, "aprovado", "", { id: A.gerente.id, name: "Gerente", fullAccess: false });
+    check(a1.ok && a1.estado === "pendente", "1ª aprovação: ainda falta a 2ª");
+    const a1b = await apr.decidirPedido(A.org, pedido.id, "aprovado", "", { id: A.gerente.id, name: "Gerente", fullAccess: false });
+    check(a1b.ok && a1b.estado === "pendente", "o mesmo aprovador não conta duas vezes");
+    const a2 = await apr.decidirPedido(A.org, pedido.id, "aprovado", "", { id: A.diretor.id, name: "Diretor", fullAccess: false });
+    check(a2.ok && a2.estado === "aprovada", "2ª aprovação libera");
+    check((await po.sendOrder(A.org, pedido.id, "email")).ok, "aprovado, vai ao fornecedor");
+    const auto = await db.purchaseOrder.create({ data: { organizationId: A.org, supplierId: forn.id, status: "aberto", total: 120, items: { create: [{ productId: disj.id, name: "Disjuntor", quantity: 4, unitCost: 30 }] } } });
+    check((await apr.aplicarPolitica(A.org, auto.id)) === "automatica", "R$ 120 é aprovado automaticamente");
+    check((await db.purchaseOrderApproval.count({ where: { orderId: auto.id, decisao: "automatico" } })) === 1, "aprovação automática fica no histórico");
+    const caro = await db.purchaseOrder.create({ data: { organizationId: A.org, supplierId: forn.id, status: "aberto", total: 9000, items: { create: [{ productId: cabo.id, name: "Cabo", quantity: 100, unitCost: 90 }] } } });
+    await apr.aplicarPolitica(A.org, caro.id);
+    const limite = await apr.decidirPedido(A.org, caro.id, "aprovado", "", { id: A.gerente.id, name: "Gerente", fullAccess: false });
+    check(!limite.ok, "limite do aprovador (R$ 5.000) é respeitado", limite.ok ? "APROVOU" : limite.error);
+    const rep = await apr.decidirPedido(A.org, caro.id, "reprovado", "Fora do orçamento do mês", { id: A.diretor.id, name: "Diretor", fullAccess: false });
+    check(rep.ok && rep.estado === "reprovada", "reprovação registrada");
+    check((await db.purchaseOrder.findUnique({ where: { id: caro.id } }))?.status === "reprovado", "pedido reprovado");
+
+    // ------------------------------------------------------------------
+    secao("2. DF-e: captura incremental (provedor simulado)");
+    await db.fiscalConfig.create({
+      data: { organizationId: A.org, cnpj: "99888777000166", razaoSocial: "ZZCMP", provider: "focusnfe", ambiente: "2", focusTokenHomologacao: "token-falso", certValidoAte: new Date(Date.now() + 100 * 864e5) },
+    });
+    const chave1 = chaveNova(FORN);
+    const chave2 = chaveNova(FORN);
+    const chaveCte = chaveNova("44555666000177", "57");
+    const xml1 = xmlNota({
+      chave: chave1, cnpj: FORN, nome: "Elétrica Fornecedora",
+      itens: [{ cProd: "CB25", nome: "CABO FLEX 2,5", qtd: 10, unit: 89.9, ean: "7891234567895" }, { cProd: "DJ20", nome: "DISJUNTOR 20A", qtd: 10, unit: 18.55 }],
+      dups: [{ n: "001", venc: "2027-01-08", valor: 542.25 }, { n: "002", venc: "2027-02-08", valor: 542.25 }],
+    });
+    let versaoPedida = -1;
+    let estadoProvedor: "normal" | "fora" = "normal";
+    let cancelada = false;
+    const fetchFalso = (async (url: string, init: RequestInit) => {
+      const u = String(url);
+      if (estadoProvedor === "fora") throw new Error("ECONNRESET (simulado)");
+      if (u.includes("/nfes_recebidas?")) {
+        versaoPedida = Number(new URL(u).searchParams.get("versao") ?? 0);
+        const todos = [
+          { chave_nfe: chave1, nome_emitente: "Elétrica Fornecedora", documento_emitente: FORN, valor_total: "1084.50", data_emissao: "2026-12-09T10:00:00-03:00", situacao: cancelada ? "cancelada" : "autorizada", nfe_completa: true, versao: cancelada ? 12 : 10 },
+          { chave_nfe: chave2, nome_emitente: "Fornecedor Desconhecido", documento_emitente: "55666777000188", valor_total: "300.00", data_emissao: "2026-12-09T11:00:00-03:00", situacao: "autorizada", nfe_completa: false, versao: 11 },
+        ].filter((x) => x.versao > versaoPedida);
+        return new Response(JSON.stringify(todos), { headers: { "X-Max-Version": String(Math.max(versaoPedida, ...todos.map((t) => t.versao))) } });
+      }
+      if (u.includes(`/nfes_recebidas/${chave1}.xml`)) return new Response(xml1);
+      if (u.includes("/ctes_recebidas?")) {
+        const v = Number(new URL(u).searchParams.get("versao") ?? 0);
+        const l = v >= 5 ? [] : [{ chave_cte: chaveCte, nome_emitente: "Transportadora", documento_emitente: "44555666000177", valor_total: "13.14", situacao: "autorizado", versao: 5 }];
+        return new Response(JSON.stringify(l), { headers: { "X-Max-Version": "5" } });
+      }
+      if (u.includes("/manifesto")) {
+        const b = JSON.parse(String(init.body));
+        return new Response(JSON.stringify({ status: "evento_registrado", status_sefaz: "135", protocolo: `P-${b.tipo}` }));
+      }
+      return new Response("{}", { status: 404 });
+    }) as unknown as typeof fetch;
+
+    const s1 = await dfe.sincronizarDfe(A.org, { manual: true, fetchImpl: fetchFalso });
+    check(s1.ok && s1.novos === 2 && s1.ctes === 1, "1ª sincronização: 2 NF-e + 1 CT-e", JSON.stringify(s1));
+    const d1 = await db.importedInvoice.findUnique({ where: { organizationId_chave: { organizationId: A.org, chave: chave1 } }, include: { items: true } });
+    check(d1?.completa === true && d1.items.length === 2 && d1.origem === "dfe", "nota completa com itens (XML baixado)");
+    check(d1?.supplierId === forn.id, "fornecedor identificado pelo CNPJ");
+    check(d1?.items.find((i) => i.cProd === "CB25")?.productId === cabo.id, "item casado pelo GTIN");
+    check(!d1?.items.find((i) => i.cProd === "DJ20")?.productId, "item sem GTIN/código fica sem vínculo (pede ação)");
+    // Com um item ainda sem produto, a compatibilidade fica abaixo do limiar de
+    // vínculo automático (85%): o sistema SUGERE e o usuário confirma.
+    const sug = await docs.pedidoSugerido(A.org, d1!.id);
+    check(sug?.id === pedido.id, "pedido compatível sugerido", JSON.stringify(sug));
+    check((await docs.vincularPedido(A.org, d1!.id, sug!.id)).ok, "usuário confirma o vínculo sugerido");
+    const d2 = await db.importedInvoice.findUnique({ where: { organizationId_chave: { organizationId: A.org, chave: chave2 } } });
+    check(d2?.completa === false && d2.supplierId === null, "resumo de emitente não cadastrado fica como sugestão");
+    const cte = await db.importedInvoice.findUnique({ where: { organizationId_chave: { organizationId: A.org, chave: chaveCte } } });
+    check(cte?.modelo === "57" && cte.etapa === "faturado", "CT-e entra em 'Faturado'");
+    check(Number((await db.dfeSync.findUnique({ where: { organizationId: A.org } }))?.versaoNfe) === 11, "versão salva para a próxima consulta");
+    const s2 = await dfe.sincronizarDfe(A.org, { manual: true, fetchImpl: fetchFalso });
+    check(Boolean(s2.pulou), "consulta manual de novo em < 10 min é segurada", s2.pulou);
+    await db.dfeSync.update({ where: { organizationId: A.org }, data: { ultimaConsulta: new Date(Date.now() - 2 * 3600_000) } });
+    const s3 = await dfe.sincronizarDfe(A.org, { manual: true, fetchImpl: fetchFalso });
+    check(s3.ok && s3.novos === 0 && versaoPedida === 11, "consulta seguinte parte da versão 11 e não duplica", JSON.stringify(s3));
+    check((await db.importedInvoice.count({ where: { organizationId: A.org } })) === 3, "3 documentos, sem duplicata");
+
+    // Fornecedor sugerido
+    const cad = await docs.cadastrarFornecedorDaNota(A.org, d2!.id);
+    check(cad.ok && Boolean((await db.importedInvoice.findUnique({ where: { id: d2!.id } }))?.supplierId), "cadastrar fornecedor a partir da nota");
+
+    // Manifestação
+    const m1 = await dfe.manifestarDocumento(A.org, d2!.id, "nao_realizada", "curta", { fetchImpl: fetchFalso });
+    check(!m1.ok, "'não realizada' exige justificativa");
+    const m2 = await dfe.manifestarDocumento(A.org, d2!.id, "desconhecimento", "", { fetchImpl: fetchFalso });
+    const d2b = await db.importedInvoice.findUnique({ where: { id: d2!.id } });
+    check(m2.ok && d2b?.manifestacao === "desconhecimento" && d2b.etapa === "descartado", "desconhecimento registra e descarta a nota");
+
+    // ------------------------------------------------------------------
+    secao("3. Recebimento e conferência a três vias");
+    const semVinc = d1!.items.find((i) => i.cProd === "DJ20")!;
+    const r0 = await docs.registrarRecebimento(A.org, d1!.id, d1!.items.map((i) => ({ itemId: i.id, qtyRecebida: i.cProd === "CB25" ? 8 : 10 })), ator);
+    check(r0.ok, "recebimento parcial registrado (8 de 10 cabos)");
+    check(saldoLocal(cabo.id).then((x) => x) && (await saldoLocal(cabo.id)) === 0, "recebimento NÃO mexe no estoque");
+    const c0 = await docs.conferirDocumento(A.org, d1!.id);
+    const tipos = c0.ok ? c0.divergencias.map((d) => d.tipo) : [];
+    check(tipos.includes("sem_vinculo") && tipos.includes("faltante"), "divergências: item sem vínculo + faltante", tipos.join(","));
+    const bloq = await docs.concluirConferencia(A.org, d1!.id, ator);
+    check(!bloq.ok, "conclusão bloqueada pelas divergências");
+    check((await docs.mapearItem(A.org, semVinc.id, disj.id)).ok, "vincula o item ao produto");
+    const ps = await db.productSupplier.findUnique({ where: { productId_supplierId: { productId: disj.id, supplierId: forn.id } } });
+    check(ps?.supplierSku === "DJ20", "código do fornecedor guardado para as próximas notas");
+    await docs.registrarRecebimento(A.org, d1!.id, d1!.items.map((i) => ({ itemId: i.id, qtyRecebida: 10, avaria: i.cProd === "CB25" ? 1 : 0 })), ator);
+    const c1 = await docs.conferirDocumento(A.org, d1!.id);
+    check(c1.ok && !c1.bloqueia && c1.divergencias.every((d) => d.tipo === "avaria"), "só sobra a avaria (aviso)", c1.ok ? c1.divergencias.map((d) => d.tipo).join(",") : "");
+    const conc = await Promise.all([1, 2, 3].map(() => docs.concluirConferencia(A.org, d1!.id, ator)));
+    check(conc.filter((r) => r.ok && !r.jaConcluido).length === 1, "3 conclusões simultâneas: UMA efetiva");
+    check((await saldoLocal(cabo.id)) === 9 && (await saldoLocal(disj.id)) === 10, "estoque no local: 9 cabos (1 avariado) e 10 disjuntores", `${await saldoLocal(cabo.id)}/${await saldoLocal(disj.id)}`);
+    check((await db.stockMovement.count({ where: { refId: d1!.id, reason: "recebimento" } })) === 2, "razão: 2 movimentações de recebimento");
+    const caboDepois = await db.product.findUnique({ where: { id: cabo.id } });
+    check(Number(caboDepois?.cost) === 89.9, "custo do cabo atualizado (sem saldo anterior → custo da nota)", String(caboDepois?.cost));
+    const tit = await db.financialEntry.findMany({ where: { importedInvoiceId: d1!.id }, orderBy: { parcela: "asc" } });
+    check(tit.length === 2 && tit.every((t) => Number(t.amount) === 542.25 && t.supplierId === forn.id && t.purchaseOrderId === pedido.id), "2 parcelas das duplicatas, ligadas a fornecedor, nota e pedido");
+    check(tit[0]?.dueDate.toISOString().startsWith("2027-01-08"), "vencimento da duplicata");
+    const pedDepois = await db.purchaseOrder.findUnique({ where: { id: pedido.id }, include: { items: true } });
+    check(pedDepois?.status === "parcial", "pedido parcial (cabo: 9 de 10 entraram)", pedDepois?.status);
+    const refazer = await docs.concluirConferencia(A.org, d1!.id, ator);
+    check(refazer.ok && refazer.jaConcluido, "concluir de novo não duplica nada");
+    check((await db.financialEntry.count({ where: { importedInvoiceId: d1!.id } })) === 2, "títulos continuam 2");
+
+    secao("4. Cancelamento da nota DEPOIS da entrada");
+    cancelada = true;
+    await db.dfeSync.update({ where: { organizationId: A.org }, data: { ultimaConsulta: new Date(Date.now() - 2 * 3600_000) } });
+    await dfe.sincronizarDfe(A.org, { manual: true, fetchImpl: fetchFalso });
+    const d1c = await db.importedInvoice.findUnique({ where: { id: d1!.id } });
+    check(d1c?.situacao === "cancelada" && d1c.bloqueada, "nota marcada cancelada e bloqueada para revisão");
+    check((await saldoLocal(cabo.id)) === 9, "estoque NÃO é estornado sozinho (decisão humana)");
+
+    secao("5. Falha de comunicação com o provedor");
+    estadoProvedor = "fora";
+    await db.dfeSync.update({ where: { organizationId: A.org }, data: { ultimaConsulta: new Date(Date.now() - 2 * 3600_000) } });
+    const sf = await dfe.sincronizarDfe(A.org, { manual: true, fetchImpl: fetchFalso });
+    const est5 = await db.dfeSync.findUnique({ where: { organizationId: A.org } });
+    check(!sf.ok && est5!.ultimoErro.includes("comunicação"), "erro registrado", sf.error);
+    check(est5!.proximaConsulta!.getTime() - Date.now() < 20 * 60_000, "nova tentativa em ~15 min (transitório)");
+    check(Number(est5!.versaoNfe) === 12, "versão não regride com a falha", String(est5!.versaoNfe));
+    estadoProvedor = "normal";
+
+    secao("6. Certificado vencido");
+    await db.fiscalConfig.update({ where: { organizationId: A.org }, data: { certValidoAte: new Date(Date.now() - 864e5) } });
+    const venc = await dfe.resolverDfe(A.org);
+    check(!venc.ok && /venceu/.test(venc.motivo), "captura recusada com motivo claro", venc.ok ? "" : venc.motivo);
+    await db.fiscalConfig.update({ where: { organizationId: A.org }, data: { certValidoAte: new Date(Date.now() + 100 * 864e5) } });
+
+    // ------------------------------------------------------------------
+    secao("7. Nota SEM pedido + divergência de valor que só avisa");
+    await apr.salvarPolitica(A.org, {
+      exigeAprovacao: true, autoAprovarAte: 500, aprovacoesNecessarias: 2,
+      toleranciaQtdPct: 2, toleranciaValorPct: 0, bloquearDivergenciaQtd: true, bloquearDivergenciaValor: false, cienciaAutomatica: false,
+    });
+    const xml3 = xmlNota({ chave: chaveNova(FORN), cnpj: FORN, nome: "Elétrica Fornecedora", itens: [{ cProd: "DJ20", nome: "DISJUNTOR 20A", qtd: 5, unit: 19 }] });
+    const r3 = await docs.registrarDocumento(A.org, { origem: "xml", xml: xml3 });
+    const d3 = await db.importedInvoice.findUnique({ where: { id: r3.ok ? r3.id : "" }, include: { items: true } });
+    check(d3?.items[0].productId === disj.id, "código do fornecedor reaproveitado: item casou sozinho");
+    await docs.vincularPedido(A.org, d3!.id, null);
+    await docs.registrarRecebimento(A.org, d3!.id, [{ itemId: d3!.items[0].id, qtyRecebida: 4.95 }], ator);
+    const c3 = await docs.conferirDocumento(A.org, d3!.id);
+    check(c3.ok && !c3.bloqueia, "4,95 de 5 dentro da tolerância de 2%", c3.ok ? c3.divergencias.map((d) => d.tipo).join(",") : "");
+    const k3 = await docs.concluirConferencia(A.org, d3!.id, ator);
+    check(k3.ok && !k3.jaConcluido && k3.titulos === 1, "sem pedido: conclui e gera 1 título (sem duplicatas na nota)");
+    const t3 = await db.financialEntry.findFirst({ where: { importedInvoiceId: d3!.id } });
+    check(t3?.bloqueado === false, "sem divergência de valor: título livre");
+
+    const pedido2 = await db.purchaseOrder.create({ data: { organizationId: A.org, supplierId: forn.id, status: "enviado", total: 90, items: { create: [{ productId: disj.id, name: "Disjuntor", quantity: 5, unitCost: 18 }] } } });
+    const r4 = await docs.registrarDocumento(A.org, { origem: "xml", xml: xmlNota({ chave: chaveNova(FORN), cnpj: FORN, nome: "Elétrica Fornecedora", itens: [{ cProd: "DJ20", nome: "DISJUNTOR 20A", qtd: 5, unit: 19 }] }) });
+    const id4 = r4.ok ? r4.id : "";
+    await docs.vincularPedido(A.org, id4, pedido2.id);
+    const it4 = await db.importedInvoiceItem.findMany({ where: { invoiceId: id4 } });
+    await docs.registrarRecebimento(A.org, id4, it4.map((i) => ({ itemId: i.id, qtyRecebida: 5 })), ator);
+    const c4 = await docs.conferirDocumento(A.org, id4);
+    check(c4.ok && c4.divergencias.some((d) => d.tipo === "preco_nota_pedido" && !d.bloqueia), "preço R$ 19 × R$ 18 do pedido: divergência que só avisa");
+    const k4 = await docs.concluirConferencia(A.org, id4, ator);
+    const t4 = await db.financialEntry.findFirst({ where: { importedInvoiceId: id4 } });
+    check(k4.ok && t4?.bloqueado === true, "título nasce com pagamento BLOQUEADO");
+    const pagar = await markEntryPaid(A.org, t4!.id);
+    check(!pagar.ok, "pagar título bloqueado é recusado", pagar.error);
+
+    secao("8. Pedido recebido pelo fluxo antigo + nota do mesmo pedido: sem título em dobro");
+    const pedido3 = await db.purchaseOrder.create({ data: { organizationId: A.org, supplierId: forn.id, status: "enviado", total: 180, items: { create: [{ productId: disj.id, name: "Disjuntor", quantity: 10, unitCost: 18 }] } } });
+    const pi3 = await db.purchaseOrderItem.findFirst({ where: { orderId: pedido3.id } });
+    const rec3 = await receiveOrder(A.org, pedido3.id, [{ orderItemId: pi3!.id, qtyReceived: 5, qualityOk: true }], { id: A.comprador.id, name: "Comprador" }, "");
+    check(rec3.ok && rec3.payable === 90, "recebimento antigo gera R$ 90 a pagar (ligado ao pedido)");
+    check((await db.financialEntry.count({ where: { purchaseOrderId: pedido3.id } })) === 1, "título ligado ao pedido");
+    const r5 = await docs.registrarDocumento(A.org, { origem: "xml", xml: xmlNota({ chave: chaveNova(FORN), cnpj: FORN, nome: "Elétrica Fornecedora", itens: [{ cProd: "DJ20", nome: "DISJUNTOR 20A", qtd: 5, unit: 18 }] }) });
+    const id5 = r5.ok ? r5.id : "";
+    await docs.vincularPedido(A.org, id5, pedido3.id);
+    const it5 = await db.importedInvoiceItem.findMany({ where: { invoiceId: id5 } });
+    await docs.registrarRecebimento(A.org, id5, it5.map((i) => ({ itemId: i.id, qtyRecebida: 5 })), ator);
+    const k5 = await docs.concluirConferencia(A.org, id5, ator);
+    check(k5.ok && k5.titulos === 0 && k5.avisos.some((a) => /já tinha contas/.test(a)), "a nota NÃO gera título novo", k5.ok ? k5.avisos.join(" | ") : k5.error);
+    check((await db.financialEntry.count({ where: { purchaseOrderId: pedido3.id } })) === 1, "continua 1 título para o pedido");
+
+    secao("9. Importação antiga de XML: entrada pelo razão e no LOCAL (defeito corrigido)");
+    const r9 = await commitInvoices(A.org, [{ name: "n.xml", text: xmlNota({ chave: chaveNova("77888999000155"), cnpj: "77888999000155", nome: "Outro Fornecedor", itens: [{ cProd: "NOVO-1", nome: "Lâmpada LED 9W", qtd: 12, unit: 7.5 }] }) }], { applyStock: true, applyPayable: true, createProducts: true }, { id: A.dono.id, name: "Dono" });
+    const lamp = await db.product.findFirst({ where: { organizationId: A.org, name: "Lâmpada LED 9W" } });
+    check(r9.imported === 1 && r9.productsCreated === 1, "produto criado a partir da nota");
+    check(lamp ? (await saldoLocal(lamp.id)) === 12 : false, "12 unidades no saldo do LOCAL (o PDV consegue vender)");
+    check(lamp?.stock === 12, "total do produto bate com o local");
+    check((await db.stockMovement.count({ where: { productId: lamp?.id ?? "", reason: "recebimento" } })) === 1, "movimentação no razão");
+    check((await db.financialEntry.count({ where: { organizationId: A.org, description: { contains: "Outro Fornecedor" } } })) === 1, "1 conta a pagar");
+    const r9b = await commitInvoices(A.org, [{ name: "n.xml", text: xmlNota({ chave: chaveNova("77888999000155"), cnpj: "77888999000155", nome: "Outro Fornecedor", itens: [{ cProd: "NOVO-1", nome: "Lâmpada LED 9W", qtd: 1, unit: 7.5 }] }) }], {}, { id: A.dono.id, name: "Dono" });
+    check(r9b.productsCreated === 0, "2ª nota do mesmo produto não duplica o cadastro");
+
+    secao("10. Quadro e página do fornecedor");
+    const q = await getQuadroCompras(A.org, {}, "x");
+    const col = (id: string) => q.find((c) => c.id === id)!;
+    check(col("aprovacao").total === 0 && col("conferido").total >= 4 && col("faturado").total >= 1, "colunas com contagens", q.map((c) => `${c.id}=${c.total}`).join(" "));
+    const fat = col("faturado").cartoes.find((c) => c.numero.startsWith("CT-e"));
+    check(Boolean(fat), "CT-e aparece em Faturado");
+    const qq = await getQuadroCompras(A.org, { q: "Elétrica" }, "x");
+    check(qq.find((c) => c.id === "conferido")!.cartoes.every((c) => /Elétrica/.test(c.titulo)), "pesquisa filtra por fornecedor");
+    const perf = await getDesempenhoFornecedor(A.org, forn.id);
+    check(Boolean(perf) && perf!.indicadores.volumeComprado > 0 && perf!.precos.some((p) => p.name.includes("DISJUNTOR")), "fornecedor: volume, histórico de preços", JSON.stringify(perf?.indicadores));
+  });
+
+  // ------------------------------------------------------------------------
+  secao("11. Isolamento entre empresas");
+  await comEscopo(B.org, async () => {
+    const docA = await db.importedInvoice.findFirst({ where: { organizationId: A.org, supplierId: { not: null } } });
+    const it = await db.importedInvoiceItem.findFirst({ where: { organizationId: A.org } });
+    const pedA = await db.purchaseOrder.findFirst({ where: { organizationId: A.org } });
+    const prodB = await db.product.create({ data: { organizationId: B.org, name: "Produto B", price: "1", cost: "1", stock: 0 } });
+    check(!(await docs.registrarRecebimento(B.org, docA!.id, [{ itemId: it!.id, qtyRecebida: 1 }], { id: B.comprador.id, name: "x" })).ok, "B não recebe nota da A");
+    check(!(await docs.mapearItem(B.org, it!.id, prodB.id)).ok, "B não vincula item da A");
+    check(!(await docs.concluirConferencia(B.org, docA!.id, { id: B.comprador.id, name: "x" })).ok, "B não conclui conferência da A");
+    check(!(await docs.vincularPedido(B.org, docA!.id, null)).ok, "B não mexe no vínculo da A");
+    check(!(await apr.decidirPedido(B.org, pedA!.id, "aprovado", "", { id: B.dono.id, name: "x", fullAccess: true })).ok, "B não aprova pedido da A");
+    check((await docs.getDocumentoDetalhe(B.org, docA!.id)) === null, "B não lê o documento da A");
+    check((await getDesempenhoFornecedor(B.org, docA!.supplierId!)) === null, "B não vê o fornecedor da A");
+    const qb = await getQuadroCompras(B.org, {}, "x");
+    check(qb.every((c) => c.total === 0), "quadro da B vazio");
+  });
+
+  // ------------------------------------------------------------------------
+  secao("12. Volume: 2.000 notas no quadro");
+  await comEscopo(A.org, async () => {
+    const lote = Array.from({ length: 2000 }, (_, i) => ({
+      organizationId: A.org,
+      chave: `9${String(marca).slice(-8)}${String(i).padStart(35, "0")}`.slice(0, 44),
+      modelo: "55", numero: 100000 + i, emitCnpj: "11222333000181", emitNome: `Volume ${i}`,
+      total: 10 + i, etapa: i % 3 === 0 ? "faturado" : i % 3 === 1 ? "recebido" : "conferido",
+      origem: "dfe", completa: false,
+    }));
+    await db.importedInvoice.createMany({ data: lote });
+    const t0 = performance.now();
+    const q = await getQuadroCompras(A.org, {}, "x");
+    const ms = performance.now() - t0;
+    check(q.find((c) => c.id === "faturado")!.total >= 667 && q.every((c) => c.cartoes.length <= 30), "contagens completas, no máximo 30 cartões por coluna");
+    check(ms < 3000, "quadro com 2.000+ notas em menos de 3 s", `${ms.toFixed(0)} ms (máquina local → Neon)`);
+    const t1 = performance.now();
+    await getQuadroCompras(A.org, { q: "Volume 1999" }, "x");
+    check(performance.now() - t1 < 3000, "pesquisa no volume", `${(performance.now() - t1).toFixed(0)} ms`);
+  });
+} catch (e) {
+  falhas.push("exceção: " + (e as Error).message);
+  console.log((e as Error).stack);
+} finally {
+  for (const id of orgs) await db.organization.delete({ where: { id } }).catch((e) => console.log("limpeza:", String(e).slice(0, 150)));
+  console.log(`\n${total} verificações · ${total - falhas.length} ok · ${falhas.length} falha(s)`);
+  await db.$disconnect();
+  process.exit(falhas.length ? 1 : 0);
+}

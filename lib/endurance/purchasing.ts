@@ -230,6 +230,9 @@ export async function markOrderSent(
   const o = await prisma.purchaseOrder.findUnique({ where: { id: orderId } });
   if (!o || o.organizationId !== org)
     return { ok: false, error: "Pedido não encontrado." };
+  const { liberadoParaFornecedor } = await import("./order-approval");
+  const lib = await liberadoParaFornecedor(org, orderId);
+  if (!lib.ok) return lib;
   await prisma.purchaseOrder.update({
     where: { id: orderId },
     data: {
@@ -289,7 +292,10 @@ export async function createPurchaseOrder(
     return { ok: false, error: "Adicione ao menos um item ao pedido." };
 
   const total = round2(clean.reduce((a, i) => a + i.quantity * i.unitCost, 0));
-  await prisma.purchaseOrder.create({
+  // Pedido direto (sem solicitação). Antes nascia "enviado" — pulava
+  // qualquer aprovação. Agora passa pela política da empresa (D65): sem
+  // aprovação exigida, segue como antes; com aprovação pendente, trava.
+  const criado = await prisma.purchaseOrder.create({
     data: {
       organizationId: org,
       supplierId,
@@ -299,6 +305,8 @@ export async function createPurchaseOrder(
       items: { create: clean },
     },
   });
+  const { aplicarPolitica } = await import("./order-approval");
+  await aplicarPolitica(org, criado.id);
   return { ok: true };
 }
 

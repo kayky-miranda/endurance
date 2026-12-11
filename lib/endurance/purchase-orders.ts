@@ -1,4 +1,5 @@
 import "server-only";
+import { aplicarPolitica, liberadoParaFornecedor } from "./order-approval";
 import { prisma } from "@/lib/db";
 import { money } from "./money";
 import { PO_STATUSES, poIsOpen, type PoStatus } from "./purchase-order-status";
@@ -112,6 +113,8 @@ export async function generateFromQuotation(
       items: { create: items },
     },
   });
+  // Política de aprovação da empresa (D65): pendente fica travado.
+  await aplicarPolitica(org, created.id);
   return { ok: true, id: created.id };
 }
 
@@ -273,7 +276,15 @@ export async function sendOrder(
   const o = await loadOrder(org, id);
   if (!o) return { ok: false, error: "Pedido não encontrado." };
   if (o.status !== "aberto" && o.status !== "enviado")
-    return { ok: false, error: "Este pedido não pode mais ser enviado." };
+    return {
+      ok: false,
+      error:
+        o.status === "aguardando_aprovacao"
+          ? "Pedido aguardando aprovação — não pode ser enviado ao fornecedor."
+          : "Este pedido não pode mais ser enviado.",
+    };
+  const lib = await liberadoParaFornecedor(org, id);
+  if (!lib.ok) return lib;
   await prisma.purchaseOrder.update({
     where: { id },
     data: {
@@ -296,6 +307,8 @@ export async function confirmOrder(
       ok: false,
       error: "Só pedidos abertos ou enviados podem ser confirmados.",
     };
+  const lib = await liberadoParaFornecedor(org, id);
+  if (!lib.ok) return lib;
   await prisma.purchaseOrder.update({
     where: { id },
     data: { status: "confirmado", confirmedAt: new Date() },

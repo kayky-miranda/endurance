@@ -100,6 +100,31 @@ ALTER TABLE endurance_main."ImportedInvoice" FORCE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS org_isolation ON endurance_main."ImportedInvoice";
 CREATE POLICY org_isolation ON endurance_main."ImportedInvoice" USING ("organizationId" = endurance_main.current_org()) WITH CHECK ("organizationId" = endurance_main.current_org());
 
+ALTER TABLE endurance_main."ImportedInvoiceItem" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE endurance_main."ImportedInvoiceItem" FORCE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS org_isolation ON endurance_main."ImportedInvoiceItem";
+CREATE POLICY org_isolation ON endurance_main."ImportedInvoiceItem" USING ("organizationId" = endurance_main.current_org()) WITH CHECK ("organizationId" = endurance_main.current_org());
+
+ALTER TABLE endurance_main."DfeSync" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE endurance_main."DfeSync" FORCE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS org_isolation ON endurance_main."DfeSync";
+CREATE POLICY org_isolation ON endurance_main."DfeSync" USING ("organizationId" = endurance_main.current_org()) WITH CHECK ("organizationId" = endurance_main.current_org());
+
+ALTER TABLE endurance_main."PurchaseSettings" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE endurance_main."PurchaseSettings" FORCE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS org_isolation ON endurance_main."PurchaseSettings";
+CREATE POLICY org_isolation ON endurance_main."PurchaseSettings" USING ("organizationId" = endurance_main.current_org()) WITH CHECK ("organizationId" = endurance_main.current_org());
+
+ALTER TABLE endurance_main."PurchaseApprover" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE endurance_main."PurchaseApprover" FORCE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS org_isolation ON endurance_main."PurchaseApprover";
+CREATE POLICY org_isolation ON endurance_main."PurchaseApprover" USING ("organizationId" = endurance_main.current_org()) WITH CHECK ("organizationId" = endurance_main.current_org());
+
+ALTER TABLE endurance_main."PurchaseOrderApproval" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE endurance_main."PurchaseOrderApproval" FORCE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS org_isolation ON endurance_main."PurchaseOrderApproval";
+CREATE POLICY org_isolation ON endurance_main."PurchaseOrderApproval" USING ("organizationId" = endurance_main.current_org()) WITH CHECK ("organizationId" = endurance_main.current_org());
+
 ALTER TABLE endurance_main."Category" ENABLE ROW LEVEL SECURITY;
 ALTER TABLE endurance_main."Category" FORCE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS org_isolation ON endurance_main."Category";

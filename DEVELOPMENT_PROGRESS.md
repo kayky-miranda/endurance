@@ -1015,3 +1015,22 @@ operador, dinheiro em centavos (R$ 9,99 pagava R$ 10,00), token de outra
 empresa, resposta perdida sem aviso, recuperação após recarregar, horário 3 h
 adiantado nos cupons, histórico de vendas. `verificar-pdv.mts` 60/60 no
 staging; verificadores de segurança de volta (nenhum ataque passou).
+
+### 11/12 · Compras: quadro, DF-e, conferência a três vias ✅ (local) · produção aguarda migração + deploy
+Migração `20261210120000_compras_dfe` (aditiva, aplicada no STAGING) ·
+`lib/endurance/purchase-rules.ts` · `purchase-docs.ts` · `dfe-service.ts` ·
+`fiscal-providers/focus-dfe.ts` · `order-approval.ts` · `purchasing-board.ts` ·
+`supplier-performance.ts` · `invoice-import.ts` · `receiving.ts` ·
+`purchase-orders.ts` · `purchasing.ts` · `finance.ts` ·
+`m/compras/{page,quadro-client,painel}.tsx` · `m/compras/nota/[id]` ·
+`m/compras/configuracoes` · `m/fornecedores/[id]` · `m/compras-actions.ts` ·
+`api/cron/dfe-sync` · D65 · B15
+
+Quadro Kanban/tabela/painel; documento de entrada único por chave; captura de
+NF-e e CT-e emitidos contra o CNPJ pelo Focus (incremental, manifestação);
+recebimento total/parcial com avaria; conferência pedido × nota × recebido
+com tolerâncias; entrada no estoque e títulos pelas duplicatas uma única vez;
+aprovação de pedido configurável; página do fornecedor com desempenho. Quatro
+defeitos do fluxo antigo corrigidos (estoque fora do local, título em dobro,
+custo, pedido sem aprovação). `verificar-compras.mts` 83/83 no staging (com
+2.000 notas no quadro em 48 ms); E2E `compras-kanban.spec.ts`.

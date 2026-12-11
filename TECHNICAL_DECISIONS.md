@@ -1653,3 +1653,70 @@ O que mudou e por quê:
 **Fica de fora, por depender de decisão:** limite de desconto por perfil
 (hoje qualquer operador dá até 100%, registrado na venda), acréscimo/taxa de
 serviço, troca e devolução com valor (C3). Ver B14.
+
+## D65 · Compras: quadro, documento de entrada, DF-e pelo Focus e conferência a três vias
+
+**Integração fiscal escolhida: Distribuição de DF-e pelo Focus NFe** — o mesmo
+provedor da emissão. Documentação conferida em 10/12/2026: `GET
+/v2/nfes_recebidas?cnpj=&versao=` (100 por vez, `X-Max-Version` para a
+próxima consulta), `GET /v2/nfes_recebidas/{chave}.xml`, `POST
+/v2/nfes_recebidas/{chave}/manifesto` (ciencia, confirmacao, desconhecimento,
+nao_realizada), `GET /v2/ctes_recebidas`. Recebimento de NF-e, CT-e e NFS-e
+Nacional está incluso nos planos Solo/Start/Growth/Enterprise do Focus; **cada
+documento recebido conta como uma unidade da franquia** (B15). Chamada real à
+homologação confirmou caminhos e o tratamento de erro ("CNPJ do emitente não
+autorizado" → recusa, não queda). Integrar direto na SEFAZ (DistDFeInteresse
+com A1, controle de NSU) foi descartado: exigiria guardar o certificado do
+cliente no ENDURANCE — hoje ele vai só ao provedor e nunca é gravado.
+
+**Modelo.** Um documento de entrada (`ImportedInvoice`, único por empresa +
+chave) para os três caminhos — XML importado, DF-e capturado, chave digitada —
+com itens (`ImportedInvoiceItem`) vinculados a produto. Etapas: faturado →
+recebido → conferido (ou descartado). O quadro lê de onde o dado já mora:
+solicitações, pedidos (inclusive `aguardando_aprovacao`) e documentos.
+
+**Estoque e dinheiro só na conclusão da conferência**, numa transação, uma vez
+por documento (`updateMany` condicional na etapa): entrada pelo razão no local
+de quem recebeu, custo médio ponderado, saldo do pedido, títulos pelas
+duplicatas da nota com chave única (empresa, nota, parcela). Capturar ou
+receber não mexe em nada. Avaria não entra. Nota cancelada depois da entrada
+fica bloqueada para revisão — estorno não é automático.
+
+**Conferência** (`purchase-rules.ts`, pura): item sem produto (sempre bloqueia),
+faltante/excedente, fora do pedido, acima do saldo, preço acima do pedido,
+frete maior, desconto menor, avaria; tolerâncias em pontos-base; a empresa
+decide se divergência de quantidade/valor bloqueia. Divergência de valor
+aceita gera título com pagamento BLOQUEADO (`markEntryPaid` recusa).
+
+**Código do fornecedor ↔ produto**: vincular um item grava
+`ProductSupplier.supplierSku`; a próxima nota casa sozinha (vínculo do
+fornecedor → GTIN → código interno).
+
+**Pedido sugerido**: mesmo fornecedor, sobreposição de produtos + valor.
+Vínculo automático só com ≥ 85% de compatibilidade; abaixo, sugere.
+
+**Aprovação de PEDIDO configurável** (`PurchaseSettings`, `PurchaseApprover`,
+`PurchaseOrderApproval`): liga/desliga, automática até X, N aprovadores
+diferentes, limite por aprovador, histórico; "ajuste" zera as aprovações.
+Pedido pendente não pode ser enviado nem confirmado (bloqueio no serviço).
+Ligar a aprovação exige `purchasing.workflow` (mesma regra comercial que já
+cobrava "fluxo com alçada"); o resto do módulo é de todos os planos.
+
+**Captura**: incremental por versão; automática no máximo de hora em hora (ao
+abrir o quadro, em `after()`, e cron diário `dfe-sync`), manual a cada 10 min.
+Ciência automática é opcional (libera o XML, não reconhece a operação);
+confirmação e recusa só por clique de quem tem `fiscal.manage` com e-mail
+verificado. Desconhecimento/não realizada descartam o documento.
+
+**Defeitos do que já existia, corrigidos:**
+1. Importação de XML somava direto em `Product.stock` — fora do razão e do
+   saldo por local; o PDV não vendia o que entrava. Agora passa pelo núcleo.
+2. Conta a pagar em dobro (recebimento do pedido + XML da mesma compra).
+   Títulos ligam a pedido/nota; quem chega depois não gera de novo.
+3. Recebimento não atualizava o custo — agora custo médio.
+4. Pedido direto nascia "enviado", sem passar por aprovação nenhuma.
+
+**Fora desta etapa (B15):** lote/validade e estoque bloqueado (tocam o PDV
+inteiro), NFS-e municipal recebida (o Focus só tem a Nacional), webhook
+`nfe_recebida` do Focus (precisa de endpoint público com segredo — a consulta
+incremental cobre), PDF do pedido já existia.

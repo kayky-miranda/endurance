@@ -1,0 +1,109 @@
+import { expect, test } from "@playwright/test";
+import { createProduct, signupWorkspace } from "./helpers";
+
+/**
+ * COMPRAS (D65) pela interface: nota de fornecedor importada no quadro →
+ * fornecedor cadastrado a partir da nota → item vinculado ao produto →
+ * recebimento → conferência concluída → estoque e contas a pagar.
+ *
+ * A captura automática (DF-e) não roda aqui: precisa de certificado real.
+ * Ela é exercida contra o banco em scripts/verificar-compras.mts com o
+ * provedor simulado.
+ */
+const prints = async (page: import("@playwright/test").Page, nome: string) => {
+  if (process.env.E2E_PRINTS) await page.screenshot({ path: `${process.env.E2E_PRINTS}/${nome}.png`, fullPage: true });
+};
+
+function xmlNota(chave: string) {
+  return `<?xml version="1.0" encoding="UTF-8"?><nfeProc><NFe><infNFe Id="NFe${chave}"><ide><mod>55</mod><serie>1</serie><nNF>4521</nNF><dhEmi>2026-12-10T09:00:00-03:00</dhEmi></ide>
+<emit><CNPJ>11222333000181</CNPJ><xNome>Distribuidora Elétrica E2E</xNome></emit>
+<det nItem="1"><prod><cProd>FIO-25</cProd><cEAN>SEM GTIN</cEAN><xProd>FIO FLEXIVEL 2,5MM 100M</xProd><NCM>85444900</NCM><uCom>RL</uCom><qCom>4</qCom><vUnCom>150.00</vUnCom><vProd>600.00</vProd></prod></det>
+<total><ICMSTot><vProd>600.00</vProd><vFrete>0.00</vFrete><vDesc>0.00</vDesc><vIPI>0.00</vIPI><vST>0.00</vST><vNF>600.00</vNF></ICMSTot></total>
+<cobr><dup><nDup>001</nDup><dVenc>2027-01-15</dVenc><vDup>300.00</vDup></dup><dup><nDup>002</nDup><dVenc>2027-02-15</dVenc><vDup>300.00</vDup></dup></cobr>
+</infNFe></NFe></nfeProc>`;
+}
+
+test("compras: nota importada no quadro até a conferência, com estoque e contas a pagar", async ({ page }) => {
+  test.setTimeout(300_000);
+  const slug = await signupWorkspace(page, "Elétrica Compras E2E");
+  await createProduct(page, slug, { name: "Fio 2,5mm rolo", price: "220", stock: "0" });
+
+  // ---- Quadro: seis colunas, captura desligada explicada ----
+  await page.goto(`/espaco/${slug}/m/compras`);
+  await expect(page.locator("[data-coluna]")).toHaveCount(6);
+  await expect(page.getByText(/Captura automática de notas desligada/)).toBeVisible();
+
+  // ---- Importar XML → coluna Faturado ----
+  const chave = `3526121122233300018155001000004521${String(Date.now()).slice(-9)}7`.slice(0, 44);
+  await page.getByLabel("Arquivos XML de notas de entrada").setInputFiles({
+    name: "nota.xml",
+    mimeType: "application/xml",
+    buffer: Buffer.from(xmlNota(chave)),
+  });
+  await expect(page.getByText(/1 nota\(s\) na coluna Faturado/)).toBeVisible({ timeout: 30_000 });
+  const faturado = page.locator('[data-coluna="faturado"]');
+  await expect(faturado.locator("[data-contador]")).toHaveText("1");
+  await expect(faturado.getByText("Fornecedor não cadastrado")).toBeVisible();
+  await prints(page, "1-quadro-faturado");
+
+  // Importar o mesmo XML de novo não duplica.
+  await page.getByLabel("Arquivos XML de notas de entrada").setInputFiles({
+    name: "nota.xml",
+    mimeType: "application/xml",
+    buffer: Buffer.from(xmlNota(chave)),
+  });
+  await expect(page.getByText(/1 já existiam/)).toBeVisible({ timeout: 30_000 });
+  await expect(faturado.locator("[data-contador]")).toHaveText("1");
+
+  // ---- Documento: fornecedor, vínculo, recebimento, conferência ----
+  await faturado.locator("[data-cartao]").first().getByRole("link").first().click();
+  // 1ª visita compila a rota no servidor de desenvolvimento: dá folga.
+  await page.waitForURL(/\/compras\/nota\//, { timeout: 90_000 });
+  await expect(page.getByText("nº 4521 — Distribuidora Elétrica E2E")).toBeVisible();
+  await page.getByRole("button", { name: /Cadastrar Distribuidora Elétrica E2E/ }).click();
+  await expect(page.getByText("Fornecedor cadastrado com os dados da nota.")).toBeVisible();
+
+  await expect(page.getByText(/sem produto do cadastro vinculado/)).toBeVisible();
+  const opcao = await page
+    .getByLabel("Produto para FIO FLEXIVEL 2,5MM 100M")
+    .locator("option", { hasText: "Fio 2,5mm rolo" })
+    .getAttribute("value");
+  await page.getByLabel("Produto para FIO FLEXIVEL 2,5MM 100M").selectOption(opcao!);
+  await expect(page.getByText(/Produto vinculado/)).toBeVisible();
+
+  // Chegaram 3 dos 4 rolos: divergência que bloqueia.
+  await page.getByLabel("Recebido de FIO FLEXIVEL 2,5MM 100M").fill("3");
+  await page.getByRole("button", { name: "Registrar recebimento" }).click();
+  await expect(page.getByText(/Recebimento registrado/)).toBeVisible();
+  await expect(page.getByText(/Nota 4, recebido 3/)).toBeVisible();
+  await expect(page.getByRole("button", { name: "Concluir conferência" })).toBeDisabled();
+  await prints(page, "2-divergencia-faltante");
+
+  // O quarto rolo apareceu: atualiza e conclui.
+  await page.getByLabel("Recebido de FIO FLEXIVEL 2,5MM 100M").fill("4");
+  await page.getByRole("button", { name: "Atualizar recebimento" }).click();
+  await expect(page.getByText("Sem divergências.")).toBeVisible();
+  await page.getByRole("button", { name: "Concluir conferência" }).click();
+  await expect(page.getByText(/Conferência concluída: 1 entrada\(s\) no estoque, 2 título\(s\) a pagar/)).toBeVisible();
+  await expect(page.locator("[data-etapa]")).toHaveAttribute("data-etapa", "conferido");
+  await expect(page.getByText(/Parcela 1 · vence 15\/01\/2027/)).toBeVisible();
+  await prints(page, "3-conferido");
+
+  // ---- Quadro: conferido; estoque; financeiro; fornecedor ----
+  await page.goto(`/espaco/${slug}/m/compras`);
+  await expect(page.locator('[data-coluna="conferido"] [data-contador]')).toHaveText("1");
+  await expect(page.locator('[data-coluna="faturado"] [data-contador]')).toHaveText("0");
+
+  await page.goto(`/espaco/${slug}/m/produtos`);
+  await expect(page.locator("tr", { hasText: "Fio 2,5mm rolo" })).toContainText("4");
+
+  await page.goto(`/espaco/${slug}/m/financeiro`);
+  await page.getByRole("button", { name: "A pagar" }).click();
+  await expect(page.getByText(/NF-e 4521 · parc\. 1\/2/).first()).toBeVisible();
+
+  await page.goto(`/espaco/${slug}/m/fornecedores`);
+  await page.getByRole("link", { name: "Desempenho e histórico" }).first().click();
+  await expect(page.getByText("Volume comprado (notas conferidas)")).toBeVisible();
+  await expect(page.getByText(/R\$\s*600,00/).first()).toBeVisible();
+  await prints(page, "4-fornecedor");
+});

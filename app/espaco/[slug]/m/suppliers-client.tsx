@@ -7,6 +7,7 @@ import {
   Search,
   Trash2,
   Pencil,
+  BarChart3,
   Loader2,
   AlertCircle,
   X,
@@ -302,6 +303,14 @@ export default function SuppliersClient({
                       </td>
                       <td className="px-5 py-3">
                         <div className="flex items-center justify-end gap-1.5">
+                          <a
+                            href={`/espaco/${slug}/m/fornecedores/${r.id}`}
+                            className="grid h-8 w-8 place-items-center rounded-lg border border-slate-200 text-slate-400 transition hover:border-brand-500 hover:text-brand-500 dark:border-ink-600"
+                            aria-label="Desempenho e histórico"
+                            title="Desempenho e histórico"
+                          >
+                            <BarChart3 className="h-4 w-4" />
+                          </a>
                           <button
                             onClick={() => openEdit(r.id)}
                             className="grid h-8 w-8 place-items-center rounded-lg border border-slate-200 text-slate-400 transition hover:border-brand-500 hover:text-brand-500 dark:border-ink-600"

@@ -484,6 +484,29 @@ negócio, e não inventei:
 
 ---
 
+## B15 · Compras / DF-e: dependências externas e custo ⚠️ (11/12)
+
+A captura de notas emitidas contra o CNPJ (D65) está pronta e verificada com
+o provedor simulado e uma chamada real à homologação. Para funcionar com
+notas de verdade:
+
+1. **Certificado A1 de cada cliente enviado ao Focus** (aba Fiscal) e a empresa
+   habilitada na conta do Focus. Sem isso a API responde "CNPJ do emitente não
+   autorizado" (visto na homologação).
+2. **Produção**: ambiente "Produção" na empresa + token de produção. Notas
+   reais só existem em produção; a homologação não recebe documentos.
+3. **Custo**: no Focus, *cada documento recebido conta como uma unidade da
+   franquia* (Growth: 4.000/mês, R$ 0,125 o excedente). Um mercado que recebe
+   200 notas/mês consome 200 unidades do pool. **Decisão sua (C6):** repassar
+   ao cliente (contar na franquia fiscal do plano dele) ou absorver. Hoje
+   `DfeSync.totalRecebidos` mede por empresa; nada é cobrado do cliente.
+4. **Confirmar com o Focus** se a manifestação consome unidade e se a conta
+   contratada inclui o recebimento (o plano "NFCe" do Focus não inclui).
+5. **Fora desta etapa:** lote/validade e estoque bloqueado, NFS-e municipal
+   recebida, webhook `nfe_recebida`.
+
+---
+
 ## Dívida técnica registrada
 
 ### T1 · `billing-service.ts` numera fatura por `count()+1` ⚠️ ✅ RESOLVIDO (07/12)

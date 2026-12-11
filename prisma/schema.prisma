@@ -36,6 +36,11 @@ model Organization {
   fiscalDocsArquivados FiscalDocumentArchive[]
   fiscalEmissions      FiscalEmission[]
   fiscalEvents         FiscalEvent[]
+  invoiceItems         ImportedInvoiceItem[]
+  dfeSync              DfeSync?
+  purchaseSettings     PurchaseSettings?
+  purchaseApprovers    PurchaseApprover[]
+  orderApprovals       PurchaseOrderApproval[]
   cashSessions         CashSession[]
   finEntries           FinancialEntry[]
   suppliers            Supplier[]
@@ -568,7 +573,7 @@ model ImportedInvoice {
   total          Decimal  @default(0) @db.Decimal(12, 2)
   itemsCount     Int      @default(0)
   dhEmi          DateTime @default(now())
-  xml            String
+  xml            String   @default("")
   // Lançamentos gerados a partir da nota (entrada de estoque / conta a pagar).
   // Ficam no header porque a importação é idempotente por chave: só a primeira
   // importação de uma chave lança estoque/financeiro.
@@ -576,10 +581,140 @@ model ImportedInvoice {
   appliedPayable Boolean  @default(false)
   createdAt      DateTime @default(now())
 
-  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  // ---- Documento de ENTRADA (compras, D65) ----
+  /// xml (importado à mão) | dfe (distribuição de DF-e, emitido contra o CNPJ) | chave
+  origem        String    @default("xml")
+  /// autorizada | cancelada | denegada — a SEFAZ pode cancelar depois.
+  situacao      String    @default("autorizada")
+  /// false = só o resumo do DF-e (sem itens) até a ciência da emissão.
+  completa      Boolean   @default(true)
+  /// "" | ciencia | confirmacao | desconhecimento | nao_realizada
+  manifestacao  String    @default("")
+  manifestadoEm DateTime?
+  /// faturado | recebido | conferido | descartado — coluna do Kanban.
+  etapa         String    @default("faturado")
+  supplierId    String?
+  orderId       String?
+  vFrete        Decimal   @default(0) @db.Decimal(12, 2)
+  vDesc         Decimal   @default(0) @db.Decimal(12, 2)
+  vImpostos     Decimal   @default(0) @db.Decimal(12, 2)
+  /// Duplicatas da nota: [{ n, venc: ISO, valor }]
+  duplicatas    Json?
+  /// Divergências da última conferência (contagem) e se bloqueiam.
+  divergencias  Int       @default(0)
+  bloqueada     Boolean   @default(false)
+  recebidoEm    DateTime?
+  conferidoEm   DateTime?
+  conferidoPor  String    @default("")
+  canceladaEm   DateTime?
+  dfeVersao     BigInt?
+  updatedAt     DateTime  @default(now()) @updatedAt
+
+  organization Organization          @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  items        ImportedInvoiceItem[]
+  receipts     Receipt[]
 
   @@unique([organizationId, chave])
   @@index([organizationId])
+  @@index([organizationId, etapa])
+  @@index([organizationId, emitCnpj])
+}
+
+/// Item de um documento de entrada, com o vínculo ao produto interno.
+model ImportedInvoiceItem {
+  id             String  @id @default(cuid())
+  organizationId String
+  invoiceId      String
+  nItem          Int
+  cProd          String  @default("")
+  ean            String  @default("")
+  ncm            String  @default("")
+  name           String
+  unit           String  @default("UN")
+  qty            Decimal @db.Decimal(14, 4)
+  unitCost       Decimal @db.Decimal(14, 4)
+  total          Decimal @db.Decimal(12, 2)
+  productId      String?
+  orderItemId    String?
+  /// Quantidade recebida fisicamente (conferência).
+  qtyReceived    Decimal @default(0) @db.Decimal(14, 4)
+  avaria         Decimal @default(0) @db.Decimal(14, 4)
+  note           String  @default("")
+
+  organization Organization    @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  invoice      ImportedInvoice @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+
+  @@index([invoiceId])
+  @@index([organizationId, productId])
+}
+
+/// Estado da distribuição de DF-e por empresa: última versão consultada no
+/// provedor (sincronização incremental) e quando pode consultar de novo.
+model DfeSync {
+  id              String    @id @default(cuid())
+  organizationId  String    @unique
+  versaoNfe       BigInt    @default(0)
+  versaoCte       BigInt    @default(0)
+  ultimaConsulta  DateTime?
+  proximaConsulta DateTime?
+  ultimoErro      String    @default("")
+  totalRecebidos  Int       @default(0)
+  updatedAt       DateTime  @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+}
+
+/// Regras de compras da empresa: aprovação de pedido e tolerâncias da
+/// conferência. Uma linha por empresa; ausente = padrões conservadores.
+model PurchaseSettings {
+  id                       String   @id @default(cuid())
+  organizationId           String   @unique
+  exigeAprovacao           Boolean  @default(false)
+  /// Pedido até este valor é aprovado sozinho (0 = nenhum automático).
+  autoAprovarAte           Decimal  @default(0) @db.Decimal(12, 2)
+  aprovacoesNecessarias    Int      @default(1)
+  /// Tolerâncias da conferência, em pontos-base (100 = 1%).
+  toleranciaQtdBps         Int      @default(0)
+  toleranciaValorBps       Int      @default(0)
+  bloquearDivergenciaQtd   Boolean  @default(true)
+  bloquearDivergenciaValor Boolean  @default(true)
+  /// Dar ciência da emissão sozinho ao capturar a nota (libera o XML
+  /// completo; NÃO confirma a operação).
+  cienciaAutomatica        Boolean  @default(false)
+  updatedAt                DateTime @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+}
+
+/// Quem aprova pedidos de compra e até quanto (0 = sem limite).
+model PurchaseApprover {
+  id             String   @id @default(cuid())
+  organizationId String
+  userId         String
+  limite         Decimal  @default(0) @db.Decimal(12, 2)
+  createdAt      DateTime @default(now())
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@unique([organizationId, userId])
+}
+
+/// Histórico de decisões sobre um pedido de compra.
+model PurchaseOrderApproval {
+  id             String   @id @default(cuid())
+  organizationId String
+  orderId        String
+  /// aprovado | reprovado | ajuste | automatico
+  decisao        String
+  approverId     String?
+  approverName   String   @default("")
+  note           String   @default("")
+  createdAt      DateTime @default(now())
+
+  organization Organization  @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  order        PurchaseOrder @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId, orderId])
 }
 
 // Registro de categorias (alimentado pela importação em massa; reutilizável em
@@ -712,13 +847,18 @@ model PurchaseOrder {
   receivedAt     DateTime?
   sentAt         DateTime? // quando o pedido foi enviado ao fornecedor
   sentVia        String    @default("") // whatsapp | email | manual
+  // ---- D65 ----
+  frete          Decimal   @default(0) @db.Decimal(12, 2)
+  desconto       Decimal   @default(0) @db.Decimal(12, 2)
+  approvedAt     DateTime?
 
-  organization Organization         @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  supplier     Supplier             @relation(fields: [supplierId], references: [id], onDelete: Cascade)
-  requisition  PurchaseRequisition? @relation(fields: [requisitionId], references: [id], onDelete: SetNull)
-  quotation    Quotation?           @relation(fields: [quotationId], references: [id], onDelete: SetNull)
+  organization Organization            @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  supplier     Supplier                @relation(fields: [supplierId], references: [id], onDelete: Cascade)
+  requisition  PurchaseRequisition?    @relation(fields: [requisitionId], references: [id], onDelete: SetNull)
+  quotation    Quotation?              @relation(fields: [quotationId], references: [id], onDelete: SetNull)
   items        PurchaseOrderItem[]
   receipts     Receipt[]
+  approvals    PurchaseOrderApproval[]
 
   @@index([organizationId])
   @@index([organizationId, status])
@@ -780,29 +920,41 @@ model CashMovement {
 // Lançamento financeiro: conta a receber ou a pagar. Os recebíveis são gerados
 // automaticamente a partir das formas de pagamento das vendas do PDV.
 model FinancialEntry {
-  id             String    @id @default(cuid())
-  organizationId String
-  kind           String // receber | pagar
-  description    String
-  category       String    @default("")
-  amount         Decimal   @db.Decimal(12, 2)
-  status         String    @default("pendente") // pendente | pago
-  method         String    @default("")
-  saleId         String?
-  appointmentId  String? // receita vinda de uma consulta atendida (clínica)
-  dueDate        DateTime
-  paidAt         DateTime?
+  id                String    @id @default(cuid())
+  organizationId    String
+  kind              String // receber | pagar
+  description       String
+  category          String    @default("")
+  amount            Decimal   @db.Decimal(12, 2)
+  status            String    @default("pendente") // pendente | pago
+  method            String    @default("")
+  saleId            String?
+  appointmentId     String? // receita vinda de uma consulta atendida (clínica)
+  dueDate           DateTime
+  paidAt            DateTime?
   // Conciliação: quando o recebível foi batido contra a cobrança/extrato externo.
-  reconciledAt   DateTime?
-  externalRef    String    @default("") // referência externa (txid PIX, id de extrato)
-  createdAt      DateTime  @default(now())
+  reconciledAt      DateTime?
+  externalRef       String    @default("") // referência externa (txid PIX, id de extrato)
+  // ---- Compras (D65): de onde veio a conta a pagar ----
+  supplierId        String?
+  purchaseOrderId   String?
+  importedInvoiceId String?
+  /// Parcela da nota (duplicata); 0 = única. Com importedInvoiceId, é a
+  /// chave contra título duplicado.
+  parcela           Int       @default(0)
+  /// Pagamento travado até resolver divergência da conferência.
+  bloqueado         Boolean   @default(false)
+  createdAt         DateTime  @default(now())
 
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
 
+  @@unique([organizationId, importedInvoiceId, parcela])
   @@index([organizationId, status])
   @@index([organizationId, kind])
   @@index([saleId])
   @@index([appointmentId])
+  @@index([organizationId, supplierId])
+  @@index([purchaseOrderId])
 }
 
 // Configuração fiscal da empresa (emitente da NFC-e, modelo 65). Uma por org.
@@ -1891,7 +2043,9 @@ model QuotationSupplierItem {
 model Receipt {
   id             String   @id @default(cuid())
   organizationId String
-  orderId        String
+  /// Pedido recebido. Nulo quando o recebimento é de uma nota SEM pedido (D65).
+  orderId        String?
+  invoiceId      String?
   number         String
   status         String   @default("aprovado") // aprovado | parcial | rejeitado
   receivedById   String?
@@ -1899,8 +2053,9 @@ model Receipt {
   note           String   @default("")
   createdAt      DateTime @default(now())
 
-  organization Organization  @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  order        PurchaseOrder @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  organization Organization     @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  order        PurchaseOrder?   @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  invoice      ImportedInvoice? @relation(fields: [invoiceId], references: [id], onDelete: SetNull)
   items        ReceiptItem[]
 
   /// Mesmo motivo da fatura: o RC vem de count()+1 e dois recebimentos
