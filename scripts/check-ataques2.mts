@@ -298,7 +298,9 @@ try {
   // "usuário não existe OU senha errada". Se só contasse para e-mail
   // existente, o bloqueio por tentativas viraria oráculo de enumeração.
   const iCond = corpoLogin.indexOf("if (!user ||");
-  const iRecord = corpoLogin.indexOf("record(failKey", iCond);
+  // `registrarFalha` é o registro distribuído (S1, 11/12); `record`, o antigo.
+  const iRegistra = corpoLogin.indexOf("registrarFalha(failKey", iCond);
+  const iRecord = iRegistra >= 0 ? iRegistra : corpoLogin.indexOf("record(failKey", iCond);
   const contaFalhaSempre = iCond >= 0 && iRecord > iCond && iRecord - iCond < 300;
   barrado(
     contaFalhaSempre,

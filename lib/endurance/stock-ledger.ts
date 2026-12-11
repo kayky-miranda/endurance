@@ -116,6 +116,11 @@ export interface ApplyMovementInput {
   allowNegative?: boolean;
   /** Local do movimento. Omitido = local padrão da organização. */
   locationId?: string;
+  /**
+   * Lote da ENTRADA (D67). Saídas não informam lote: consomem primeiro o que
+   * vence antes (FEFO). Estoque antigo, sem lote, continua válido.
+   */
+  lote?: { codigo: string; validade?: Date | null };
 }
 
 /** Local padrão da org dentro de uma transação (cria a Matriz se faltar). */
@@ -231,7 +236,62 @@ export async function applyStockMovement(
     },
   });
 
+  await movimentarLotes(tx, organizationId, productId, locationId, delta, input.lote);
+
   return { before, after };
+}
+
+/**
+ * Saldo por lote acompanhando o movimento (D67).
+ *  - entrada com lote: soma no lote (cria se não existe);
+ *  - saída: consome os lotes do local por validade (FEFO), depois os mais
+ *    antigos. Se os lotes não cobrem a saída (estoque anterior sem lote), o
+ *    resto sai do saldo "sem lote" — não é erro.
+ */
+async function movimentarLotes(
+  tx: Tx,
+  organizationId: string,
+  productId: string,
+  locationId: string,
+  delta: number,
+  lote?: { codigo: string; validade?: Date | null },
+): Promise<void> {
+  const codigo = (lote?.codigo ?? "").trim().slice(0, 60);
+  if (delta > 0) {
+    if (!codigo) return;
+    await tx.productLot.upsert({
+      where: { productId_locationId_lote: { productId, locationId, lote: codigo } },
+      create: { organizationId, productId, locationId, lote: codigo, validade: lote?.validade ?? null, qty: delta },
+      update: { qty: { increment: delta }, ...(lote?.validade ? { validade: lote.validade } : {}) },
+    });
+    return;
+  }
+  if (delta >= 0) return;
+  let falta = -delta;
+  const lotes = await tx.productLot.findMany({
+    where: { productId, locationId, qty: { gt: 0 } },
+    orderBy: [{ validade: { sort: "asc", nulls: "last" } }, { createdAt: "asc" }],
+  });
+  for (const l of lotes) {
+    if (falta <= 0) break;
+    const tira = Math.min(l.qty, falta);
+    await tx.productLot.update({ where: { id: l.id }, data: { qty: { decrement: tira } } });
+    falta -= tira;
+  }
+}
+
+/** Local de estoque BLOQUEADO da empresa (cria na primeira vez). D67. */
+export async function localBloqueadoTx(tx: Tx, org: string): Promise<string> {
+  const ja = await tx.location.findFirst({
+    where: { organizationId: org, bloqueado: true },
+    select: { id: true },
+  });
+  if (ja) return ja.id;
+  const novo = await tx.location.create({
+    data: { organizationId: org, name: "Em conferência (bloqueado)", code: "CONF", bloqueado: true },
+    select: { id: true },
+  });
+  return novo.id;
 }
 
 /**
@@ -264,6 +324,9 @@ export async function transferStock(
       id: { in: [input.fromLocationId, input.toLocationId] },
       organizationId: org,
       active: true,
+      // O estoque BLOQUEADO (D67) só sai pela conclusão da conferência:
+      // transferir manualmente liberaria mercadoria não conferida.
+      bloqueado: false,
     },
     select: { id: true, name: true },
   });
@@ -483,4 +546,25 @@ export async function productsForPicker(org: string) {
     select: { id: true, name: true, stock: true },
   });
   return list.map((p) => ({ id: p.id, name: p.name, stock: p.stock }));
+}
+
+/** Lotes com saldo que vencem nos próximos `dias` (ou já vencidos). D67. */
+export async function lotesVencendo(org: string, dias = 30) {
+  const ate = new Date(Date.now() + dias * 864e5);
+  const rows = await prisma.productLot.findMany({
+    where: { organizationId: org, qty: { gt: 0 }, validade: { not: null, lte: ate }, location: { bloqueado: false } },
+    orderBy: { validade: "asc" },
+    take: 50,
+    include: { product: { select: { name: true } }, location: { select: { name: true } } },
+  });
+  const hoje = Date.now();
+  return rows.map((l) => ({
+    id: l.id,
+    produto: l.product.name,
+    local: l.location.name,
+    lote: l.lote,
+    qty: l.qty,
+    validade: l.validade!.toISOString().slice(0, 10),
+    dias: Math.ceil((l.validade!.getTime() - hoje) / 864e5),
+  }));
 }

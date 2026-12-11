@@ -42,6 +42,7 @@ model Organization {
   purchaseApprovers    PurchaseApprover[]
   orderApprovals       PurchaseOrderApproval[]
   attachments          Attachment[]
+  productLots          ProductLot[]
   cashSessions         CashSession[]
   finEntries           FinancialEntry[]
   suppliers            Supplier[]
@@ -270,6 +271,9 @@ model Location {
   code           String   @default("") // apelido curto (ex.: "MTZ", "FIL01")
   isDefault      Boolean  @default(false)
   active         Boolean  @default(true)
+  /// Estoque BLOQUEADO (D67): mercadoria que já entrou fiscalmente e aguarda
+  /// conferência. Nenhum operador é lotado aqui, então o PDV não vende dela.
+  bloqueado      Boolean  @default(false)
   address        String   @default("")
   city           String   @default("")
   state          String   @default("")
@@ -281,6 +285,7 @@ model Location {
   users        User[]
   sales        Sale[]
   counts       StockCount[]
+  lots         ProductLot[]
 
   @@index([organizationId, active])
 }
@@ -623,24 +628,29 @@ model ImportedInvoice {
 
 /// Item de um documento de entrada, com o vínculo ao produto interno.
 model ImportedInvoiceItem {
-  id             String  @id @default(cuid())
+  id             String    @id @default(cuid())
   organizationId String
   invoiceId      String
   nItem          Int
-  cProd          String  @default("")
-  ean            String  @default("")
-  ncm            String  @default("")
+  cProd          String    @default("")
+  ean            String    @default("")
+  ncm            String    @default("")
   name           String
-  unit           String  @default("UN")
-  qty            Decimal @db.Decimal(14, 4)
-  unitCost       Decimal @db.Decimal(14, 4)
-  total          Decimal @db.Decimal(12, 2)
+  unit           String    @default("UN")
+  qty            Decimal   @db.Decimal(14, 4)
+  unitCost       Decimal   @db.Decimal(14, 4)
+  total          Decimal   @db.Decimal(12, 2)
   productId      String?
   orderItemId    String?
   /// Quantidade recebida fisicamente (conferência).
-  qtyReceived    Decimal @default(0) @db.Decimal(14, 4)
-  avaria         Decimal @default(0) @db.Decimal(14, 4)
-  note           String  @default("")
+  qtyReceived    Decimal   @default(0) @db.Decimal(14, 4)
+  avaria         Decimal   @default(0) @db.Decimal(14, 4)
+  note           String    @default("")
+  /// Lote e validade (D67) — digitados no recebimento ou lidos do <rastro>.
+  lote           String    @default("")
+  validade       DateTime?
+  /// Quanto já entrou no estoque BLOQUEADO (entrada antecipada).
+  qtyBloqueada   Int       @default(0)
 
   organization Organization    @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   invoice      ImportedInvoice @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
@@ -682,6 +692,9 @@ model PurchaseSettings {
   /// Dar ciência da emissão sozinho ao capturar a nota (libera o XML
   /// completo; NÃO confirma a operação).
   cienciaAutomatica        Boolean  @default(false)
+  /// Entrada fiscal ANTES da conferência física: o recebimento põe a
+  /// mercadoria no estoque bloqueado; a conclusão a libera para venda (D67).
+  entradaAntecipada        Boolean  @default(false)
   updatedAt                DateTime @updatedAt
 
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
@@ -1581,6 +1594,7 @@ model Product {
   stockMovements StockMovement[]
   // Saldo por local; `stock` acima é o TOTAL consolidado (soma destes).
   locationStocks ProductStock[]
+  lots           ProductLot[]
 
   @@index([organizationId, deletedAt])
   @@index([organizationId, barcode])
@@ -2559,4 +2573,26 @@ model Attachment {
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
 
   @@index([organizationId, entidade, entidadeId])
+}
+
+/// Saldo por LOTE (D67): produto × local × lote, com validade. Entradas com
+/// lote somam aqui; saídas consomem primeiro o que vence antes (FEFO). O total
+/// do produto continua em ProductStock — estoque antigo sem lote é válido.
+model ProductLot {
+  id             String    @id @default(cuid())
+  organizationId String
+  productId      String
+  locationId     String
+  lote           String
+  validade       DateTime?
+  qty            Int       @default(0)
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  product      Product      @relation(fields: [productId], references: [id], onDelete: Cascade)
+  location     Location     @relation(fields: [locationId], references: [id], onDelete: Cascade)
+
+  @@unique([productId, locationId, lote])
+  @@index([organizationId, validade])
 }

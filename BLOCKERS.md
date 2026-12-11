@@ -510,8 +510,10 @@ notas de verdade:
    `DfeSync.totalRecebidos` mede por empresa; nada é cobrado do cliente.
 4. **Confirmar com o Focus** se a manifestação consome unidade e se a conta
    contratada inclui o recebimento (o plano "NFCe" do Focus não inclui).
-5. **Fora desta etapa:** lote/validade e estoque bloqueado, NFS-e municipal
-   recebida, webhook `nfe_recebida`.
+5. **Fora desta etapa:** NFS-e municipal recebida (o Focus só tem a
+   Nacional) e webhook `nfe_recebida` (precisa de endpoint público com
+   segredo; a consulta incremental cobre). Lote/validade e estoque bloqueado
+   foram feitos em 11/12 (D67).
 
 ---
 

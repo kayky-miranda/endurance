@@ -4,6 +4,7 @@ import { AlertTriangle, Boxes, Package, Store } from "lucide-react";
 import { prisma } from "@/lib/db";
 import { money } from "@/lib/endurance/money";
 import { listLocations } from "@/lib/endurance/locations";
+import { lotesVencendo } from "@/lib/endurance/stock-ledger";
 import { parseSort, PRODUCT_SORT_FIELDS } from "@/lib/endurance/sorting";
 import {
   getReplenishment,
@@ -59,7 +60,7 @@ export default async function EstoquePage({
   };
   // Lista, contagem, totais, locais e reposição numa onda só (antes, locais e
   // reposição esperavam a lista terminar, e depois um ao outro).
-  const [rows, total, agg, locations, replen] = session
+  const [rows, total, agg, locations, vencendo, replen] = session
     ? await Promise.all([
         prisma.product.findMany({
           where,
@@ -74,12 +75,14 @@ export default async function EstoquePage({
           _sum: { stock: true },
         }),
         listLocations(session.org),
+        lotesVencendo(session.org, 30),
         getReplenishment(session.org),
       ])
     : [
         [],
         0,
         { _count: 0, _sum: { stock: 0 } },
+        [],
         [],
         { items: [], totalCost: 0, needing: 0 },
       ];
@@ -157,6 +160,27 @@ export default async function EstoquePage({
 
       <StockAdvicePanel />
 
+      {vencendo.length > 0 && (
+        <div className="overflow-hidden rounded-2xl border border-amber-500/30 bg-white shadow-sm dark:bg-ink-900">
+          <p className="px-5 py-3 text-sm font-semibold text-amber-700 dark:text-amber-300">
+            Validade próxima <span className="font-normal text-slate-400">· lotes que vencem em até 30 dias</span>
+          </p>
+          <table className="w-full text-sm">
+            <tbody>
+              {vencendo.map((l) => (
+                <tr key={l.id} data-lote={l.lote} className="border-t border-slate-100 dark:border-ink-800">
+                  <td className="px-5 py-2 font-medium text-slate-700 dark:text-slate-200">{l.produto}</td>
+                  <td className="px-5 py-2 text-slate-500">lote {l.lote} · {l.local}</td>
+                  <td className="px-5 py-2 text-slate-500">{l.qty} un.</td>
+                  <td className={`px-5 py-2 font-medium ${l.dias < 0 ? "text-red-600" : l.dias <= 7 ? "text-orange-600" : "text-amber-600"}`}>
+                    {l.dias < 0 ? `vencido há ${-l.dias} dia(s)` : l.dias === 0 ? "vence hoje" : `vence em ${l.dias} dia(s)`}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
       <ReposicaoClient
         slug={slug}
         items={replen.items}

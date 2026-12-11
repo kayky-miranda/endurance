@@ -210,6 +210,8 @@ empresa, Kanban, painel do fornecedor, dashboard ampliado.
 **Pendente de fora (B15):** certificado A1 de cada cliente no Focus, ambiente
 de produção, decisão de custo do documento recebido (C6).
 
-**Fora desta etapa (registrado em B15):** lote/validade e estoque bloqueado
-(mexem no PDV inteiro), NFS-e municipal recebida (o Focus só tem a Nacional),
-webhook do Focus (exige endpoint público e segredo).
+- [x] Lotes e validade (rastro da NF-e, recebimento, FEFO na saída, painel de
+      validade) e estoque bloqueado com entrada antecipada (11/12, D67)
+
+**Fora desta etapa (B15):** NFS-e municipal recebida (o Focus só tem a
+Nacional), webhook do Focus (exige endpoint público e segredo).

@@ -70,6 +70,8 @@ export default function NotaClient({
         {
           qty: String(doc.etapa === "recebido" ? i.qtyReceived : i.qty),
           avaria: String(i.avaria || ""),
+          lote: i.lote,
+          validade: i.validade,
         },
       ]),
     ),
@@ -258,6 +260,7 @@ export default function NotaClient({
                   <th className="px-4 py-2 text-right font-medium">Pedido</th>
                   <th className="px-4 py-2 text-right font-medium">Recebido</th>
                   <th className="px-4 py-2 text-right font-medium">Avaria</th>
+                  <th className="px-4 py-2 font-medium">Lote / validade</th>
                 </tr>
               </thead>
               <tbody>
@@ -319,6 +322,31 @@ export default function NotaClient({
                           qtd(i.avaria)
                         )}
                       </td>
+                      <td className="px-4 py-2.5">
+                        {podeGerenciar && aberto ? (
+                          <div className="flex gap-1">
+                            <input
+                              aria-label={`Lote de ${i.name}`}
+                              value={l?.lote ?? ""}
+                              placeholder="lote"
+                              onChange={(e) => setLinhas((s) => ({ ...s, [i.id]: { ...s[i.id], lote: e.target.value } }))}
+                              className="w-20 rounded-lg border border-slate-200 px-2 py-1 text-xs dark:border-ink-600 dark:bg-ink-950 dark:text-slate-100"
+                            />
+                            <input
+                              aria-label={`Validade de ${i.name}`}
+                              type="date"
+                              value={l?.validade ?? ""}
+                              onChange={(e) => setLinhas((s) => ({ ...s, [i.id]: { ...s[i.id], validade: e.target.value } }))}
+                              className="w-32 rounded-lg border border-slate-200 px-1.5 py-1 text-xs dark:border-ink-600 dark:bg-ink-950 dark:text-slate-100"
+                            />
+                          </div>
+                        ) : (
+                          <span className="text-xs text-slate-500">{i.lote || "—"}{i.validade ? ` · ${new Date(`${i.validade}T12:00:00-03:00`).toLocaleDateString("pt-BR")}` : ""}</span>
+                        )}
+                        {i.qtyBloqueada > 0 && (
+                          <span className="mt-1 block text-[10px] font-medium text-sky-600">{i.qtyBloqueada} no estoque bloqueado</span>
+                        )}
+                      </td>
                     </tr>
                   );
                 })}
@@ -341,6 +369,8 @@ export default function NotaClient({
                           itemId: i.id,
                           qtyRecebida: parseFloat((linhas[i.id]?.qty ?? "0").replace(",", ".")) || 0,
                           avaria: parseFloat((linhas[i.id]?.avaria ?? "0").replace(",", ".")) || 0,
+                          lote: linhas[i.id]?.lote ?? "",
+                          validade: linhas[i.id]?.validade || null,
                         })),
                         nota,
                       ),

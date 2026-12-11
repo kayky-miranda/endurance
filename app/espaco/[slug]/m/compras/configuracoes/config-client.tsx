@@ -80,6 +80,10 @@ export default function ConfigClient({
           <input type="checkbox" checked={p.cienciaAutomatica} onChange={(e) => set("cienciaAutomatica", e.target.checked)} />
           Dar ciência da emissão automaticamente ao capturar notas (libera o XML; não confirma a operação)
         </label>
+        <label className="mt-2 flex items-center gap-2 text-sm text-slate-700 dark:text-slate-200">
+          <input type="checkbox" checked={Boolean(p.entradaAntecipada)} onChange={(e) => set("entradaAntecipada", e.target.checked)} />
+          Entrada antecipada: o recebimento põe a mercadoria no estoque BLOQUEADO (conta no saldo, não vende) até concluir a conferência
+        </label>
       </section>
 
       <div className="flex items-center gap-3">

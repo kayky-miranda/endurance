@@ -1752,3 +1752,31 @@ renderizam em paralelo no Next).
 violação de política no log. `check-rls`, `check-rls-app` e
 `verificar-webhooks-rls` sem falhas. A virada em produção continua sendo só
 configuração (B7).
+
+## D67 · Lotes, validade e estoque bloqueado — pelo razão que já existia
+
+**Lotes.** `ProductLot` (produto × local × lote, com validade). O razão
+(`applyStockMovement`) acompanha: entrada com lote soma no lote; saída — venda,
+transferência, ajuste — consome os lotes do local pela validade (FEFO), depois
+pelos mais antigos. Estoque anterior sem lote continua válido: se os lotes não
+cobrem a saída, o resto sai do saldo "sem lote", sem erro. O total continua em
+`ProductStock`. Lote e validade vêm do `<rastro>` da NF-e (nLote/dVal) ou são
+digitados no recebimento. Painel "Validade próxima" no Estoque (30 dias).
+
+**Estoque bloqueado.** Um local `bloqueado` ("Em conferência"), criado sob
+demanda. Com a opção "entrada antecipada" ligada nas regras de compras, o
+recebimento põe a mercadoria lá (conta no saldo, não vende); a conclusão da
+conferência transfere para o local de venda (o que sobrar no bloqueado sai
+como ajuste; o que passar entra); descartar o documento devolve o que estava
+em conferência. Proteções: o local bloqueado nunca é local de operação
+(`resolveUserLocation`, atribuição na Equipe), não aparece nos seletores
+(`activeLocations`) e não aceita transferência manual — só a conclusão libera.
+O custo médio na liberação não conta duas vezes o saldo bloqueado.
+
+**Limitação registrada:** o cancelamento de venda devolve o estoque sem lote
+(a venda não guarda de qual lote saiu); a devolução cai no saldo "sem lote".
+
+**Verificação:** `verificar-compras.mts` 113/113 (rastro, bloqueado × local de
+venda, transferência recusada, liberação, FEFO, painel, descarte); unitários
+de FEFO e entrada com lote; `check-estoque`, `check-conferencia`,
+`verificar-pdv` sem falhas.

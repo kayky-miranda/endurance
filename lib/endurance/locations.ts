@@ -70,7 +70,9 @@ export async function resolveUserLocation(
     });
     if (u?.locationId && u.organizationId === org) {
       const ok = await prisma.location.findFirst({
-        where: { id: u.locationId, organizationId: org, active: true },
+        // Local BLOQUEADO (em conferência, D67) nunca é local de operação:
+        // vender ou dar baixa de lá liberaria mercadoria não conferida.
+        where: { id: u.locationId, organizationId: org, active: true, bloqueado: false },
         select: { id: true },
       });
       if (ok) return ok.id;
@@ -115,7 +117,8 @@ export async function listLocations(org: string): Promise<LocationRow[]> {
 export async function activeLocations(org: string) {
   await ensureDefaultLocation(org);
   return prisma.location.findMany({
-    where: { organizationId: org, active: true },
+    // Sem o estoque BLOQUEADO (D67): não é local de operação.
+    where: { organizationId: org, active: true, bloqueado: false },
     orderBy: [{ isDefault: "desc" }, { name: "asc" }],
     select: { id: true, name: true, code: true, isDefault: true },
   });

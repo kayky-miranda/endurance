@@ -15,6 +15,8 @@ const { prisma, orgTx } = vi.hoisted(() => {
       findUnique: vi.fn(),
     },
     stockMovement: { create: vi.fn() },
+    // Saldo por lote (D67): saídas consultam os lotes do local (FEFO).
+    productLot: { findMany: vi.fn(async () => []), update: vi.fn(), upsert: vi.fn() },
     location: { findFirst: vi.fn(), create: vi.fn(), update: vi.fn(), findMany: vi.fn() },
     $transaction: vi.fn(),
   };
@@ -92,6 +94,34 @@ describe("applyStockMovement — escrituração por local", () => {
     const w = prisma.productStock.updateMany.mock.calls[0][0].where;
     expect(w.locationId).toBe(LOJA_A);
     expect(w.qty).toEqual({ gte: 2 }); // só baixa se houver saldo lá
+  });
+
+  it("saída consome primeiro o lote que vence antes (FEFO) e não falha sem lote", async () => {
+    prisma.productStock.updateMany.mockResolvedValue({ count: 1 });
+    prisma.productStock.findUnique.mockResolvedValue({ qty: 4 });
+    // A consulta já vem ordenada por validade (o teste confere o pedido).
+    prisma.productLot.findMany.mockResolvedValue([
+      { id: "lote-vence-antes", qty: 3 },
+      { id: "lote-vence-depois", qty: 10 },
+    ] as never);
+    await applyStockMovement(tx, { organizationId: ORG, productId: "p1", delta: -5, reason: "venda", locationId: LOJA_A });
+    const ordem = prisma.productLot.findMany.mock.calls[0][0].orderBy;
+    expect(ordem[0]).toEqual({ validade: { sort: "asc", nulls: "last" } });
+    expect(prisma.productLot.update.mock.calls.map((c) => [c[0].where.id, c[0].data.qty])).toEqual([
+      ["lote-vence-antes", { decrement: 3 }],
+      ["lote-vence-depois", { decrement: 2 }],
+    ]);
+  });
+
+  it("entrada com lote soma no lote do local", async () => {
+    prisma.productStock.findUnique.mockResolvedValue({ qty: 6 });
+    await applyStockMovement(tx, {
+      organizationId: ORG, productId: "p1", delta: 6, reason: "recebimento", locationId: LOJA_A,
+      lote: { codigo: "L-1", validade: new Date("2027-01-01") },
+    });
+    const up = prisma.productLot.upsert.mock.calls[0][0];
+    expect(up.where.productId_locationId_lote).toEqual({ productId: "p1", locationId: LOJA_A, lote: "L-1" });
+    expect(up.update.qty).toEqual({ increment: 6 });
   });
 
   it("sem saldo NO LOCAL, recusa mesmo havendo estoque em outra loja", async () => {

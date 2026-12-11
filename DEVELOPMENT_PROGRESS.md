@@ -1046,3 +1046,22 @@ custo, pedido sem aprovação). `verificar-compras.mts` 83/83 no staging (com
   ignorado) e indica o fornecedor preferido; "Gerar pedidos de compra" cria um
   pedido por fornecedor (pela política de aprovação) e uma solicitação com o
   que não tem fornecedor. `verificar-compras.mts` 89/89.
+
+### 11/12 · Compras completa: pedido direto, anexos, lotes/validade, estoque bloqueado ✅ (local)
+- Pedido direto na tela de Pedidos (o formulário existia sem página), com
+  frete, desconto, previsão, condição e local de entrega; nasce em rascunho.
+- Solicitação com data de necessidade e fornecedor sugerido.
+- Anexos privados (solicitação e evidências do recebimento) no storage
+  privado, lidos só por rota com checagem de empresa.
+- Lotes e validade pelo razão (FEFO), estoque bloqueado com entrada
+  antecipada (D67).
+- `db-guard` reconhece a produção também pela conexão direta; migrar pela
+  conexão direta (armadilha do lock consultivo pelo pooler).
+- Regressão: unitários 1.282/1.282 (BRT e UTC), `verificar-compras` 113/113,
+  `verificar-pdv` 60/60, `verificar-nfce-pdv`, agregados, compras, estoque,
+  caixa, conferência, isolamento, permissões, auth e ataques sem falhas; E2E
+  18/18 (17 na suíte paralela + varredura de rotas isolada); build ok.
+- Migrações novas no staging, pendentes em produção:
+  `20261211120000_compras_campos_pedido`, `20261211150000_anexos_compras`,
+  `20261211180000_lotes_estoque_bloqueado` (além de
+  `20261209180000_auditoria_pdv` e `20261210120000_compras_dfe`).

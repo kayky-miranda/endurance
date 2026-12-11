@@ -53,6 +53,9 @@ export interface NotaItem {
   qty: number;
   unitCost: number;
   total: number;
+  /** Rastreabilidade (<rastro>): lote e validade, quando a nota traz. */
+  lote: string;
+  validade: string | null; // AAAA-MM-DD
 }
 
 export function lerTotais(xml: string): NotaTotais {
@@ -92,6 +95,8 @@ export function lerItens(xml: string): NotaItem[] {
     if (!/^\d{8,14}$/.test(ean)) ean = "";
     const qty = num(tag(prod, "qCom"));
     const unitCost = num(tag(prod, "vUnCom"));
+    const rastro = tag(prod, "rastro") ?? "";
+    const dVal = (tag(rastro, "dVal") ?? "").slice(0, 10);
     out.push({
       nItem: nAttr ? Number(nAttr[1]) : i + 1,
       cProd: (tag(prod, "cProd") ?? "").trim().slice(0, 60),
@@ -102,6 +107,8 @@ export function lerItens(xml: string): NotaItem[] {
       qty,
       unitCost,
       total: num(tag(prod, "vProd")) || Math.round(qty * unitCost * 100) / 100,
+      lote: (tag(rastro, "nLote") ?? "").trim().slice(0, 60),
+      validade: /^\d{4}-\d{2}-\d{2}$/.test(dVal) ? dVal : null,
     });
   });
   return out;

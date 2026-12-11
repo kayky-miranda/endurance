@@ -469,6 +469,11 @@ ALTER TABLE endurance_main."Attachment" FORCE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS org_isolation ON endurance_main."Attachment";
 CREATE POLICY org_isolation ON endurance_main."Attachment" USING ("organizationId" = endurance_main.current_org()) WITH CHECK ("organizationId" = endurance_main.current_org());
 
+ALTER TABLE endurance_main."ProductLot" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE endurance_main."ProductLot" FORCE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS org_isolation ON endurance_main."ProductLot";
+CREATE POLICY org_isolation ON endurance_main."ProductLot" USING ("organizationId" = endurance_main.current_org()) WITH CHECK ("organizationId" = endurance_main.current_org());
+
 -- Privilégios do papel restrito. Sem DDL, sem ownership: só o CRUD.
 GRANT USAGE ON SCHEMA endurance_main TO endurance_app;
 GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA endurance_main TO endurance_app;

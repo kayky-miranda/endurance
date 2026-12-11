@@ -34,6 +34,7 @@ export default async function ConfigComprasPage({ params }: { params: Promise<{ 
           bloquearDivergenciaQtd: cfg.bloquearDivergenciaQtd,
           bloquearDivergenciaValor: cfg.bloquearDivergenciaValor,
           cienciaAutomatica: cfg.cienciaAutomatica,
+          entradaAntecipada: cfg.entradaAntecipada,
         }}
         aprovadores={aprovadores}
       />

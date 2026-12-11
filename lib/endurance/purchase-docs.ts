@@ -2,7 +2,7 @@ import "server-only";
 import { prisma, orgTx, type Tx } from "@/lib/db";
 import { money } from "./money";
 import { parseInvoiceXml } from "./invoice-import";
-import { applyStockMovement } from "./stock-ledger";
+import { applyStockMovement, localBloqueadoTx } from "./stock-ledger";
 import { resolveUserLocation } from "./locations";
 import {
   conferir,
@@ -51,6 +51,7 @@ export async function getPurchaseSettings(org: string) {
     bloquearDivergenciaQtd: s?.bloquearDivergenciaQtd ?? true,
     bloquearDivergenciaValor: s?.bloquearDivergenciaValor ?? true,
     cienciaAutomatica: s?.cienciaAutomatica ?? false,
+    entradaAntecipada: s?.entradaAntecipada ?? false,
   };
 }
 
@@ -276,6 +277,8 @@ async function criarItens(
       unitCost: it.unitCost,
       total: it.total,
       productId: produtos[i] ?? null,
+      lote: it.lote ?? "",
+      validade: it.validade ? new Date(`${it.validade}T12:00:00-03:00`) : null,
     })),
   });
 }
@@ -413,7 +416,13 @@ export interface LinhaRecebimento {
   qtyRecebida: number;
   avaria?: number;
   note?: string;
+  /** Lote e validade (AAAA-MM-DD) conferidos na chegada. D67. */
+  lote?: string;
+  validade?: string | null;
 }
+
+const dataLote = (v?: string | null) =>
+  v && /^\d{4}-\d{2}-\d{2}$/.test(v) ? new Date(`${v}T12:00:00-03:00`) : null;
 
 /**
  * Registra a chegada física (total ou parcial). Não mexe em estoque nem em
@@ -446,12 +455,45 @@ export async function registrarRecebimento(
     if ((l.avaria ?? 0) < 0 || (l.avaria ?? 0) > l.qtyRecebida)
       return { ok: false, error: "Avaria não pode passar do recebido." };
   }
+  const cfg = await getPurchaseSettings(org);
   await orgTx(org, async (tx) => {
-    for (const l of clean)
+    // Entrada ANTECIPADA (D67): o que chegou vai para o estoque BLOQUEADO —
+    // conta no saldo, não é vendável. Refazer o recebimento ajusta a diferença.
+    const bloqueado = cfg.entradaAntecipada ? await localBloqueadoTx(tx, org) : null;
+    for (const l of clean) {
+      const lote = (l.lote ?? l.it.lote ?? "").trim().slice(0, 60);
+      const validade = l.validade !== undefined ? dataLote(l.validade) : l.it.validade;
+      let qtyBloqueada = l.it.qtyBloqueada;
+      if (bloqueado && l.it.productId) {
+        const alvo = Math.max(0, Math.round(l.qtyRecebida - (l.avaria ?? 0)));
+        const diff = alvo - l.it.qtyBloqueada;
+        if (diff !== 0)
+          await applyStockMovement(tx, {
+            organizationId: org,
+            productId: l.it.productId,
+            delta: diff,
+            reason: diff > 0 ? "recebimento" : "ajuste_saida",
+            refType: "invoice_bloqueado",
+            refId: doc.id,
+            actor,
+            locationId: bloqueado,
+            note: `NF ${doc.numero} · em conferência`.slice(0, 120),
+            lote: lote ? { codigo: lote, validade } : undefined,
+          });
+        qtyBloqueada = alvo;
+      }
       await tx.importedInvoiceItem.update({
         where: { id: l.itemId },
-        data: { qtyReceived: l.qtyRecebida, avaria: l.avaria ?? 0, note: (l.note ?? "").slice(0, 200) },
+        data: {
+          qtyReceived: l.qtyRecebida,
+          avaria: l.avaria ?? 0,
+          note: (l.note ?? "").slice(0, 200),
+          lote,
+          validade,
+          qtyBloqueada,
+        },
       });
+    }
     const seq = await tx.receipt.count({ where: { organizationId: org } });
     await tx.receipt.create({
       data: {
@@ -607,21 +649,43 @@ export async function concluirConferencia(
           where: { id: it.productId, organizationId: org },
           select: { stock: true, cost: true },
         });
-        await applyStockMovement(tx, {
-          organizationId: org,
-          productId: it.productId,
-          delta: qtd,
-          reason: "recebimento",
-          refType: "invoice",
-          refId: doc.id,
-          actor,
-          locationId,
-          note: `NF ${doc.numero} · ${doc.emitNome}`.slice(0, 120),
-        });
+        const lote = it.lote ? { codigo: it.lote, validade: it.validade } : undefined;
+        const nota = `NF ${doc.numero} · ${doc.emitNome}`.slice(0, 120);
+        // Já estava no estoque BLOQUEADO (entrada antecipada)? Libera de lá
+        // para o local de venda; o que passar disso entra; o que sobrar no
+        // bloqueado (ex.: avaria achada na conferência) sai.
+        const bloq = it.qtyBloqueada;
+        if (bloq > 0) {
+          const localBloq = await localBloqueadoTx(tx, org);
+          const libera = Math.min(bloq, qtd);
+          if (libera > 0) {
+            await applyStockMovement(tx, { organizationId: org, productId: it.productId, delta: -libera, reason: "transferencia", refType: "invoice", refId: doc.id, actor, locationId: localBloq, note: `${nota} · liberado` });
+            await applyStockMovement(tx, { organizationId: org, productId: it.productId, delta: libera, reason: "transferencia", refType: "invoice", refId: doc.id, actor, locationId, note: `${nota} · liberado`, lote });
+          }
+          if (bloq > qtd)
+            await applyStockMovement(tx, { organizationId: org, productId: it.productId, delta: -(bloq - qtd), reason: "ajuste_saida", refType: "invoice", refId: doc.id, actor, locationId: localBloq, note: `${nota} · não aprovado na conferência` });
+          if (qtd > bloq)
+            await applyStockMovement(tx, { organizationId: org, productId: it.productId, delta: qtd - bloq, reason: "recebimento", refType: "invoice", refId: doc.id, actor, locationId, note: nota, lote });
+          await tx.importedInvoiceItem.update({ where: { id: it.id }, data: { qtyBloqueada: 0 } });
+        } else {
+          await applyStockMovement(tx, {
+            organizationId: org,
+            productId: it.productId,
+            delta: qtd,
+            reason: "recebimento",
+            refType: "invoice",
+            refId: doc.id,
+            actor,
+            locationId,
+            note: nota,
+            lote,
+          });
+        }
         if (prod)
           await tx.product.update({
             where: { id: it.productId },
-            data: { cost: custoMedio(prod.stock, money(prod.cost), qtd, Number(it.unitCost)) },
+            // O saldo bloqueado já estava no total: não pesa duas vezes no custo.
+            data: { cost: custoMedio(prod.stock - bloq, money(prod.cost), qtd, Number(it.unitCost)) },
           });
         entradas++;
         // Saldo do pedido: abate no item correspondente.
@@ -702,12 +766,38 @@ export async function concluirConferencia(
 export async function descartarDocumento(
   org: string,
   invoiceId: string,
+  actor: Actor = { id: "", name: "Sistema" },
 ): Promise<{ ok: boolean; error?: string }> {
-  const r = await prisma.importedInvoice.updateMany({
-    where: { id: invoiceId, organizationId: org, etapa: { in: ["faturado", "recebido"] } },
-    data: { etapa: "descartado" },
+  let ok = false;
+  await orgTx(org, async (tx) => {
+    const r = await tx.importedInvoice.updateMany({
+      where: { id: invoiceId, organizationId: org, etapa: { in: ["faturado", "recebido"] } },
+      data: { etapa: "descartado" },
+    });
+    if (!r.count) return;
+    ok = true;
+    // Mercadoria que estava no estoque BLOQUEADO volta ao fornecedor (D67).
+    const bloqueados = await tx.importedInvoiceItem.findMany({
+      where: { invoiceId, organizationId: org, qtyBloqueada: { gt: 0 }, productId: { not: null } },
+    });
+    if (!bloqueados.length) return;
+    const localBloq = await localBloqueadoTx(tx, org);
+    for (const it of bloqueados) {
+      await applyStockMovement(tx, {
+        organizationId: org,
+        productId: it.productId!,
+        delta: -it.qtyBloqueada,
+        reason: "devolucao_fornecedor",
+        refType: "invoice",
+        refId: invoiceId,
+        actor,
+        locationId: localBloq,
+        note: "Documento descartado — mercadoria em conferência devolvida",
+      });
+      await tx.importedInvoiceItem.update({ where: { id: it.id }, data: { qtyBloqueada: 0 } });
+    }
   });
-  return r.count ? { ok: true } : { ok: false, error: "Documento não pode ser descartado (já conferido ou inexistente)." };
+  return ok ? { ok: true } : { ok: false, error: "Documento não pode ser descartado (já conferido ou inexistente)." };
 }
 
 // ---------------------------------------------------------------------------
@@ -908,6 +998,9 @@ export async function getDocumentoDetalhe(org: string, id: string) {
       productName: i.productId ? (nomeProduto.get(i.productId) ?? "") : "",
       qtyReceived: Number(i.qtyReceived),
       avaria: Number(i.avaria),
+      lote: i.lote,
+      validade: i.validade ? i.validade.toISOString().slice(0, 10) : "",
+      qtyBloqueada: i.qtyBloqueada,
     })),
     titulos: titulos.map((t) => ({
       id: t.id,

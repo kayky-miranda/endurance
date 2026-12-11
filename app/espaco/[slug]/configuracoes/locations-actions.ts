@@ -112,9 +112,12 @@ export async function setUserLocationAction(
   if (locationId) {
     const loc = await prisma.location.findFirst({
       where: { id: locationId, organizationId: s.org, active: true },
-      select: { id: true },
+      select: { id: true, bloqueado: true },
     });
     if (!loc) return { ok: false, error: "Local inválido." };
+    // Ninguém opera no estoque BLOQUEADO (D67) — o PDV venderia dele.
+    if (loc.bloqueado)
+      return { ok: false, error: "O estoque em conferência não pode ser local de operação." };
   }
 
   await prisma.user.update({ where: { id: userId }, data: { locationId } });

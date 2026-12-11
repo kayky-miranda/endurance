@@ -173,6 +173,8 @@ export interface PoliticaInput {
   bloquearDivergenciaQtd: boolean;
   bloquearDivergenciaValor: boolean;
   cienciaAutomatica: boolean;
+  /** Entrada fiscal antes da conferência física, no estoque bloqueado (D67). */
+  entradaAntecipada?: boolean;
 }
 
 export async function salvarPolitica(org: string, p: PoliticaInput) {
@@ -186,6 +188,7 @@ export async function salvarPolitica(org: string, p: PoliticaInput) {
     bloquearDivergenciaQtd: Boolean(p.bloquearDivergenciaQtd),
     bloquearDivergenciaValor: Boolean(p.bloquearDivergenciaValor),
     cienciaAutomatica: Boolean(p.cienciaAutomatica),
+    entradaAntecipada: Boolean(p.entradaAntecipada),
   };
   await prisma.purchaseSettings.upsert({
     where: { organizationId: org },

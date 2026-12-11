@@ -369,6 +369,52 @@ try {
     const grande = await anx.anexar(A.org, { entidade: "requisicao", entidadeId: d1!.id, nome: "g.pdf", mime: "application/pdf", dados: Buffer.alloc(11 * 1024 * 1024) }, "x");
     check(!grande.ok, "acima de 10 MB recusado");
 
+    secao("10d. Lotes, validade e estoque bloqueado (entrada antecipada)");
+    const ledger = await import("../lib/endurance/stock-ledger.ts");
+    const { resolveUserLocation } = await import("../lib/endurance/locations.ts");
+    const { orgTx: tx } = await import("../lib/db.ts");
+    await db.purchaseSettings.update({ where: { organizationId: A.org }, data: { entradaAntecipada: true, bloquearDivergenciaValor: false } });
+    const rem = await db.product.create({ data: { organizationId: A.org, name: "Remédio X", price: "20", cost: "8", stock: 0 } });
+    await db.productSupplier.create({ data: { organizationId: A.org, productId: rem.id, supplierId: forn.id, supplierSku: "REMX", unitCost: 8 } });
+    const xmlLote = xmlNota({ chave: chaveNova(FORN), cnpj: FORN, nome: "Elétrica Fornecedora", itens: [{ cProd: "REMX", nome: "REMEDIO X", qtd: 6, unit: 8 }] })
+      .replace("<NCM>85444900</NCM>", "<NCM>30049099</NCM><rastro><nLote>L-777</nLote><qLote>6</qLote><dFab>2026-11-01</dFab><dVal>2026-12-25</dVal></rastro>");
+    const rl = await docs.registrarDocumento(A.org, { origem: "xml", xml: xmlLote });
+    const itL = await db.importedInvoiceItem.findFirst({ where: { invoiceId: rl.ok ? rl.id : "" } });
+    check(itL?.lote === "L-777" && itL.validade?.toISOString().startsWith("2026-12-25"), "lote e validade lidos do <rastro> da nota");
+    await docs.registrarRecebimento(A.org, rl.ok ? rl.id : "", [{ itemId: itL!.id, qtyRecebida: 6 }], ator);
+    const locBloq = await db.location.findFirst({ where: { organizationId: A.org, bloqueado: true } });
+    const localVenda = await resolveUserLocation(A.org, A.comprador.id);
+    const noBloq = await db.productStock.findUnique({ where: { productId_locationId: { productId: rem.id, locationId: locBloq!.id } } });
+    const naVenda = await db.productStock.findUnique({ where: { productId_locationId: { productId: rem.id, locationId: localVenda } } });
+    check(noBloq?.qty === 6 && (naVenda?.qty ?? 0) === 0, "recebido entra no estoque BLOQUEADO, não no de venda", `${noBloq?.qty}/${naVenda?.qty ?? 0}`);
+    check(localVenda !== locBloq!.id, "operador nunca opera no local bloqueado");
+    const tr = await ledger.transferStock(A.org, { productId: rem.id, fromLocationId: locBloq!.id, toLocationId: localVenda, quantity: 6, actor: { id: A.dono.id, name: "Dono" } });
+    check(!tr.ok, "transferir manualmente do bloqueado é recusado", tr.error);
+    const kl = await docs.concluirConferencia(A.org, rl.ok ? rl.id : "", ator);
+    const depoisBloq = await db.productStock.findUnique({ where: { productId_locationId: { productId: rem.id, locationId: locBloq!.id } } });
+    const depoisVenda = await db.productStock.findUnique({ where: { productId_locationId: { productId: rem.id, locationId: localVenda } } });
+    check(kl.ok && depoisBloq?.qty === 0 && depoisVenda?.qty === 6, "conclusão libera: 0 bloqueado, 6 vendáveis", `${depoisBloq?.qty}/${depoisVenda?.qty}`);
+    check((await db.product.findUnique({ where: { id: rem.id } }))?.stock === 6, "total do produto não dobrou (6)");
+    const loteV = await db.productLot.findUnique({ where: { productId_locationId_lote: { productId: rem.id, locationId: localVenda, lote: "L-777" } } });
+    check(loteV?.qty === 6, "lote L-777 com 6 no local de venda");
+    // FEFO: outro lote, que vence ANTES, entra; a saída consome ele primeiro.
+    await tx(A.org, (t) => ledger.applyStockMovement(t, { organizationId: A.org, productId: rem.id, delta: 4, reason: "ajuste_entrada", locationId: localVenda, lote: { codigo: "L-001", validade: new Date("2026-12-15T12:00:00-03:00") } }));
+    await tx(A.org, (t) => ledger.applyStockMovement(t, { organizationId: A.org, productId: rem.id, delta: -5, reason: "venda", locationId: localVenda }));
+    const l001 = await db.productLot.findUnique({ where: { productId_locationId_lote: { productId: rem.id, locationId: localVenda, lote: "L-001" } } });
+    const l777 = await db.productLot.findUnique({ where: { productId_locationId_lote: { productId: rem.id, locationId: localVenda, lote: "L-777" } } });
+    check(l001?.qty === 0 && l777?.qty === 5, "venda de 5 consome primeiro o lote que vence antes (FEFO)", `L-001=${l001?.qty} L-777=${l777?.qty}`);
+    const vencendo = await ledger.lotesVencendo(A.org, 30);
+    check(vencendo.some((v) => v.lote === "L-777" && v.qty === 5) && !vencendo.some((v) => v.lote === "L-001"), "painel de validade próxima mostra só lote com saldo");
+    // Descartar documento com mercadoria no bloqueado devolve a quarentena.
+    const rd = await docs.registrarDocumento(A.org, { origem: "xml", xml: xmlNota({ chave: chaveNova(FORN), cnpj: FORN, nome: "Elétrica Fornecedora", itens: [{ cProd: "REMX", nome: "REMEDIO X", qtd: 3, unit: 8 }] }) });
+    const itD = await db.importedInvoiceItem.findFirst({ where: { invoiceId: rd.ok ? rd.id : "" } });
+    await docs.registrarRecebimento(A.org, rd.ok ? rd.id : "", [{ itemId: itD!.id, qtyRecebida: 3 }], ator);
+    const antesDesc = (await db.productStock.findUnique({ where: { productId_locationId: { productId: rem.id, locationId: locBloq!.id } } }))?.qty;
+    await docs.descartarDocumento(A.org, rd.ok ? rd.id : "", { id: A.dono.id, name: "Dono" });
+    const depoisDesc = (await db.productStock.findUnique({ where: { productId_locationId: { productId: rem.id, locationId: locBloq!.id } } }))?.qty;
+    check(antesDesc === 3 && depoisDesc === 0, "descartar devolve o que estava em conferência", `${antesDesc} → ${depoisDesc}`);
+    await db.purchaseSettings.update({ where: { organizationId: A.org }, data: { entradaAntecipada: false } });
+
     secao("10b. Reposição: estoque mínimo e compra em um clique");
     const { getReplenishment, gerarComprasDaReposicao } = await import("../lib/endurance/replenishment.ts");
     const fita = await db.product.create({ data: { organizationId: A.org, name: "Fita isolante", price: "8", cost: "3", stock: 0, minStock: 20 } });
