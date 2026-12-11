@@ -1034,3 +1034,15 @@ aprovação de pedido configurável; página do fornecedor com desempenho. Quatr
 defeitos do fluxo antigo corrigidos (estoque fora do local, título em dobro,
 custo, pedido sem aprovação). `verificar-compras.mts` 83/83 no staging (com
 2.000 notas no quadro em 48 ms); E2E `compras-kanban.spec.ts`.
+
+### 11/12 · Continuação autônoma: RLS (B7), segurança S1/S4, reposição → compra ✅ (local)
+- **RLS (D66):** escopo da empresa pelo JWT do request; o escopo do
+  getSession não chegava a quem chamava — com `DB_RLS=on` o app inteiro leria
+  vazio. Suíte E2E inteira com `DB_RLS=on`: 18/18.
+- **S1:** bloqueio de senha por e-mail no Upstash (antes, memória por
+  instância). **S4:** `scripts/db-guard.mjs` na frente de db:push/migrate/
+  deploy/studio — recusa o banco de produção.
+- **Reposição:** passa a respeitar `Product.minStock` (existia e era
+  ignorado) e indica o fornecedor preferido; "Gerar pedidos de compra" cria um
+  pedido por fornecedor (pela política de aprovação) e uma solicitação com o
+  que não tem fornecedor. `verificar-compras.mts` 89/89.

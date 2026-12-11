@@ -213,3 +213,17 @@ export async function salvarAprovadorAction(userId: string, aprovador: boolean, 
   if (r.ok) await logActivity(gate.session, "purchase.settings", `${aprovador ? "Definiu" : "Removeu"} aprovador de compras`, userId);
   return r;
 }
+
+/** Reposição → pedidos por fornecedor + solicitação do que não tem fornecedor. */
+export async function gerarComprasReposicaoAction(linhas: { productId: string; qty: number }[]) {
+  const gate = await requirePermission("purchasing.manage");
+  if (!gate.ok) return gate;
+  const s = gate.session;
+  const { gerarComprasDaReposicao } = await import("@/lib/endurance/replenishment");
+  const r = await gerarComprasDaReposicao(s.org, linhas, { id: s.sub, name: s.name });
+  if (r.ok) {
+    await logActivity(s, "purchase.from_replenishment", `Gerou ${r.pedidos.length} pedido(s)${r.solicitacao ? " e 1 solicitação" : ""} pela reposição de estoque`);
+    rev(s.slug);
+  }
+  return r;
+}

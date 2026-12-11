@@ -337,6 +337,23 @@ try {
     check(qq.find((c) => c.id === "conferido")!.cartoes.every((c) => /Elétrica/.test(c.titulo)), "pesquisa filtra por fornecedor");
     const perf = await getDesempenhoFornecedor(A.org, forn.id);
     check(Boolean(perf) && perf!.indicadores.volumeComprado > 0 && perf!.precos.some((p) => p.name.includes("DISJUNTOR")), "fornecedor: volume, histórico de preços", JSON.stringify(perf?.indicadores));
+
+    secao("10b. Reposição: estoque mínimo e compra em um clique");
+    const { getReplenishment, gerarComprasDaReposicao } = await import("../lib/endurance/replenishment.ts");
+    const fita = await db.product.create({ data: { organizationId: A.org, name: "Fita isolante", price: "8", cost: "3", stock: 0, minStock: 20 } });
+    await db.productSupplier.create({ data: { organizationId: A.org, productId: fita.id, supplierId: forn.id, supplierSku: "FITA", unitCost: 2.5 } });
+    const tomada = await db.product.create({ data: { organizationId: A.org, name: "Tomada 10A", price: "12", cost: "5", stock: 0, minStock: 30 } });
+    await db.product.update({ where: { id: fita.id }, data: { stock: 5 } });
+    const rp = await getReplenishment(A.org);
+    const rf = rp.items.find((x) => x.id === fita.id);
+    check(rf?.suggestedQty === 15 && rf.level === "critico", "abaixo do mínimo (5 de 20) sem venda recente: sugere 15, crítico", JSON.stringify(rf && { q: rf.suggestedQty, l: rf.level }));
+    check(rf?.supplierId === forn.id && rf.unitCost === 2.5, "fornecedor preferido e custo do vínculo");
+    const ger = await gerarComprasDaReposicao(A.org, [{ productId: fita.id, qty: 300 }, { productId: tomada.id, qty: 30 }], { id: A.comprador.id, name: "Comprador" });
+    check(ger.ok && ger.pedidos.length === 1 && ger.pedidos[0].total === 750, "1 pedido para o fornecedor (300 × 2,50)", JSON.stringify(ger.pedidos));
+    check(ger.pedidos[0]?.estado === "pendente", "pedido gerado passa pela aprovação (R$ 750 > automático)");
+    check(Boolean(ger.solicitacao) && ger.solicitacao!.itens === 1, "produto sem fornecedor vira solicitação");
+    const pg = await db.purchaseOrder.findUnique({ where: { id: ger.pedidos[0].id } });
+    check(pg?.status === "aguardando_aprovacao" && pg.sentAt === null, "nada é enviado ao fornecedor sozinho");
   });
 
   // ------------------------------------------------------------------------
