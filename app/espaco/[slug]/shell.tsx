@@ -212,7 +212,7 @@ export default function Shell({
     pathname.startsWith(`${base}/documento/`)
   ) {
     return (
-      <div className={dark ? "dark" : ""}>
+      <div className={dark ? "dark [color-scheme:dark]" : "[color-scheme:light]"}>
         <div className="min-h-screen bg-slate-100 px-4 py-8 dark:bg-ink-950 print:bg-white print:p-0">
           {children}
         </div>
@@ -223,7 +223,7 @@ export default function Shell({
   // PDV opera em TELA CHEIA: sem sidebar/topbar, ocupando todo o viewport.
   if (pathname === `${base}/m/pdv`) {
     return (
-      <div className={dark ? "dark" : ""}>
+      <div className={dark ? "dark [color-scheme:dark]" : "[color-scheme:light]"}>
         <div className="flex h-screen flex-col bg-slate-100 text-slate-800 dark:bg-ink-950 dark:text-slate-100">
           <header className="flex h-14 shrink-0 items-center gap-3 border-b border-slate-200 bg-white px-4 dark:border-ink-800 dark:bg-ink-900">
             <Link
@@ -355,7 +355,7 @@ export default function Shell({
       : pathname === href || pathname.startsWith(`${href}/`);
 
   return (
-    <div className={dark ? "dark" : ""}>
+    <div className={dark ? "dark [color-scheme:dark]" : "[color-scheme:light]"}>
       <div className="min-h-screen bg-slate-100 text-slate-800 dark:bg-ink-950 dark:text-slate-100">
         {/* overlay mobile */}
         {open && (

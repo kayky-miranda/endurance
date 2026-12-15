@@ -1780,3 +1780,27 @@ O custo médio na liberação não conta duas vezes o saldo bloqueado.
 venda, transferência recusada, liberação, FEFO, painel, descarte); unitários
 de FEFO e entrada com lote; `check-estoque`, `check-conferencia`,
 `verificar-pdv` sem falhas.
+
+## D68 · Entrega em partes: nota × recebimento pelo pedido, por quantidade
+
+**Defeitos (reproduzidos no staging antes do conserto).** Pedido entregue em
+duas notas gerava título só da primeira. Mercadoria recebida pelo pedido
+entrava de novo no estoque quando a nota era conferida.
+
+**Regra.** `entradasDoPedido` soma, por produto, o que entrou, o que as notas
+já cobraram e o que foi recebido SEM nota. Se há saldo sem nota, a conclusão
+não adivinha: pergunta se a nota é da mesma carga (não lança nada, consome o
+saldo) ou de outra entrega (lança estoque e títulos). A trava é uma linha do
+pedido (`FOR UPDATE`): duas notas não consomem a mesma carga. No recebimento
+pelo pedido, `unidadesACobrar` deixa de fora o que uma nota já cobrou.
+Pedido já recebido, mas ainda sem nota, pode ser vinculado.
+
+**Armadilha.** SQL cru sem `T("Tabela")` lê o schema `public`, onde existe uma
+tabela homônima VAZIA: não dá erro, só devolve zero linhas (e não trava nada).
+
+**Também:** pedido em rascunho ou reprovado é ajustável (aprovação antiga cai
+na mesma transação), título travado tem botão de liberar, CT-e vira frete a
+pagar, e XML de DF-e que falhou no download é tentado de novo.
+
+**Limitação:** na "mesma carga" o título é o do recebimento (preço do pedido,
+vencimento pelo prazo do fornecedor); as duplicatas da nota não o substituem.

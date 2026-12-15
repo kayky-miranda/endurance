@@ -1065,3 +1065,9 @@ custo, pedido sem aprovação). `verificar-compras.mts` 83/83 no staging (com
   `20261211120000_compras_campos_pedido`, `20261211150000_anexos_compras`,
   `20261211180000_lotes_estoque_bloqueado` (além de
   `20261209180000_auditoria_pdv` e `20261210120000_compras_dfe`).
+
+### 15/12 · Revisão de compras antes de publicar (local, sem migração nova)
+- D68: títulos e estoque corretos em pedidos entregues em partes.
+- Telas: ajustar pedido, reenviar para aprovação, liberar pagamento, frete do CT-e.
+- Botão do assistente cobria o "Confirmar" das gavetas; campos ficavam
+  escuros no tema claro (`color-scheme` agora segue o tema no shell).

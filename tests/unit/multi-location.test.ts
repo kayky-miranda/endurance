@@ -105,7 +105,7 @@ describe("applyStockMovement — escrituração por local", () => {
       { id: "lote-vence-depois", qty: 10 },
     ] as never);
     await applyStockMovement(tx, { organizationId: ORG, productId: "p1", delta: -5, reason: "venda", locationId: LOJA_A });
-    const ordem = prisma.productLot.findMany.mock.calls[0][0].orderBy;
+    const ordem = (prisma.productLot.findMany.mock.calls as unknown as [{ orderBy: unknown[] }][])[0][0].orderBy;
     expect(ordem[0]).toEqual({ validade: { sort: "asc", nulls: "last" } });
     expect(prisma.productLot.update.mock.calls.map((c) => [c[0].where.id, c[0].data.qty])).toEqual([
       ["lote-vence-antes", { decrement: 3 }],

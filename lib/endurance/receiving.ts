@@ -1,5 +1,6 @@
 import "server-only";
-import { custoMedio } from "./purchase-rules";
+import { custoMedio, unidadesACobrar } from "./purchase-rules";
+import { entradasDoPedido } from "./purchase-docs";
 import { inicioDoMesReal } from "./scheduling";
 import { prisma, orgTx } from "@/lib/db";
 import { resolveUserLocation } from "./locations";
@@ -234,6 +235,8 @@ export async function receiveOrder(
   for (let tentativa = 0; ; tentativa++) {
     try {
       result = await orgTx(org, async (tx) => {
+        // Antes de gravar este recebimento: o que já entrou e o que já foi cobrado.
+        const { entrou, faturado } = await entradasDoPedido(tx, org, orderId);
         const seq = await tx.receipt.count({ where: { organizationId: org } });
         const number = `RC-${String(seq + 1).padStart(5, "0")}`;
 
@@ -277,7 +280,11 @@ export async function receiveOrder(
           });
           // Só entra no estoque + financeiro o que passou na qualidade.
           if (l.qualityOk) {
-            payable += l.qty * money(l.item.unitCost);
+            const pid = l.item.productId;
+            const antes = pid ? (entrou.get(pid) ?? 0) : 0;
+            const cobrar = pid ? unidadesACobrar(antes, l.qty, faturado.get(pid) ?? 0) : l.qty;
+            if (pid) entrou.set(pid, antes + l.qty);
+            payable += cobrar * money(l.item.unitCost);
             if (l.item.productId) {
               // Custo médio ponderado (D65): antes o recebimento não mexia no
               // custo, e a margem do produto ficava com o preço antigo.
@@ -330,12 +337,7 @@ export async function receiveOrder(
 
         // Conta a pagar pelo valor efetivamente recebido (qualidade aprovada).
         payable = round2(payable);
-        // A nota deste pedido já gerou os títulos na conferência (D65)? Então
-        // o recebimento não gera outro — seria pagar a mesma compra duas vezes.
-        const notaComTitulo = await tx.importedInvoice.count({
-          where: { organizationId: org, orderId, appliedPayable: true },
-        });
-        if (notaComTitulo > 0) payable = 0;
+        // O que uma nota do pedido já cobrou ficou de fora (unidadesACobrar).
         if (payable > 0) {
           const due = new Date(Date.now() + dueDays * 86400000);
           await tx.financialEntry.create({

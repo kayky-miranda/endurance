@@ -30,6 +30,7 @@ export default async function NotaPage({
         doc={doc}
         podeGerenciar={pode("purchasing.manage")}
         podeManifestar={pode("fiscal.manage")}
+        podeAprovar={pode("purchasing.approve")}
         podeCadastrarFornecedor={pode("suppliers.manage")}
       />
       <Anexos

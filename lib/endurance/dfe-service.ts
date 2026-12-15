@@ -197,6 +197,29 @@ export async function sincronizarDfe(
       if (lista.itens.length < 100) break;
     }
 
+    // ---- XML que faltou ----
+    // A versão avança mesmo quando o download falha, e a nota não volta na
+    // lista: sem esta retentativa ela ficava só no resumo para sempre.
+    if (!erro) {
+      const faltando = await prisma.importedInvoice.findMany({
+        where: { organizationId: org, origem: "dfe", modelo: "55", completa: false, situacao: "autorizada", etapa: "faturado" },
+        orderBy: { updatedAt: "asc" },
+        take: 20,
+        select: { id: true, chave: true },
+      });
+      for (const f of faltando) {
+        const x = await disp.dfe.baixarXml("nfe", f.chave);
+        if (x.ok) {
+          const reg = await registrarDocumento(org, { origem: "dfe", xml: x.xml });
+          if (reg.ok && reg.enriquecido) r.atualizados++;
+        } else {
+          // Vai para o fim da fila (updatedAt), para não travar as outras.
+          await prisma.importedInvoice.update({ where: { id: f.id }, data: { completa: false } });
+          if (x.transitorio) break;
+        }
+      }
+    }
+
     // ---- CT-e (frete) ----
     if (!erro)
       for (let pagina = 0; pagina < MAX_PAGINAS; pagina++) {

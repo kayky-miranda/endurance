@@ -272,7 +272,9 @@ export default function AssistantWidget({ userName }: { userName?: string }) {
   return (
     <div
       ref={boxRef}
-      className={`fixed z-50 ${pos ? "" : "bottom-5 right-5"}`}
+      // Fechado, fica ABAIXO de gavetas e janelas (z-30+): no mesmo nível ele
+      // cobria o botão principal do rodapé ("Confirmar" do pedido, por exemplo).
+      className={`fixed ${open ? "z-50" : "z-[25]"} ${pos ? "" : "bottom-5 right-5"}`}
       style={pos ? { left: pos.x, top: pos.y } : undefined}
     >
       {!open && (

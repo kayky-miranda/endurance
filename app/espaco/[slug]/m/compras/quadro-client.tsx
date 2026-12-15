@@ -25,6 +25,7 @@ import type { Cartao, Coluna } from "@/lib/endurance/purchasing-board";
 import {
   decidirPedidoAction,
   importarXmlEntradaAction,
+  reenviarAprovacaoAction,
   sincronizarDfeAction,
 } from "../compras-actions";
 
@@ -237,7 +238,7 @@ export default function QuadroCompras(p: Props) {
                   <p className="px-2 py-6 text-center text-xs text-slate-400">Nada nesta etapa.</p>
                 )}
                 {c.cartoes.map((k) => (
-                  <CartaoView key={k.id} k={k} coluna={c.id} podeAprovar={p.podeAprovar} onMsg={setMsg} />
+                  <CartaoView key={k.id} k={k} coluna={c.id} podeAprovar={p.podeAprovar} podeGerenciar={p.podeGerenciar} onMsg={setMsg} />
                 ))}
                 {c.total > c.cartoes.length && (
                   <Link href={url("tabela")} className="px-2 py-1 text-center text-xs text-brand-600 underline">
@@ -300,11 +301,13 @@ function CartaoView({
   k,
   coluna,
   podeAprovar,
+  podeGerenciar,
   onMsg,
 }: {
   k: Cartao;
   coluna: string;
   podeAprovar: boolean;
+  podeGerenciar: boolean;
   onMsg: (m: { tom: "ok" | "erro"; texto: string }) => void;
 }) {
   const router = useRouter();
@@ -346,6 +349,28 @@ function CartaoView({
             <span key={i} className={`rounded px-1.5 py-0.5 text-[10px] font-medium ${TOM[a.tom]}`}>{a.texto}</span>
           ))}
         </div>
+      )}
+      {k.tipo === "pedido" && (k.status === "aberto" || k.status === "reprovado") && podeGerenciar && (
+        <Link href={k.href.replace(/\/pedidos_compra\?pedido=/, "/compras/pedido/")} className="mr-3 mt-2 inline-flex items-center gap-1 text-[11px] font-medium text-brand-600 hover:underline">
+          Ajustar pedido
+        </Link>
+      )}
+      {k.reenviar && podeGerenciar && (
+        <button
+          type="button"
+          disabled={busy}
+          onClick={async () => {
+            setBusy(true);
+            const r = await reenviarAprovacaoAction(k.id);
+            setBusy(false);
+            if (!r.ok) return onMsg({ tom: "erro", texto: r.error });
+            onMsg({ tom: "ok", texto: `${k.numero}: enviado para aprovação.` });
+            router.refresh();
+          }}
+          className="mt-2 inline-flex items-center gap-1 text-[11px] font-medium text-brand-600 hover:underline disabled:opacity-50"
+        >
+          <RefreshCw className="h-3 w-3" /> Enviar para aprovação
+        </button>
       )}
       {coluna === "aprovacao" && podeAprovar && (
         <div className="mt-2 flex gap-1.5 border-t border-slate-100 pt-2 dark:border-ink-800">

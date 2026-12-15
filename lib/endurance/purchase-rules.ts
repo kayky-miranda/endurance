@@ -384,6 +384,16 @@ export function sugerirPedido(
 // ---------------------------------------------------------------------------
 
 /**
+ * Unidades que ESTE recebimento ainda precisa cobrar, quando uma nota do mesmo
+ * pedido já gerou título por `faturado` unidades (nota lançada só no
+ * financeiro, ou item avariado que o fornecedor repõe). O que a nota já cobrou
+ * e ainda não tinha entrado não é cobrado outra vez.
+ */
+export function unidadesACobrar(entrouAntes: number, qtd: number, faturado: number): number {
+  return Math.max(0, entrouAntes + qtd - faturado) - Math.max(0, entrouAntes - faturado);
+}
+
+/**
  * Custo médio ponderado depois de uma entrada. Estoque anterior negativo ou
  * zero não pesa (o custo passa a ser o da entrada).
  */

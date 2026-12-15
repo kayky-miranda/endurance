@@ -3,6 +3,7 @@ import {
   aprovadorCobre,
   conferir,
   custoMedio,
+  unidadesACobrar,
   estadoAprovacao,
   lerDuplicatas,
   lerItens,
@@ -164,5 +165,18 @@ describe("custo médio", () => {
   it("sem saldo anterior vale o custo da entrada", () => {
     expect(custoMedio(0, 8, 5, 10)).toBe(10);
     expect(custoMedio(-3, 8, 5, 10)).toBe(10);
+  });
+});
+
+describe("unidadesACobrar", () => {
+  it.each([
+    [0, 10, 0, 10], // sem nota: cobra tudo
+    [5, 5, 5, 5], // nota de 5 já entrou; as outras 5 são novas
+    [0, 10, 10, 0], // nota lançada só no financeiro
+    [8, 2, 10, 0], // reposição de 2 avariadas já cobradas
+    [5, 10, 10, 5], // parte coberta, parte nova
+    [12, 3, 10, 3],
+  ])("entrou %i, recebe %i, faturado %i → cobra %i", (a, q, f, r) => {
+    expect(unidadesACobrar(a, q, f)).toBe(r);
   });
 });

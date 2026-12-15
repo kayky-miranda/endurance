@@ -2,6 +2,7 @@ import "server-only";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { money } from "./money";
+import { getPurchaseSettings } from "./purchase-docs";
 
 // ---------------------------------------------------------------------------
 // Quadro de compras (Kanban, D65). Seis colunas, cada uma vinda de onde o dado
@@ -34,6 +35,8 @@ export interface Cartao {
   responsavel: string;
   status: string;
   alertas: { tom: "erro" | "aviso" | "info"; texto: string }[];
+  /** Pedido reprovado ou devolvido: precisa voltar para a aprovação. */
+  reenviar?: boolean;
   href: string;
 }
 
@@ -118,7 +121,8 @@ export async function getQuadroCompras(org: string, f: FiltrosQuadro = {}, slug 
   } as const;
   const incluiNota = { _count: { select: { items: true } } } as const;
 
-  const wPed = basePed(["aberto", "enviado", "confirmado", "parcial"]);
+  const cfg = await getPurchaseSettings(org);
+  const wPed = basePed(["aberto", "reprovado", "enviado", "confirmado", "parcial"]);
   const wApr = basePed(["aguardando_aprovacao"]);
   const wFat = baseNota("faturado");
   const wRec = baseNota("recebido");
@@ -155,6 +159,11 @@ export async function getQuadroCompras(org: string, f: FiltrosQuadro = {}, slug 
       alertas.push({ tom: "erro", texto: "Entrega atrasada" });
     if (o.status === "parcial") alertas.push({ tom: "aviso", texto: "Recebido em parte — saldo pendente" });
     if (o.status === "aguardando_aprovacao") alertas.push({ tom: "info", texto: "Aguardando aprovação" });
+    const reenviar =
+      o.status === "reprovado" ||
+      (o.status === "aberto" && cfg.exigeAprovacao && !o.approvedAt && money(o.total) > cfg.autoAprovarAte);
+    if (o.status === "reprovado") alertas.push({ tom: "erro", texto: "Reprovado" });
+    else if (reenviar) alertas.push({ tom: "aviso", texto: "Precisa de aprovação" });
     return {
       id: o.id,
       tipo: "pedido",
@@ -169,6 +178,7 @@ export async function getQuadroCompras(org: string, f: FiltrosQuadro = {}, slug 
       responsavel: "",
       status: o.status,
       alertas,
+      reenviar,
       href: `${base}/pedidos_compra?pedido=${o.id}`,
     };
   };

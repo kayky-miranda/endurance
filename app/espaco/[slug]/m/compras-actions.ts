@@ -4,12 +4,14 @@ import { revalidatePath } from "next/cache";
 import { requirePermission, requirePermissionVerified } from "@/lib/auth";
 import { isFullAccess } from "@/lib/endurance/permissions";
 import { checkPlanFeature } from "@/lib/endurance/plan-limits";
+import { prisma } from "@/lib/db";
 import { logActivity } from "@/lib/endurance/activity-log";
 import {
   cadastrarFornecedorDaNota,
   concluirConferencia,
   conferirDocumento,
   descartarDocumento,
+  liberarPagamento,
   mapearItem,
   registrarDocumento,
   registrarRecebimento,
@@ -19,6 +21,8 @@ import {
 import { manifestarDocumento, resolverDfe, sincronizarDfe } from "@/lib/endurance/dfe-service";
 import type { TipoManifestacao } from "@/lib/endurance/fiscal-providers/focus-dfe";
 import {
+  ajustarPedido,
+  type AjustePedido,
   decidirPedido,
   reenviarParaAprovacao,
   salvarAprovador,
@@ -131,11 +135,22 @@ export async function conferirAction(invoiceId: string) {
   return conferirDocumento(gate.session.org, invoiceId);
 }
 
-export async function concluirConferenciaAction(invoiceId: string) {
+export async function concluirConferenciaAction(
+  invoiceId: string,
+  opts: { cargaJaRecebida?: boolean; frete?: boolean } = {},
+) {
   const gate = await requirePermission("purchasing.manage");
   if (!gate.ok) return gate;
   const s = gate.session;
-  const r = await concluirConferencia(s.org, invoiceId, { id: s.sub, name: s.name });
+  // CT-e não tem itens nem mercadoria: conclui direto, só com o título do frete.
+  if (opts.frete) {
+    const d = await prisma.importedInvoice.findFirst({ where: { id: invoiceId, organizationId: s.org }, select: { modelo: true } });
+    if (d?.modelo !== "57") return { ok: false as const, error: "Só CT-e é lançado como frete." };
+  }
+  const r = await concluirConferencia(s.org, invoiceId, { id: s.sub, name: s.name }, {
+    cargaJaRecebida: opts.cargaJaRecebida,
+    ...(opts.frete ? { permitirSemRecebimento: true, aplicarEstoque: false } : {}),
+  });
   if (r.ok && !r.jaConcluido) {
     await logActivity(s, "purchase.check", `Concluiu a conferência: ${r.entradas} entrada(s) no estoque, ${r.titulos} título(s) a pagar`, invoiceId);
     rev(s.slug);
@@ -264,5 +279,27 @@ export async function removerAnexoAction(id: string): Promise<R> {
   const { removerAnexo } = await import("@/lib/endurance/attachments");
   const r = await removerAnexo(gate.session.org, id);
   if (r.ok) await logActivity(gate.session, "purchase.attach_remove", "Removeu um anexo", id);
+  return r;
+}
+
+export async function liberarPagamentoAction(entryId: string): Promise<R> {
+  const gate = await requirePermission("purchasing.approve");
+  if (!gate.ok) return gate;
+  const r = await liberarPagamento(gate.session.org, entryId);
+  if (r.ok) {
+    await logActivity(gate.session, "purchase.payment_release", "Liberou pagamento travado por divergência de valor", entryId);
+    rev(gate.session.slug);
+  }
+  return r;
+}
+
+export async function ajustarPedidoAction(orderId: string, a: AjustePedido) {
+  const gate = await requirePermission("purchasing.manage");
+  if (!gate.ok) return gate;
+  const r = await ajustarPedido(gate.session.org, orderId, a, gate.session.name);
+  if (r.ok) {
+    await logActivity(gate.session, "purchase.adjust", `Ajustou o pedido PC-${orderId.slice(-6).toUpperCase()}`, orderId);
+    rev(gate.session.slug);
+  }
   return r;
 }

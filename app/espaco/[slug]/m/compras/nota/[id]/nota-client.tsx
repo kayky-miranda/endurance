@@ -19,6 +19,7 @@ import {
   cadastrarFornecedorAction,
   concluirConferenciaAction,
   descartarDocumentoAction,
+  liberarPagamentoAction,
   manifestarAction,
   mapearItemAction,
   registrarRecebimentoAction,
@@ -48,12 +49,14 @@ export default function NotaClient({
   doc,
   podeGerenciar,
   podeManifestar,
+  podeAprovar,
   podeCadastrarFornecedor,
 }: {
   slug: string;
   doc: DocumentoDetalhe;
   podeGerenciar: boolean;
   podeManifestar: boolean;
+  podeAprovar: boolean;
   podeCadastrarFornecedor: boolean;
 }) {
   const router = useRouter();
@@ -97,6 +100,23 @@ export default function NotaClient({
     } finally {
       setBusy("");
     }
+  }
+
+  const [escolherCarga, setEscolherCarga] = useState(false);
+  function concluir(opts: { cargaJaRecebida?: boolean; frete?: boolean } = {}) {
+    setEscolherCarga(false);
+    void rodar(
+      "conc",
+      async () => {
+        const r = await concluirConferenciaAction(doc.id, opts);
+        if (!r.ok && "code" in r && r.code === "ESCOLHER_CARGA") setEscolherCarga(true);
+        return r;
+      },
+      (r) => {
+        const x = r as unknown as { entradas: number; titulos: number; avisos: string[]; jaConcluido: boolean };
+        return x.jaConcluido ? "Esta conferência já tinha sido concluída." : [`Conferência concluída: ${x.entradas} entrada(s) no estoque, ${x.titulos} título(s) a pagar.`, ...x.avisos].join("\n");
+      },
+    );
   }
 
   const semVinculo = doc.itens.filter((i) => !i.productId).length;
@@ -187,6 +207,22 @@ export default function NotaClient({
           {msg.tom === "erro" ? <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" /> : <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />}
           <span className="whitespace-pre-line">{msg.texto}</span>
         </div>
+      )}
+
+      {escolherCarga && (
+        <div className="rounded-2xl border border-amber-500/40 bg-amber-500/10 p-4 text-sm text-amber-800 dark:text-amber-200">
+          <p className="font-semibold">Esta nota é da mercadoria que já foi recebida neste pedido?</p>
+          <div className="mt-2 flex flex-wrap gap-2">
+            <button type="button" disabled={Boolean(busy)} onClick={() => concluir({ cargaJaRecebida: true })} className="rounded-lg border border-amber-500/50 px-3 py-1.5 font-medium">Sim, é a mesma carga (não lança de novo)</button>
+            <button type="button" disabled={Boolean(busy)} onClick={() => concluir({ cargaJaRecebida: false })} className="rounded-lg border border-amber-500/50 px-3 py-1.5 font-medium">Não, é outra entrega (lança estoque e contas)</button>
+          </div>
+        </div>
+      )}
+
+      {aberto && doc.modelo === "57" && podeGerenciar && doc.situacao === "autorizada" && (
+        <button type="button" disabled={Boolean(busy)} onClick={() => window.confirm("Lançar este frete em contas a pagar? Só confirme se a sua empresa é quem paga o frete.") && concluir({ frete: true })} className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700 disabled:opacity-40">
+          <CheckCircle2 className="h-4 w-4" /> Lançar frete a pagar
+        </button>
       )}
 
       {/* Fornecedor e pedido */}
@@ -413,12 +449,7 @@ export default function NotaClient({
                 type="button"
                 disabled={Boolean(busy) || doc.etapa !== "recebido" || bloqueantes.length > 0}
                 title={doc.etapa !== "recebido" ? "Registre o recebimento antes" : bloqueantes.length ? "Resolva as divergências que bloqueiam" : undefined}
-                onClick={() =>
-                  rodar("conc", () => concluirConferenciaAction(doc.id), (r) => {
-                    const x = r as unknown as { entradas: number; titulos: number; avisos: string[]; jaConcluido: boolean };
-                    return x.jaConcluido ? "Esta conferência já tinha sido concluída." : [`Conferência concluída: ${x.entradas} entrada(s) no estoque, ${x.titulos} título(s) a pagar.`, ...x.avisos].join("\n");
-                  })
-                }
+                onClick={() => concluir()}
                 className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700 disabled:opacity-40"
               >
                 {busy === "conc" ? <Loader2 className="h-4 w-4 animate-spin" /> : <CheckCircle2 className="h-4 w-4" />}
@@ -445,7 +476,10 @@ export default function NotaClient({
             <ul className="space-y-1 text-sm">
               {doc.titulos.map((t) => (
                 <li key={t.id} className="flex justify-between text-slate-600 dark:text-slate-300">
-                  <span>Parcela {t.parcela || "única"} · vence {dataBr(t.vencimento)}{t.bloqueado && <span className="ml-1 text-red-500">· pagamento bloqueado</span>}</span>
+                  <span>Parcela {t.parcela || "única"} · vence {dataBr(t.vencimento)}{t.bloqueado && <span className="ml-1 text-red-500">· pagamento bloqueado</span>}
+                    {t.bloqueado && podeAprovar && (
+                      <button type="button" disabled={Boolean(busy)} onClick={() => window.confirm("Liberar o pagamento mesmo com a divergência de valor?") && rodar("lib", () => liberarPagamentoAction(t.id), () => "Pagamento liberado.")} className="ml-2 text-xs font-medium text-brand-600 underline">Liberar</button>
+                    )}</span>
                   <span>{brl(t.valor)} · {t.status}</span>
                 </li>
               ))}

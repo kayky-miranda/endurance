@@ -1,5 +1,5 @@
 import "server-only";
-import { prisma } from "@/lib/db";
+import { prisma, orgTx } from "@/lib/db";
 import { money } from "./money";
 import { getPurchaseSettings } from "./purchase-docs";
 import { aprovadorCobre, estadoAprovacao, type EstadoAprovacao } from "./purchase-rules";
@@ -145,8 +145,57 @@ export async function reenviarParaAprovacao(org: string, orderId: string, actorN
   await prisma.purchaseOrderApproval.create({
     data: { organizationId: org, orderId, decisao: "ajuste", approverName: actorName, note: "Reenviado para aprovação." },
   });
+  // Reprovado volta a rascunho antes da política: se ela dispensar ou aprovar
+  // sozinha, o pedido não pode continuar "reprovado".
+  await prisma.purchaseOrder.update({ where: { id: orderId }, data: { status: "aberto", approvedAt: null } });
   const estado = await aplicarPolitica(org, orderId);
   return { ok: true as const, estado };
+}
+
+export interface AjustePedido {
+  itens: { id: string; quantity: number; unitCost: number }[];
+  frete: number;
+  desconto: number;
+}
+
+/**
+ * Ajusta um pedido que ainda não saiu (rascunho ou reprovado). Qualquer
+ * mudança zera as aprovações: senão daria para aprovar um valor e trocar depois.
+ */
+export async function ajustarPedido(org: string, orderId: string, a: AjustePedido, actorName: string) {
+  const o = await prisma.purchaseOrder.findUnique({ where: { id: orderId }, include: { items: true } });
+  if (!o || o.organizationId !== org) return { ok: false as const, error: "Pedido não encontrado." };
+  if (o.status !== "aberto" && o.status !== "reprovado")
+    return { ok: false as const, error: "Só dá para ajustar pedido em rascunho ou reprovado." };
+  const novo = new Map(a.itens.map((i) => [i.id, i]));
+  const itens = o.items.map((i) => {
+    const n = novo.get(i.id);
+    return { id: i.id, quantity: n ? Number(n.quantity) : i.quantity, cents: Math.round((n ? Number(n.unitCost) : money(i.unitCost)) * 100) };
+  });
+  if (itens.some((i) => !Number.isInteger(i.quantity) || i.quantity < 0 || !Number.isFinite(i.cents) || i.cents < 0))
+    return { ok: false as const, error: "Quantidade ou custo inválido." };
+  const ficam = itens.filter((i) => i.quantity > 0);
+  if (!ficam.length) return { ok: false as const, error: "O pedido precisa de ao menos um item." };
+  const sub = ficam.reduce((t, i) => t + i.quantity * i.cents, 0);
+  const frete = Math.max(0, Math.round((Number(a.frete) || 0) * 100));
+  const desconto = Math.min(sub, Math.max(0, Math.round((Number(a.desconto) || 0) * 100)));
+  const mudou = await orgTx(org, async (tx) => {
+    const r = await tx.purchaseOrder.updateMany({
+      where: { id: orderId, organizationId: org, status: o.status },
+      data: { total: (sub + frete - desconto) / 100, frete: frete / 100, desconto: desconto / 100, status: "aberto", approvedAt: null },
+    });
+    if (!r.count) return false;
+    // Na MESMA transação: valor novo nunca convive com aprovação antiga.
+    await tx.purchaseOrderApproval.create({
+      data: { organizationId: org, orderId, decisao: "ajuste", approverName: actorName, note: "Pedido ajustado." },
+    });
+    await tx.purchaseOrderItem.deleteMany({ where: { orderId, id: { in: itens.filter((i) => i.quantity === 0).map((i) => i.id) } } });
+    for (const i of ficam)
+      await tx.purchaseOrderItem.update({ where: { id: i.id }, data: { quantity: i.quantity, unitCost: i.cents / 100 } });
+    return true;
+  });
+  if (!mudou) return { ok: false as const, error: "O pedido mudou de situação. Recarregue a página." };
+  return { ok: true as const, estado: await aplicarPolitica(org, orderId) };
 }
 
 export async function historicoAprovacao(org: string, orderId: string) {

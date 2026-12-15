@@ -14,8 +14,8 @@ const prints = async (page: import("@playwright/test").Page, nome: string) => {
   if (process.env.E2E_PRINTS) await page.screenshot({ path: `${process.env.E2E_PRINTS}/${nome}.png`, fullPage: true });
 };
 
-function xmlNota(chave: string) {
-  return `<?xml version="1.0" encoding="UTF-8"?><nfeProc><NFe><infNFe Id="NFe${chave}"><ide><mod>55</mod><serie>1</serie><nNF>4521</nNF><dhEmi>2026-12-10T09:00:00-03:00</dhEmi></ide>
+function xmlNota(chave: string, numero = 4521) {
+  return `<?xml version="1.0" encoding="UTF-8"?><nfeProc><NFe><infNFe Id="NFe${chave}"><ide><mod>55</mod><serie>1</serie><nNF>${numero}</nNF><dhEmi>2026-12-10T09:00:00-03:00</dhEmi></ide>
 <emit><CNPJ>11222333000181</CNPJ><xNome>Distribuidora Elétrica E2E</xNome></emit>
 <det nItem="1"><prod><cProd>FIO-25</cProd><cEAN>SEM GTIN</cEAN><xProd>FIO FLEXIVEL 2,5MM 100M</xProd><NCM>85444900</NCM><uCom>RL</uCom><qCom>4</qCom><vUnCom>150.00</vUnCom><vProd>600.00</vProd></prod></det>
 <total><ICMSTot><vProd>600.00</vProd><vFrete>0.00</vFrete><vDesc>0.00</vDesc><vIPI>0.00</vIPI><vST>0.00</vST><vNF>600.00</vNF></ICMSTot></total>
@@ -137,4 +137,50 @@ test("compras: nota importada no quadro até a conferência, com estoque e conta
   const ped = page.locator('[data-coluna="pedido"]');
   await expect(ped.locator("[data-contador]")).toHaveText("1");
   await expect(ped.locator("[data-cartao]").first()).toContainText("Distribuidora Elétrica E2E");
+
+  // ---- Ajustar o rascunho: 4 rolos a R$ 150, sem frete nem desconto ----
+  await ped.getByRole("link", { name: "Ajustar pedido" }).click();
+  await page.waitForURL(/\/compras\/pedido\//, { timeout: 90_000 });
+  // Tema claro: campo nativo não pode herdar o esquema escuro da landing.
+  await expect(page.getByLabel("Quantidade de Fio 2,5mm rolo")).toHaveCSS("color-scheme", "light");
+  await page.getByLabel("Quantidade de Fio 2,5mm rolo").fill("4");
+  await page.getByLabel("Custo de Fio 2,5mm rolo").fill("150");
+  await page.getByLabel("Frete").fill("0");
+  await page.getByLabel("Desconto").fill("0");
+  await page.getByRole("button", { name: "Salvar ajuste" }).click();
+  await expect(page.getByText("Ajuste salvo.")).toBeVisible({ timeout: 30_000 });
+  await prints(page, "5-ajuste-pedido");
+
+  // ---- Enviado e recebido INTEIRO pelo pedido, antes de a nota chegar ----
+  await page.goto(`/espaco/${slug}/m/pedidos_compra`);
+  await page.locator("tr", { hasText: "Distribuidora Elétrica E2E" }).first().getByRole("button").first().click();
+  const confirmar = page.getByRole("button", { name: "Confirmar", exact: true });
+  await confirmar.click();
+  await expect(confirmar).toHaveCount(0, { timeout: 30_000 });
+  await page.goto(`/espaco/${slug}/m/recebimento`);
+  await page.getByRole("button", { name: "Receber" }).first().click();
+  await page.getByRole("button", { name: "Confirmar recebimento" }).click();
+  await expect(page.getByRole("button", { name: "Confirmar recebimento" })).toHaveCount(0, { timeout: 30_000 });
+
+  // ---- A nota chega depois: vincula sozinha e PERGUNTA de qual carga é ----
+  await page.goto(`/espaco/${slug}/m/compras`);
+  await page.getByLabel("Arquivos XML de notas de entrada").setInputFiles({
+    name: "nota2.xml",
+    mimeType: "application/xml",
+    buffer: Buffer.from(xmlNota(`3526121122233300018155001000004522${String(Date.now()).slice(-9)}7`.slice(0, 44), 4522)),
+  });
+  await expect(faturado.locator("[data-contador]")).toHaveText("1", { timeout: 30_000 });
+  await faturado.locator("[data-cartao]").first().getByRole("link").first().click();
+  await page.waitForURL(/\/compras\/nota\//, { timeout: 90_000 });
+  await page.getByRole("button", { name: "Registrar recebimento" }).click();
+  await expect(page.getByText(/Recebimento registrado/)).toBeVisible();
+  await page.getByRole("button", { name: "Concluir conferência" }).click();
+  await expect(page.getByText("Esta nota é da mercadoria que já foi recebida neste pedido?")).toBeVisible();
+  await prints(page, "6-pergunta-carga");
+  await page.getByRole("button", { name: /Sim, é a mesma carga/ }).click();
+  await expect(page.locator("[data-etapa]")).toHaveAttribute("data-etapa", "conferido", { timeout: 30_000 });
+
+  // 4 da primeira nota + 4 do pedido = 8 (antes: 12).
+  await page.goto(`/espaco/${slug}/m/produtos`);
+  await expect(page.locator("tr", { hasText: "Fio 2,5mm rolo" })).toContainText("8");
 });

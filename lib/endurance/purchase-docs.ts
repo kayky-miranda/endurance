@@ -1,6 +1,7 @@
 import "server-only";
 import { prisma, orgTx, type Tx } from "@/lib/db";
 import { money } from "./money";
+import { T } from "./sql";
 import { parseInvoiceXml } from "./invoice-import";
 import { applyStockMovement, localBloqueadoTx } from "./stock-ledger";
 import { resolveUserLocation } from "./locations";
@@ -290,12 +291,7 @@ async function candidatosDaNota(org: string, invoiceId: string) {
     select: { organizationId: true, supplierId: true, total: true, items: { select: { productId: true } } },
   });
   if (!doc || doc.organizationId !== org || !doc.supplierId) return null;
-  const pedidos = await prisma.purchaseOrder.findMany({
-    where: { organizationId: org, supplierId: doc.supplierId, status: { in: PEDIDO_ABERTO } },
-    select: { id: true, total: true, createdAt: true, items: { select: { productId: true } } },
-    orderBy: { createdAt: "desc" },
-    take: 20,
-  });
+  const pedidos = await pedidosVinculaveis(org, doc.supplierId);
   return {
     nota: {
       total: money(doc.total),
@@ -305,6 +301,7 @@ async function candidatosDaNota(org: string, invoiceId: string) {
       id: p.id,
       total: money(p.total),
       createdAt: p.createdAt,
+      status: p.status,
       produtos: p.items.map((i) => i.productId).filter((x): x is string => Boolean(x)),
     })),
   };
@@ -318,7 +315,10 @@ export async function pedidoSugerido(org: string, invoiceId: string) {
 async function vincularPedidoSugerido(org: string, invoiceId: string) {
   const c = await candidatosDaNota(org, invoiceId);
   if (!c) return;
-  const s = sugerirPedido(c.nota, c.candidatos);
+  // Pedido em aberto tem preferência; o já recebido (à espera da nota) só entra
+  // se nenhum aberto convencer.
+  const abertos = sugerirPedido(c.nota, c.candidatos.filter((p) => p.status !== "recebido"));
+  const s = abertos && abertos.score >= 85 ? abertos : sugerirPedido(c.nota, c.candidatos.filter((p) => p.status === "recebido"));
   // Vínculo automático só com confiança alta; abaixo disso fica a sugestão.
   if (s && s.score >= 85)
     await prisma.importedInvoice.updateMany({
@@ -340,7 +340,8 @@ export async function vincularPedido(
     if (!o || o.organizationId !== org) return { ok: false, error: "Pedido não encontrado." };
     if (doc.supplierId && o.supplierId !== doc.supplierId)
       return { ok: false, error: "O pedido é de outro fornecedor." };
-    if (!PEDIDO_ABERTO.includes(o.status))
+    const esperaNota = o.status === "recebido" && (await entradasDoPedido(prisma, org, orderId)).semNota.size > 0;
+    if (!PEDIDO_ABERTO.includes(o.status) && !esperaNota)
       return { ok: false, error: "O pedido não está em aberto." };
   }
   await prisma.importedInvoice.update({ where: { id: invoiceId }, data: { orderId } });
@@ -525,6 +526,79 @@ export async function registrarRecebimento(
   return { ok: true };
 }
 
+/**
+ * Entradas de um pedido por produto, somando os dois caminhos (recebimento pelo
+ * pedido e nota conferida):
+ * - entrou: unidades que entraram no estoque;
+ * - faturado: unidades cobradas por títulos de NOTAS;
+ * - semNota: recebidas pelo pedido e ainda sem nota. Já têm estoque e título.
+ *
+ * Uma nota conferida que não lançou estoque nem título é a "mesma carga" de um
+ * recebimento: ela consome o saldo sem nota, por quantidade.
+ */
+export async function entradasDoPedido(
+  db: Tx | typeof prisma,
+  org: string,
+  orderId: string,
+  /** Nota em conclusão na mesma transação: ainda não conta. */
+  exceto?: string,
+) {
+  const [recibos, notas] = await Promise.all([
+    db.receipt.findMany({
+      where: { organizationId: org, orderId, invoiceId: null },
+      select: { items: { select: { productId: true, qtyReceived: true, qualityOk: true } } },
+    }),
+    db.importedInvoice.findMany({
+      where: { organizationId: org, orderId, etapa: "conferido", modelo: { not: "57" }, ...(exceto ? { id: { not: exceto } } : {}) },
+      select: {
+        appliedStock: true,
+        appliedPayable: true,
+        items: { select: { productId: true, qty: true, qtyReceived: true, avaria: true } },
+      },
+    }),
+  ]);
+  const entrou = new Map<string, number>();
+  const faturado = new Map<string, number>();
+  const semNota = new Map<string, number>();
+  const soma = (m: Map<string, number>, k: string, v: number) => m.set(k, (m.get(k) ?? 0) + v);
+  for (const r of recibos)
+    for (const i of r.items)
+      if (i.productId && i.qualityOk) {
+        soma(entrou, i.productId, i.qtyReceived);
+        soma(semNota, i.productId, i.qtyReceived);
+      }
+  for (const n of notas)
+    for (const i of n.items) {
+      if (!i.productId) continue;
+      if (n.appliedStock) soma(entrou, i.productId, Math.max(0, Math.round(Number(i.qtyReceived) - Number(i.avaria))));
+      if (n.appliedPayable) soma(faturado, i.productId, Number(i.qty));
+      if (!n.appliedStock && !n.appliedPayable) soma(semNota, i.productId, -Number(i.qty));
+    }
+  for (const [k, v] of semNota) if (v <= 0) semNota.delete(k);
+  return { entrou, faturado, semNota };
+}
+
+/** Pedidos do fornecedor que uma nota pode vincular: em aberto, ou já recebidos mas ainda sem a nota. */
+async function pedidosVinculaveis(org: string, supplierId: string) {
+  const pedidos = await prisma.purchaseOrder.findMany({
+    where: {
+      organizationId: org,
+      supplierId,
+      OR: [
+        { status: { in: PEDIDO_ABERTO } },
+        { status: "recebido", receipts: { some: { invoiceId: null } } },
+      ],
+    },
+    select: { id: true, total: true, createdAt: true, status: true, items: { select: { productId: true } } },
+    orderBy: { createdAt: "desc" },
+    take: 20,
+  });
+  const ok = await Promise.all(
+    pedidos.map(async (p) => p.status !== "recebido" || (await entradasDoPedido(prisma, org, p.id)).semNota.size > 0),
+  );
+  return pedidos.filter((_, k) => ok[k]);
+}
+
 /** Conferência a três vias, calculada agora (nada é gravado além do resumo). */
 export async function conferirDocumento(
   org: string,
@@ -535,8 +609,11 @@ export async function conferirDocumento(
     include: { items: true },
   });
   if (!doc || doc.organizationId !== org) return { ok: false, error: "Documento não encontrado." };
-  const [cfg, pedido] = await Promise.all([
+  const [cfg, semNota, pedido] = await Promise.all([
     getPurchaseSettings(org),
+    doc.orderId
+      ? entradasDoPedido(prisma, org, doc.orderId).then((e) => e.semNota)
+      : Promise.resolve(new Map<string, number>()),
     doc.orderId
       ? prisma.purchaseOrder.findUnique({ where: { id: doc.orderId }, include: { items: true } })
       : Promise.resolve(null),
@@ -557,7 +634,10 @@ export async function conferirDocumento(
             orderItemId: p.id,
             productId: p.productId,
             name: p.name,
-            qtyAberta: Math.max(0, p.quantity - p.receivedQty),
+            // O que já chegou sem nota ainda pode ser desta nota.
+            qtyAberta:
+              Math.max(0, p.quantity - p.receivedQty) +
+              (p.productId ? (semNota.get(p.productId) ?? 0) : 0),
             unitCost: money(p.unitCost),
           })),
           frete: money(pedido.frete),
@@ -578,6 +658,8 @@ export async function conferirDocumento(
 }
 
 class JaConcluido extends Error {}
+/** Desfaz a conclusão inteira e devolve o motivo para a tela. */
+class CargaNaoConfere extends Error {}
 
 /**
  * Conclui a conferência: entrada no estoque (razão, local de quem recebeu,
@@ -593,10 +675,16 @@ export async function concluirConferencia(
     permitirSemRecebimento?: boolean;
     /** false = só financeiro (importação antiga sem entrada de estoque). */
     aplicarEstoque?: boolean;
+    /**
+     * O pedido tem mercadoria recebida sem nota. true = a nota é DESSA carga
+     * (estoque e título já existem); false = é outra entrega. Sem resposta, a
+     * conclusão é recusada: adivinhar duplicava estoque ou perdia título.
+     */
+    cargaJaRecebida?: boolean;
   } = {},
 ): Promise<
   | { ok: true; jaConcluido: boolean; entradas: number; titulos: number; avisos: string[] }
-  | { ok: false; error: string; divergencias?: Divergencia[] }
+  | { ok: false; error: string; divergencias?: Divergencia[]; code?: "ESCOLHER_CARGA" }
 > {
   const conf = await conferirDocumento(org, invoiceId);
   if (!conf.ok) return conf;
@@ -607,22 +695,29 @@ export async function concluirConferencia(
   if (conf.bloqueia)
     return { ok: false, error: "Há divergências que bloqueiam a conclusão.", divergencias: conf.divergencias };
 
-  const gerarFinanceiro = opts.gerarFinanceiro !== false;
+  // CT-e é frete, não mercadoria: a pergunta não se aplica.
+  const temSemNota =
+    Boolean(doc.orderId) && doc.modelo !== "57" && (await entradasDoPedido(prisma, org, doc.orderId!)).semNota.size > 0;
+  if (temSemNota && opts.cargaJaRecebida === undefined)
+    return {
+      ok: false,
+      code: "ESCOLHER_CARGA",
+      error: "Este pedido já tem mercadoria recebida sem nota. Diga se esta nota é dessa carga ou de outra entrega.",
+    };
+  // Quem respondeu "mesma carga" nunca pode cair numa entrada normal: se outra
+  // nota consumiu a carga nesse meio-tempo, recusa.
+  if (opts.cargaJaRecebida === true && !temSemNota)
+    return { ok: false, error: "Não há mais mercadoria recebida sem nota neste pedido. Recarregue a página." };
+  const mesmaCarga = opts.cargaJaRecebida === true;
+  const gerarFinanceiro = opts.gerarFinanceiro !== false && !mesmaCarga;
   const locationId = await resolveUserLocation(org, actor.id);
   const avisos: string[] = [];
   const temDivergenciaValor = conf.divergencias.some((d) =>
     ["preco_nota_pedido", "frete", "desconto"].includes(d.tipo),
   );
 
-  // Pedido já tem títulos (recebimento pelo fluxo antigo)? Então a nota não
-  // gera outros — seria pagar a mesma compra duas vezes.
-  const titulosDoPedido = doc.orderId
-    ? await prisma.financialEntry.count({
-        where: { organizationId: org, purchaseOrderId: doc.orderId, status: { not: "cancelado" } },
-      })
-    : 0;
-  if (titulosDoPedido > 0 && gerarFinanceiro)
-    avisos.push("O pedido já tinha contas a pagar lançadas no recebimento — nenhum título novo foi gerado.");
+  if (mesmaCarga)
+    avisos.push("Nota ligada à mercadoria que já tinha sido recebida: estoque e contas a pagar não foram lançados de novo.");
 
   let entradas = 0;
   let titulos = 0;
@@ -638,7 +733,25 @@ export async function concluirConferencia(
         ? await tx.purchaseOrderItem.findMany({ where: { orderId: doc.orderId } })
         : [];
 
-      for (const it of opts.aplicarEstoque === false ? [] : doc.items) {
+      if (mesmaCarga) {
+        // Trava o pedido e relê: duas notas não podem consumir a mesma carga.
+        await tx.$queryRaw`SELECT id FROM ${T("PurchaseOrder")} WHERE id = ${doc.orderId} FOR UPDATE`;
+        const { semNota } = await entradasDoPedido(tx, org, doc.orderId!, doc.id);
+        const daNota = new Map<string, number>();
+        for (const i of doc.items) {
+          if (!i.productId) throw new CargaNaoConfere("Vincule todos os itens da nota a um produto antes de concluir.");
+          daNota.set(i.productId, (daNota.get(i.productId) ?? 0) + Number(i.qty));
+        }
+        for (const [pid, q] of daNota)
+          if (q > (semNota.get(pid) ?? 0))
+            throw new CargaNaoConfere("A nota traz mais do que foi recebido sem nota neste pedido. Receba o restante pelo pedido ou marque como outra entrega.");
+        // Se esta nota também pôs a carga no estoque bloqueado, desfaz.
+        for (const it of doc.items.filter((i) => i.productId && i.qtyBloqueada > 0)) {
+          await applyStockMovement(tx, { organizationId: org, productId: it.productId!, delta: -it.qtyBloqueada, reason: "ajuste_saida", refType: "invoice", refId: doc.id, actor, locationId: await localBloqueadoTx(tx, org), note: "Carga já recebida pelo pedido" });
+          await tx.importedInvoiceItem.update({ where: { id: it.id }, data: { qtyBloqueada: 0 } });
+        }
+      }
+      for (const it of opts.aplicarEstoque === false || mesmaCarga ? [] : doc.items) {
         if (!it.productId) continue;
         const recebido = opts.permitirSemRecebimento && doc.etapa === "faturado" ? Number(it.qty) : Number(it.qtyReceived);
         const qtd = Math.round(recebido - Number(it.avaria));
@@ -697,7 +810,8 @@ export async function concluirConferencia(
         }
       }
 
-      if (doc.orderId) {
+      // Na mesma carga o pedido não muda: o recebimento já o atualizou.
+      if (doc.orderId && !mesmaCarga) {
         const fresh = await tx.purchaseOrderItem.findMany({ where: { orderId: doc.orderId } });
         const tudo = fresh.length > 0 && fresh.every((p) => p.receivedQty >= p.quantity);
         const algum = fresh.some((p) => p.receivedQty > 0);
@@ -707,7 +821,7 @@ export async function concluirConferencia(
         });
       }
 
-      if (gerarFinanceiro && titulosDoPedido === 0 && money(doc.total) > 0) {
+      if (gerarFinanceiro && money(doc.total) > 0) {
         const supplier = doc.supplierId
           ? await tx.supplier.findUnique({ where: { id: doc.supplierId }, select: { paymentTermDays: true } })
           : null;
@@ -755,8 +869,10 @@ export async function concluirConferencia(
     });
   } catch (e) {
     if (e instanceof JaConcluido) return { ok: true, jaConcluido: true, entradas: 0, titulos: 0, avisos: [] };
+    if (e instanceof CargaNaoConfere) return { ok: false, error: e.message };
     if ((e as { code?: string }).code === "P2002")
-      return { ok: true, jaConcluido: true, entradas: 0, titulos: 0, avisos: ["Títulos desta nota já existiam."] };
+      // A transação foi desfeita: dizer "concluído" aqui seria mentira.
+      return { ok: false, error: "Já existem títulos desta nota no financeiro. Nada foi lançado; confira antes de concluir." };
     throw e;
   }
   return { ok: true, jaConcluido: false, entradas, titulos, avisos };
@@ -912,12 +1028,7 @@ export async function getDocumentoDetalhe(org: string, id: string) {
       ? prisma.purchaseOrder.findUnique({ where: { id: doc.orderId }, include: { items: true } })
       : Promise.resolve(null),
     doc.supplierId
-      ? prisma.purchaseOrder.findMany({
-          where: { organizationId: org, supplierId: doc.supplierId, status: { in: PEDIDO_ABERTO } },
-          select: { id: true, total: true, createdAt: true, status: true },
-          orderBy: { createdAt: "desc" },
-          take: 20,
-        })
+      ? pedidosVinculaveis(org, doc.supplierId)
       : Promise.resolve([]),
     doc.supplierId && !doc.orderId ? pedidoSugerido(org, id) : Promise.resolve(null),
     prisma.product.findMany({
@@ -1016,3 +1127,12 @@ export async function getDocumentoDetalhe(org: string, id: string) {
 }
 
 export type DocumentoDetalhe = NonNullable<Awaited<ReturnType<typeof getDocumentoDetalhe>>>;
+
+/** Libera o pagamento travado por divergência de valor (decisão de quem aprova). */
+export async function liberarPagamento(org: string, entryId: string): Promise<{ ok: boolean; error?: string }> {
+  const r = await prisma.financialEntry.updateMany({
+    where: { id: entryId, organizationId: org, bloqueado: true, importedInvoiceId: { not: null } },
+    data: { bloqueado: false },
+  });
+  return r.count ? { ok: true } : { ok: false, error: "Título não encontrado ou já liberado." };
+}

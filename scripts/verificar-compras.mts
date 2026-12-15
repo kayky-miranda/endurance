@@ -301,20 +301,114 @@ try {
     const pagar = await markEntryPaid(A.org, t4!.id);
     check(!pagar.ok, "pagar título bloqueado é recusado", pagar.error);
 
-    secao("8. Pedido recebido pelo fluxo antigo + nota do mesmo pedido: sem título em dobro");
-    const pedido3 = await db.purchaseOrder.create({ data: { organizationId: A.org, supplierId: forn.id, status: "enviado", total: 180, items: { create: [{ productId: disj.id, name: "Disjuntor", quantity: 10, unitCost: 18 }] } } });
-    const pi3 = await db.purchaseOrderItem.findFirst({ where: { orderId: pedido3.id } });
-    const rec3 = await receiveOrder(A.org, pedido3.id, [{ orderItemId: pi3!.id, qtyReceived: 5, qualityOk: true }], { id: A.comprador.id, name: "Comprador" }, "");
-    check(rec3.ok && rec3.payable === 90, "recebimento antigo gera R$ 90 a pagar (ligado ao pedido)");
-    check((await db.financialEntry.count({ where: { purchaseOrderId: pedido3.id } })) === 1, "título ligado ao pedido");
-    const r5 = await docs.registrarDocumento(A.org, { origem: "xml", xml: xmlNota({ chave: chaveNova(FORN), cnpj: FORN, nome: "Elétrica Fornecedora", itens: [{ cProd: "DJ20", nome: "DISJUNTOR 20A", qtd: 5, unit: 18 }] }) });
-    const id5 = r5.ok ? r5.id : "";
-    await docs.vincularPedido(A.org, id5, pedido3.id);
-    const it5 = await db.importedInvoiceItem.findMany({ where: { invoiceId: id5 } });
-    await docs.registrarRecebimento(A.org, id5, it5.map((i) => ({ itemId: i.id, qtyRecebida: 5 })), ator);
-    const k5 = await docs.concluirConferencia(A.org, id5, ator);
-    check(k5.ok && k5.titulos === 0 && k5.avisos.some((a) => /já tinha contas/.test(a)), "a nota NÃO gera título novo", k5.ok ? k5.avisos.join(" | ") : k5.error);
-    check((await db.financialEntry.count({ where: { purchaseOrderId: pedido3.id } })) === 1, "continua 1 título para o pedido");
+    secao("8. Pedido em várias entregas: estoque E títulos conferem");
+    const cenario = async (nome: string) => {
+      const p = await db.product.create({ data: { organizationId: A.org, name: nome, price: "20", cost: "10", stock: 0, sku: nome } });
+      const o = await db.purchaseOrder.create({ data: { organizationId: A.org, supplierId: forn.id, status: "enviado", total: 100, items: { create: [{ productId: p.id, name: nome, quantity: 10, unitCost: 10 }] } }, include: { items: true } });
+      const nota = async (q: number) => {
+        const r = await docs.registrarDocumento(A.org, { origem: "xml", xml: xmlNota({ chave: chaveNova(FORN), cnpj: FORN, nome: "Elétrica Fornecedora", itens: [{ cProd: nome, nome, qtd: q, unit: 10 }] }) });
+        const id = r.ok ? r.id : "";
+        await docs.vincularPedido(A.org, id, o.id);
+        const its = await db.importedInvoiceItem.findMany({ where: { invoiceId: id } });
+        await docs.registrarRecebimento(A.org, id, its.map((x) => ({ itemId: x.id, qtyRecebida: q })), ator);
+        return id;
+      };
+      const financeira = async (q: number) => {
+        const r = await docs.registrarDocumento(A.org, { origem: "xml", xml: xmlNota({ chave: chaveNova(FORN), cnpj: FORN, nome: "Elétrica Fornecedora", itens: [{ cProd: nome, nome, qtd: q, unit: 10 }] }) });
+        const id = r.ok ? r.id : "";
+        await docs.vincularPedido(A.org, id, o.id);
+        // Como faz importarXmls: recebido = faturado.
+        await db.importedInvoiceItem.updateMany({ where: { invoiceId: id }, data: { qtyReceived: q } });
+        return docs.concluirConferencia(A.org, id, ator, { permitirSemRecebimento: true, aplicarEstoque: false });
+      };
+      const antigo = (q: number) => receiveOrder(A.org, o.id, [{ orderItemId: o.items[0].id, qtyReceived: q, qualityOk: true }], ator, "");
+      const estado = async () => {
+        const e = (await db.product.findUnique({ where: { id: p.id } }))!.stock;
+        const v = Number((await db.financialEntry.aggregate({ where: { purchaseOrderId: o.id }, _sum: { amount: true } }))._sum.amount ?? 0);
+        return `${e}/${v}`;
+      };
+      return { nota, financeira, antigo, estado };
+    };
+    const s1a = await cenario("ENT-A");
+    await docs.concluirConferencia(A.org, await s1a.nota(5), ator);
+    await docs.concluirConferencia(A.org, await s1a.nota(5), ator);
+    check((await s1a.estado()) === "10/100", "duas notas de 5: estoque 10, a pagar 100", await s1a.estado());
+    const s2a = await cenario("ENT-B");
+    await s2a.antigo(10);
+    const nb = await s2a.nota(10);
+    const perg = await docs.concluirConferencia(A.org, nb, ator);
+    check(!perg.ok && perg.code === "ESCOLHER_CARGA" && (await s2a.estado()) === "10/100", "recebido sem nota + nota: pergunta, não adivinha", await s2a.estado());
+    const mesma = await docs.concluirConferencia(A.org, nb, ator, { cargaJaRecebida: true });
+    check(mesma.ok && (await s2a.estado()) === "10/100", "mesma carga: nem estoque nem título em dobro", await s2a.estado());
+    const s3a = await cenario("ENT-C");
+    await s3a.antigo(5);
+    await docs.concluirConferencia(A.org, await s3a.nota(5), ator, { cargaJaRecebida: false });
+    check((await s3a.estado()) === "10/100", "outra entrega: lança os dois", await s3a.estado());
+    const s4a = await cenario("ENT-D");
+    await docs.concluirConferencia(A.org, await s4a.nota(5), ator);
+    await s4a.antigo(5);
+    check((await s4a.estado()) === "10/100", "nota e depois recebimento do resto: 10/100", await s4a.estado());
+
+    const s5a = await cenario("ENT-E");
+    await s5a.antigo(5);
+    await s5a.antigo(5);
+    const ent1 = await docs.concluirConferencia(A.org, await s5a.nota(5), ator, { cargaJaRecebida: true });
+    const ne2 = await s5a.nota(5);
+    const ent2p = await docs.concluirConferencia(A.org, ne2, ator);
+    const ent2 = await docs.concluirConferencia(A.org, ne2, ator, { cargaJaRecebida: true });
+    check(ent1.ok && !ent2p.ok && ent2.ok && (await s5a.estado()) === "10/100", "duas cargas sem nota + duas notas: cada nota consome só a sua", await s5a.estado());
+    const s6a = await cenario("ENT-F");
+    await s6a.antigo(5);
+    const demais = await docs.concluirConferencia(A.org, await s6a.nota(8), ator, { cargaJaRecebida: true });
+    check(!demais.ok && (await s6a.estado()) === "5/50", "nota maior que a carga recebida é recusada e nada muda", await s6a.estado());
+    const s7a = await cenario("ENT-G");
+    const fin = await s7a.financeira(10);
+    check((await s7a.estado()) === "0/100", "nota só no financeiro: título sim, estoque não", await s7a.estado());
+    await s7a.antigo(10);
+    check(fin.ok && (await s7a.estado()) === "10/100", "nota só no financeiro + recebimento: título não dobra", await s7a.estado());
+    // Repetida: corrida que passa uma vez não prova nada.
+    const disputa: string[] = [];
+    for (let k = 0; k < 8; k++) {
+      const sc = await cenario(`ENT-H${k}`);
+      await sc.antigo(10);
+      const notas = [await sc.nota(10), await sc.nota(10)];
+      const rs = await Promise.all(notas.map((n) => docs.concluirConferencia(A.org, n, ator, { cargaJaRecebida: true })));
+      const est = await sc.estado();
+      if (rs.filter((x) => x.ok).length !== 1 || est !== "10/100") disputa.push(`${est} ${JSON.stringify(rs)}`);
+    }
+    check(disputa.length === 0, "duas notas disputando a mesma carga (8x): só uma leva", disputa.join(" | "));
+
+    secao("8b. Saídas dos becos: pagamento, aprovação, CT-e, XML que falhou");
+    check((await docs.liberarPagamento(A.org, t4!.id)).ok && (await markEntryPaid(A.org, t4!.id)).ok, "pagamento travado é liberado e pode ser pago");
+    const itCaro = await db.purchaseOrderItem.findFirst({ where: { orderId: caro.id } });
+    const aj = await apr.ajustarPedido(A.org, caro.id, { itens: [{ id: itCaro!.id, quantity: 10, unitCost: 90 }], frete: 0, desconto: 0 }, "Comprador");
+    const caro2 = await db.purchaseOrder.findUnique({ where: { id: caro.id } });
+    check(aj.ok && aj.estado === "pendente" && Number(caro2?.total) === 900 && caro2?.status === "aguardando_aprovacao", "pedido reprovado é ajustado (9.000 → 900) e volta para aprovação");
+    const ajEnv = await apr.ajustarPedido(A.org, pedido.id, { itens: [], frete: 0, desconto: 0 }, "x");
+    check(!ajEnv.ok, "pedido já enviado não é ajustável");
+    const cf = await docs.concluirConferencia(A.org, cte!.id, ator, { permitirSemRecebimento: true, aplicarEstoque: false });
+    const tf = await db.financialEntry.findFirst({ where: { importedInvoiceId: cte!.id } });
+    check(cf.ok && Number(tf?.amount) === 13.14 && tf?.category === "Fretes", "CT-e vira frete a pagar");
+    const chF = chaveNova(FORN);
+    let xmlNoAr = false;
+    const fFalha = (async (url: string) => {
+      const u = String(url);
+      if (u.includes("/nfes_recebidas?")) {
+        const v = Number(new URL(u).searchParams.get("versao") ?? 0);
+        return new Response(JSON.stringify(v >= 50 ? [] : [{ chave_nfe: chF, documento_emitente: FORN, nome_emitente: "Elétrica", valor_total: "10", situacao: "autorizada", nfe_completa: true, versao: 50 }]), { headers: { "X-Max-Version": "50" } });
+      }
+      if (u.includes(chF)) return xmlNoAr ? new Response(xmlNota({ chave: chF, cnpj: FORN, nome: "Elétrica", itens: [{ cProd: "DJ20", nome: "DISJ", qtd: 1, unit: 10 }] })) : new Response("{}", { status: 503 });
+      return new Response("[]");
+    }) as unknown as typeof fetch;
+    const volta = () => db.dfeSync.update({ where: { organizationId: A.org }, data: { ultimaConsulta: new Date(Date.now() - 2 * 3600_000) } });
+    await volta();
+    await dfe.sincronizarDfe(A.org, { manual: true, fetchImpl: fFalha });
+    const semXml = await db.importedInvoice.findUnique({ where: { organizationId_chave: { organizationId: A.org, chave: chF } } });
+    xmlNoAr = true;
+    await volta();
+    await dfe.sincronizarDfe(A.org, { manual: true, fetchImpl: fFalha });
+    const comXml = await db.importedInvoice.findUnique({ where: { organizationId_chave: { organizationId: A.org, chave: chF } }, include: { items: true } });
+    check(semXml?.completa === false && comXml?.completa === true && comXml.items.length === 1, "XML que falhou é baixado na consulta seguinte");
 
     secao("9. Importação antiga de XML: entrada pelo razão e no LOCAL (defeito corrigido)");
     const r9 = await commitInvoices(A.org, [{ name: "n.xml", text: xmlNota({ chave: chaveNova("77888999000155"), cnpj: "77888999000155", nome: "Outro Fornecedor", itens: [{ cProd: "NOVO-1", nome: "Lâmpada LED 9W", qtd: 12, unit: 7.5 }] }) }], { applyStock: true, applyPayable: true, createProducts: true }, { id: A.dono.id, name: "Dono" });
@@ -330,9 +424,9 @@ try {
     secao("10. Quadro e página do fornecedor");
     const q = await getQuadroCompras(A.org, {}, "x");
     const col = (id: string) => q.find((c) => c.id === id)!;
-    check(col("aprovacao").total === 0 && col("conferido").total >= 4 && col("faturado").total >= 1, "colunas com contagens", q.map((c) => `${c.id}=${c.total}`).join(" "));
+    check(col("aprovacao").total === 1 && col("conferido").total >= 4 && col("faturado").total >= 1, "colunas com contagens", q.map((c) => `${c.id}=${c.total}`).join(" "));
     const fat = col("faturado").cartoes.find((c) => c.numero.startsWith("CT-e"));
-    check(Boolean(fat), "CT-e aparece em Faturado");
+    check(!fat && col("conferido").cartoes.some((c) => c.numero.startsWith("CT-e")), "CT-e lançado sai de Faturado e vai para Conferido");
     const qq = await getQuadroCompras(A.org, { q: "Elétrica" }, "x");
     check(qq.find((c) => c.id === "conferido")!.cartoes.every((c) => /Elétrica/.test(c.titulo)), "pesquisa filtra por fornecedor");
     const perf = await getDesempenhoFornecedor(A.org, forn.id);

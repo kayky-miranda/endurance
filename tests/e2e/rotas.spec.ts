@@ -61,6 +61,11 @@ test("todas as telas do espaço abrem sem quebrar", async ({ page }) => {
     const resp = await page.goto(url, { waitUntil: "domcontentloaded" });
     const status = resp?.status() ?? 0;
     await page.waitForLoadState("networkidle").catch(() => {});
+    // Rede parada não é tela pronta: o React troca o "Carregando…" uns 150 ms
+    // depois. Se não trocar em 15 s, a checagem de tela vazia abaixo reprova.
+    await page
+      .waitForFunction(() => document.body.innerText.trim().length >= 40, undefined, { timeout: 15_000 })
+      .catch(() => {});
 
     const texto = await page.locator("body").innerText().catch(() => "");
     const quebrou =
