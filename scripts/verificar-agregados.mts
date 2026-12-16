@@ -29,6 +29,7 @@ if (!alvo || alvo === prod) {
 }
 
 const { prismaAdmin: db } = await import("../lib/db.ts");
+const { entrarNoEscopo } = await import("../lib/db-rls.ts");
 const { getCaixaOverview } = await import("../lib/endurance/cash.ts");
 const { getCashflow } = await import("../lib/endurance/cashflow.ts");
 
@@ -193,6 +194,7 @@ try {
   });
 
   console.log("\nCaixa");
+  entrarNoEscopo(org.id);
   const ov = await getCaixaOverview(org.id, op.id, "OWNER");
   const b = ov.open?.breakdown;
   check(

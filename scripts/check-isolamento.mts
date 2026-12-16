@@ -11,7 +11,10 @@
  *
  * Dados prefixados com ZZISO e removidos no fim.
  */
-import { prisma } from "../lib/db.ts";
+// Preparo e conferência pelo papel dono; o código sob teste usa o client do app,
+// com o escopo abaixo. Assim o script vale também com DB_RLS=on.
+import { prismaAdmin as prisma } from "../lib/db.ts";
+import { entrarNoEscopo } from "../lib/db-rls.ts";
 import { getReceivingTarget, receiveOrder } from "../lib/endurance/receiving.ts";
 import { getOrderDetail, sendOrder, cancelOrder } from "../lib/endurance/purchase-orders.ts";
 import { getRequisitionDetail, updateRequisition, deleteRequisition } from "../lib/endurance/requisitions.ts";
@@ -113,6 +116,7 @@ try {
 
   say("\n── empresa A tentando tocar nos dados da empresa B ─────────");
 
+  entrarNoEscopo(A.orgId);
   const alvo = await getReceivingTarget(A.orgId, pedB.id);
   barrado(alvo === null, "getReceivingTarget não devolve pedido de outra empresa");
 

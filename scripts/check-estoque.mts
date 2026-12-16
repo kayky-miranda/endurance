@@ -12,7 +12,10 @@
  *
  * Dados prefixados com ZZEST e removidos no fim.
  */
-import { prisma } from "../lib/db.ts";
+// Preparo e conferência pelo papel dono; o código sob teste usa o client do app,
+// com o escopo abaixo. Assim o script vale também com DB_RLS=on.
+import { prismaAdmin as prisma } from "../lib/db.ts";
+import { entrarNoEscopo } from "../lib/db-rls.ts";
 import {
   applyStockMovement,
   transferStock,
@@ -74,6 +77,7 @@ try {
     },
     include: { locations: true },
   });
+  entrarNoEscopo(org.id);
   orgId = org.id;
   const matriz = org.locations.find((l) => l.isDefault)!.id;
   const filial = org.locations.find((l) => !l.isDefault)!.id;

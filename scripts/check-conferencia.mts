@@ -7,7 +7,10 @@
  *
  * Dados ZZCONF, removidos no fim.
  */
-import { prisma } from "../lib/db.ts";
+// Preparo e conferência pelo papel dono; o código sob teste usa o client do app,
+// com o escopo abaixo. Assim o script vale também com DB_RLS=on.
+import { prismaAdmin as prisma } from "../lib/db.ts";
+import { entrarNoEscopo } from "../lib/db-rls.ts";
 import {
   createCount,
   setCounted,
@@ -37,6 +40,7 @@ try {
     },
     include: { locations: true },
   });
+  entrarNoEscopo(org.id);
   orgId = org.id;
   const local = org.locations[0].id;
 
@@ -156,6 +160,7 @@ try {
   const outra = await prisma.organization.create({
     data: { slug: `zzconf-b-${Date.now()}`, name: "ZZCONF B", niche: "outro", nicheLabel: "Outro" },
   });
+  entrarNoEscopo(outra.id);
   const cruzado = await adjustCount(outra.id, countId, ator);
   check(cruzado.ok === false, "outra empresa não ajusta esta conferência", cruzado.error ?? "");
   const lida = await getCount(outra.id, countId);

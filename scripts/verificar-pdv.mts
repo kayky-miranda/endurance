@@ -328,7 +328,8 @@ try {
     const c = await venda.cancelarVenda(ator(B.dono, B.org), vendaA!.id, "Tentativa de cancelar venda alheia");
     check(!c.ok, "empresa B não cancela venda da A", c.ok ? "CANCELOU" : c.error);
     const r = await venda.registrarVenda(ator(B.op1, B.org), { token: vendaA!.token, items: [{ productId: agua, qty: 1 }], payments: dinheiro(3.5) });
-    check(!r.ok && /Token/.test(r.error), "token de venda da A não devolve a venda da A", r.ok ? `devolveu ${r.saleId}` : r.error);
+    // Com DB_RLS=on o banco nem mostra a venda alheia: a recusa vem do produto.
+    check(!r.ok && (process.env.DB_RLS === "on" || /Token/.test(r.error)), "token de venda da A não devolve a venda da A", r.ok ? `devolveu ${r.saleId}` : r.error);
     const r2 = await venda.registrarVenda(ator(B.op1, B.org), { token: tok(), items: [{ productId: agua, qty: 1 }], payments: dinheiro(3.5) });
     check(!r2.ok && /não encontrado/.test(r2.error), "produto da A não é vendável na B", r2.ok ? "VENDEU" : r2.error);
     const listaB = await venda.listarVendasDoDia(B.org, {});

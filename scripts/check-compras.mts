@@ -3,7 +3,10 @@
  * Solicitação → aprovação → cotação → pedido → recebimento → estoque + a pagar.
  * Tudo prefixado com ZZCOMPRAS e removido no fim.
  */
-import { prisma } from "../lib/db.ts";
+// Preparo e conferência pelo papel dono; o código sob teste usa o client do app,
+// com o escopo abaixo. Assim o script vale também com DB_RLS=on.
+import { prismaAdmin as prisma } from "../lib/db.ts";
+import { entrarNoEscopo } from "../lib/db-rls.ts";
 import { createRequisition, submitForApproval } from "../lib/endurance/requisitions.ts";
 import { listPendingApprovals, decideApproval } from "../lib/endurance/approvals.ts";
 import { createQuotation, saveSupplierBid, chooseWinner } from "../lib/endurance/quotations.ts";
@@ -29,6 +32,7 @@ try {
       nicheLabel: "Indústria", locations: { create: { name: "Matriz", code: "MTZ", isDefault: true } },
     },
   });
+  entrarNoEscopo(org.id);
   orgId = org.id;
   const user = await prisma.user.create({
     data: {

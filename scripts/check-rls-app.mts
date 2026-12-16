@@ -49,6 +49,36 @@ for (const op of ["count", "findMany", "findFirst", "aggregate"] as const) {
 
 conf((await prisma.customer.count()) === 0, "sem escopo o app não lê nada (falha fechada)", "");
 
+// Excluídos e cancelados somem também pelo client do app. Regressão de um
+// defeito real: o gancho do RLS re-despachava a consulta ANTES do filtro de
+// soft delete, e com DB_RLS=on o app mostrava excluído e contava cancelada.
+{
+  const m = "ZZAPP excluido " + Date.now();
+  const p = await prismaAdmin.product.create({
+    data: { organizationId: A.id, name: m, price: "1", deletedAt: new Date() },
+  });
+  const v = await prismaAdmin.sale.create({
+    data: { organizationId: A.id, total: 5, itemsCount: 1, token: m, canceledAt: new Date() },
+  });
+  try {
+    await comEscopo(A.id, async () => {
+      const n = [
+        (await prisma.product.findMany({ where: { name: m } })).length,
+        await prisma.product.count({ where: { name: m } }),
+        (await prisma.product.updateMany({ where: { name: m }, data: { price: 2 } })).count,
+      ];
+      conf(n.every((x) => x === 0), "produto excluído não aparece nem é alterado", n.join("/"));
+      const c = await prisma.sale.count({ where: { id: v.id } });
+      conf(c === 0, "venda cancelada não conta", String(c));
+      const q = await prisma.sale.count({ where: { id: v.id, canceledAt: { not: null } } });
+      conf(q === 1, "cancelada aparece quando pedida", String(q));
+    });
+  } finally {
+    await prismaAdmin.sale.delete({ where: { id: v.id } });
+    await prismaAdmin.product.delete({ where: { id: p.id } });
+  }
+}
+
 // Escrita: carimbar outra empresa tem que ser recusado pelo banco.
 let plantou = false;
 try {

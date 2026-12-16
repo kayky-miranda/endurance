@@ -1804,3 +1804,16 @@ pagar, e XML de DF-e que falhou no download é tentado de novo.
 
 **Limitação:** na "mesma carga" o título é o do recebimento (preço do pedido,
 vencimento pelo prazo do fornecedor); as duplicatas da nota não o substituem.
+
+## D69 · RLS × soft delete: a ordem das extensões do Prisma
+
+**Defeito (medido no staging).** Com `DB_RLS=on`, o client do app devolvia
+registros excluídos e contava vendas canceladas (caixa, painel, relatórios).
+O Prisma chama os ganchos na ordem dos `$extends`; o do RLS vinha primeiro e
+re-despachava a consulta em `base`, pulando o soft delete. Dentro de `orgTx`
+não acontecia, o que escondia o problema. Com RLS desligado, nunca ocorreu.
+
+**Correção.** `softDelete` antes de `escopoRls`. Regressão em
+`check-rls-app.mts`. Os verificadores `check-*` agora abrem escopo e valem nos
+dois modos. A trava do E2E também confere `DATABASE_URL_RLS`, que antes podia
+ser completada pelo `.env` (produção).

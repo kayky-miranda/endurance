@@ -262,13 +262,11 @@ function makeClient() {
     },
   });
 
-  // O RLS fica por DENTRO do soft-delete de propósito: o hook do soft-delete
-  // roda primeiro, ajusta o `where`, e só então o RLS re-despacha em `base`.
-  // Re-despachar no client já estendido devolvia uma Promise comum em vez de
-  // uma PrismaPromise, que o $transaction não consegue alistar — a consulta
-  // escapava da transação e o escopo não valia para ela. Medido: `count`
-  // devolvia 0 onde `findMany` devolvia 6, no mesmo escopo.
-  return base.$extends(escopoRls).$extends(escopoRlsCru).$extends(softDelete);
+  // ORDEM: o Prisma chama os ganchos na ordem dos $extends. O soft-delete vem
+  // PRIMEIRO para ajustar o `where`; só então o RLS re-despacha em `base`,
+  // já com o filtro. Na ordem inversa o re-despacho pulava o soft-delete: com
+  // DB_RLS=on, excluído reaparecia e venda cancelada contava (D69).
+  return base.$extends(softDelete).$extends(escopoRls).$extends(escopoRlsCru);
 }
 
 type ExtendedClient = ReturnType<typeof makeClient>;

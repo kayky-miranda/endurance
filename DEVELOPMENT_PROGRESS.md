@@ -1071,3 +1071,9 @@ custo, pedido sem aprovação). `verificar-compras.mts` 83/83 no staging (com
 - Telas: ajustar pedido, reenviar para aprovação, liberar pagamento, frete do CT-e.
 - Botão do assistente cobria o "Confirmar" das gavetas; campos ficavam
   escuros no tema claro (`color-scheme` agora segue o tema no shell).
+
+### 15/12 · Testes repetidos com RLS ligado (staging)
+- Corrigido: excluídos e canceladas reapareciam com `DB_RLS=on` (D69).
+- Verificadores de banco sem falhas nos dois modos; unitários 1.288/1.288.
+- E2E com RLS: 17/18 na rodada; o restante (salão) parou no cadastro por
+  timeout do sandbox do Asaas e passou ao repetir, com e sem RLS.

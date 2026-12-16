@@ -15,7 +15,9 @@ import { parseEnv } from "node:util";
  * o mesmo host do `.env`. Para apontar para outro banco de teste, passe
  * `DATABASE_URL` no processo.
  */
-const host = (url: string) => (url.match(/@([^/:?]+)/) ?? [])[1] ?? "";
+// Pooler e conexão direta do Neon são o mesmo banco.
+const host = (url: string) =>
+  ((url.match(/@([^/:?]+)/) ?? [])[1] ?? "").replace("-pooler.", ".");
 
 function hostDoEnvDeProducao(raiz: string): string {
   const arq = path.join(raiz, ".env");
@@ -40,6 +42,16 @@ export function prepararBancoDeTeste(raiz = process.cwd()): string {
       `E2E recusado: o banco alvo (${alvo}) é o do .env — PRODUÇÃO. A suíte cria ` +
         "e apaga organizações. Use .env.staging.local ou passe DATABASE_URL de teste.",
     );
+  // A URL do papel restrito também: sem ela definida aqui, o .env (produção) a
+  // completaria depois, e com DB_RLS=on o app de teste escreveria lá.
+  const restrita = host(process.env.DATABASE_URL_RLS ?? "");
+  if (restrita && restrita !== alvo)
+    throw new Error("E2E recusado: DATABASE_URL_RLS e DATABASE_URL são de bancos diferentes.");
+  if (!restrita) {
+    if (process.env.DB_RLS === "on")
+      throw new Error("E2E com DB_RLS=on exige DATABASE_URL_RLS do banco de teste.");
+    process.env.DATABASE_URL_RLS = "";
+  }
   return alvo;
 }
 

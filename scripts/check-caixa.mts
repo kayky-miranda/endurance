@@ -10,7 +10,10 @@
  *
  * Dados ZZCX, removidos no fim.
  */
-import { prisma } from "../lib/db.ts";
+// Preparo e conferência pelo papel dono; o código sob teste usa o client do app,
+// com o escopo abaixo. Assim o script vale também com DB_RLS=on.
+import { prismaAdmin as prisma } from "../lib/db.ts";
+import { entrarNoEscopo } from "../lib/db-rls.ts";
 import { openCash, addMovement, closeCash, getOpenSession } from "../lib/endurance/cash.ts";
 
 const say = (s = "") => console.log(s);
@@ -31,6 +34,7 @@ try {
       locations: { create: { name: "Matriz", code: "MTZ", isDefault: true } },
     },
   });
+  entrarNoEscopo(org.id);
   orgId = org.id;
   const mk = (nome: string) =>
     prisma.user.create({
