@@ -229,10 +229,14 @@ export async function processarEmissao(
       canceledAt: true,
       customer: { select: { document: true } },
       fiscalDoc: { select: { id: true, status: true, modelo: true } },
+      _count: { select: { items: { where: { productId: null } } } },
     },
   });
   if (!sale || sale.organizationId !== org)
     return { ok: false, error: "Venda não encontrada." };
+  // Linha sem produto = serviço (pedido de venda, D71): não cabe em NFC-e/NF-e.
+  if (sale._count.items > 0)
+    return { ok: false, error: "Esta venda tem serviço. Serviço usa NFS-e, que o sistema ainda não emite." };
   // Venda cancelada (D64): nada a transmitir; a fila, se existir, fecha.
   if (sale.canceledAt) {
     await prisma.fiscalEmission.updateMany({

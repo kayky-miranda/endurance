@@ -13,6 +13,7 @@ export interface Insight {
 const PAY_LABEL: Record<string, string> = {
   dinheiro: "Dinheiro",
   credito: "Crédito",
+  prazo: "A prazo",
   debito: "Débito",
   pix: "Pix",
 };

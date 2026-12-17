@@ -44,3 +44,7 @@ export const StatusMixChart = dynamic(
   () => import("../clinic-charts").then((m) => m.StatusMixChart),
   { ssr: false, loading: () => <ChartSkeleton /> },
 );
+export const SalesQuotesChart = dynamic(
+  () => import("./purchasing-charts").then((m) => m.SalesQuotesChart),
+  { ssr: false, loading: () => <ChartSkeleton /> },
+);

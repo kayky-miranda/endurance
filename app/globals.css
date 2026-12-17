@@ -455,3 +455,11 @@ body {
     transition: none;
   }
 }
+
+/* Barras de rolagem: a cor global é escura (landing). No tema claro do espaço,
+   elas apareciam como uma faixa preta embaixo das tabelas e do quadro. */
+.tema-claro main,
+.tema-claro main * {
+  scrollbar-color: #cbd5e1 transparent;
+  scrollbar-width: thin;
+}

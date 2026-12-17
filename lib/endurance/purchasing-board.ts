@@ -62,6 +62,79 @@ export interface FiltrosQuadro {
   /** Etapa paginada na vista em tabela. */
   etapa?: string;
   pagina?: number;
+  /** Nome de quem pediu, criou o pedido ou conferiu a nota. */
+  responsavel?: string;
+  /** Unidade (local de entrega do pedido). */
+  local?: string;
+  situacao?: string;
+  ord?: string;
+  dir?: string;
+}
+
+/** Recortes de "o que precisa de atenção". */
+export const SITUACOES = {
+  atrasado: "Entrega atrasada",
+  divergencia: "Com divergência ou bloqueio",
+  sem_fornecedor: "Fornecedor não cadastrado",
+  sem_pedido: "Nota sem pedido",
+  urgente: "Requisição urgente ou prioritária",
+} as const;
+const NENHUM = { id: { in: [] as string[] } };
+
+function recorteReq(f: FiltrosQuadro, agora: Date): Prisma.PurchaseRequisitionWhereInput[] {
+  return [
+    f.responsavel ? { requesterName: f.responsavel } : {},
+    f.local ? NENHUM : {}, // requisição não tem unidade
+    f.situacao === "atrasado"
+      ? { neededBy: { lt: agora } }
+      : f.situacao === "urgente"
+        ? { priority: { in: ["urgente", "alta"] } }
+        : f.situacao
+          ? NENHUM
+          : {},
+  ];
+}
+const EM_TRANSITO = ["enviado", "confirmado", "parcial"];
+function recortePed(f: FiltrosQuadro, agora: Date): Prisma.PurchaseOrderWhereInput[] {
+  return [
+    f.responsavel ? { createdByName: f.responsavel } : {},
+    f.local ? { deliveryLocationId: f.local } : {},
+    f.situacao === "atrasado" ? { expectedDate: { lt: agora }, status: { in: EM_TRANSITO } } : f.situacao ? NENHUM : {},
+  ];
+}
+async function recorteNota(org: string, f: FiltrosQuadro): Promise<Prisma.ImportedInvoiceWhereInput[]> {
+  // A nota não guarda unidade: vale a do pedido a que ela está ligada.
+  const doLocal = f.local
+    ? await prisma.purchaseOrder.findMany({ where: { organizationId: org, deliveryLocationId: f.local }, select: { id: true } })
+    : null;
+  return [
+    f.responsavel ? { conferidoPor: f.responsavel } : {},
+    doLocal ? { orderId: { in: doLocal.map((o) => o.id) } } : {},
+    f.situacao === "divergencia"
+      ? { OR: [{ divergencias: { gt: 0 } }, { bloqueada: true }, { situacao: "cancelada" }] }
+      : f.situacao === "sem_fornecedor"
+        ? { supplierId: null }
+        : f.situacao === "sem_pedido"
+          ? { orderId: null, modelo: { not: "57" } }
+          : f.situacao
+            ? NENHUM
+            : {},
+  ];
+}
+
+/** Contadores da faixa "precisa de atenção" — da empresa toda, sem filtros. */
+export async function getPendenciasCompras(org: string) {
+  const agora = new Date();
+  const abertas = { organizationId: org, etapa: { in: ["faturado", "recebido"] } };
+  const [atrasados, aprovar, divergencias, semFornecedor] = await Promise.all([
+    prisma.purchaseOrder.count({ where: { organizationId: org, status: { in: EM_TRANSITO }, expectedDate: { lt: agora } } }),
+    prisma.purchaseOrder.count({ where: { organizationId: org, status: "aguardando_aprovacao" } }),
+    prisma.importedInvoice.count({
+      where: { ...abertas, OR: [{ divergencias: { gt: 0 } }, { bloqueada: true }, { situacao: "cancelada" }] },
+    }),
+    prisma.importedInvoice.count({ where: { ...abertas, supplierId: null } }),
+  ]);
+  return { atrasados, aprovar, divergencias, semFornecedor };
 }
 
 const POR_COLUNA = 30;
@@ -97,7 +170,10 @@ export async function getQuadroCompras(org: string, f: FiltrosQuadro = {}, slug 
   const comProduto = f.produto ? { items: { some: { productId: f.produto } } } : {};
   const pula = (id: ColunaId) => (f.etapa === id ? Math.max(0, Math.trunc(f.pagina ?? 1) - 1) * POR_COLUNA : 0);
 
+  const recNota = await recorteNota(org, f);
+
   const whereReq: Prisma.PurchaseRequisitionWhereInput = {
+    AND: recorteReq(f, agora),
     organizationId: org,
     status: { in: ["aberta", "em_aprovacao", "aprovada"] },
     ...(f.fornecedor ? { suggestedSupplierId: f.fornecedor } : {}),
@@ -107,6 +183,7 @@ export async function getQuadroCompras(org: string, f: FiltrosQuadro = {}, slug 
     ...(q ? { OR: [{ number: { contains: q, mode: "insensitive" } }, { requesterName: { contains: q, mode: "insensitive" } }] } : {}),
   };
   const basePed = (status: string[]): Prisma.PurchaseOrderWhereInput => ({
+    AND: recortePed(f, agora),
     organizationId: org,
     status: { in: status },
     ...(f.fornecedor ? { supplierId: f.fornecedor } : {}),
@@ -125,6 +202,7 @@ export async function getQuadroCompras(org: string, f: FiltrosQuadro = {}, slug 
       : {}),
   });
   const baseNota = (etapa: string): Prisma.ImportedInvoiceWhereInput => ({
+    AND: recNota,
     organizationId: org,
     etapa,
     ...(f.fornecedor ? { supplierId: f.fornecedor } : {}),
@@ -141,6 +219,13 @@ export async function getQuadroCompras(org: string, f: FiltrosQuadro = {}, slug 
         }
       : {}),
   });
+
+  // Ordem escolhida na tabela; sem escolha, o mais recente primeiro.
+  const dir = f.dir === "asc" ? ("asc" as const) : ("desc" as const);
+  const oReq = f.ord === "valor" ? { estimatedTotal: dir } : f.ord === "nome" ? { requesterName: dir } : { createdAt: f.ord === "data" ? dir : ("desc" as const) };
+  const oPed = f.ord === "valor" ? { total: dir } : f.ord === "nome" ? { supplier: { name: dir } } : { createdAt: f.ord === "data" ? dir : ("desc" as const) };
+  const oNota = (padrao: Prisma.ImportedInvoiceOrderByWithRelationInput): Prisma.ImportedInvoiceOrderByWithRelationInput =>
+    f.ord === "valor" ? { total: dir } : f.ord === "nome" ? { emitNome: dir } : f.ord === "data" ? { dhEmi: dir } : padrao;
 
   const incluiPedido = {
     supplier: { select: { name: true, cnpj: true } },
@@ -160,17 +245,17 @@ export async function getQuadroCompras(org: string, f: FiltrosQuadro = {}, slug 
     sReq, sPed, sApr, sFat, sRec, sConf,
   ] = await Promise.all([
     prisma.purchaseRequisition.count({ where: whereReq }),
-    prisma.purchaseRequisition.findMany({ where: whereReq, orderBy: [{ createdAt: "desc" }, { id: "desc" }], skip: pula("requisicao"), take: POR_COLUNA, include: { _count: { select: { items: true } } } }),
+    prisma.purchaseRequisition.findMany({ where: whereReq, orderBy: [oReq, { id: "desc" }], skip: pula("requisicao"), take: POR_COLUNA, include: { _count: { select: { items: true } } } }),
     prisma.purchaseOrder.count({ where: wPed }),
-    prisma.purchaseOrder.findMany({ where: wPed, orderBy: [{ createdAt: "desc" }, { id: "desc" }], skip: pula("pedido"), take: POR_COLUNA, include: incluiPedido }),
+    prisma.purchaseOrder.findMany({ where: wPed, orderBy: [oPed, { id: "desc" }], skip: pula("pedido"), take: POR_COLUNA, include: incluiPedido }),
     prisma.purchaseOrder.count({ where: wApr }),
-    prisma.purchaseOrder.findMany({ where: wApr, orderBy: [{ createdAt: "desc" }, { id: "desc" }], skip: pula("aprovacao"), take: POR_COLUNA, include: incluiPedido }),
+    prisma.purchaseOrder.findMany({ where: wApr, orderBy: [oPed, { id: "desc" }], skip: pula("aprovacao"), take: POR_COLUNA, include: incluiPedido }),
     prisma.importedInvoice.count({ where: wFat }),
-    prisma.importedInvoice.findMany({ where: wFat, orderBy: [{ dhEmi: "desc" }, { id: "desc" }], skip: pula("faturado"), take: POR_COLUNA, include: incluiNota }),
+    prisma.importedInvoice.findMany({ where: wFat, orderBy: [oNota({ dhEmi: "desc" }), { id: "desc" }], skip: pula("faturado"), take: POR_COLUNA, include: incluiNota }),
     prisma.importedInvoice.count({ where: wRec }),
-    prisma.importedInvoice.findMany({ where: wRec, orderBy: [{ recebidoEm: "desc" }, { id: "desc" }], skip: pula("recebido"), take: POR_COLUNA, include: incluiNota }),
+    prisma.importedInvoice.findMany({ where: wRec, orderBy: [oNota({ recebidoEm: "desc" }), { id: "desc" }], skip: pula("recebido"), take: POR_COLUNA, include: incluiNota }),
     prisma.importedInvoice.count({ where: wConf }),
-    prisma.importedInvoice.findMany({ where: wConf, orderBy: [{ conferidoEm: "desc" }, { id: "desc" }], skip: pula("conferido"), take: POR_COLUNA, include: incluiNota }),
+    prisma.importedInvoice.findMany({ where: wConf, orderBy: [oNota({ conferidoEm: "desc" }), { id: "desc" }], skip: pula("conferido"), take: POR_COLUNA, include: incluiNota }),
     prisma.purchaseRequisition.aggregate({ where: whereReq, _sum: { estimatedTotal: true } }),
     prisma.purchaseOrder.aggregate({ where: wPed, _sum: { total: true } }),
     prisma.purchaseOrder.aggregate({ where: wApr, _sum: { total: true } }),

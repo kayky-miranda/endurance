@@ -1082,3 +1082,11 @@ custo, pedido sem aprovação). `verificar-compras.mts` 83/83 no staging (com
 - D70. Migração `20261216120000_compras_centro_custo` (aditiva) aplicada só no
   staging; pendente em produção.
 - `verificar-compras` 144/144; E2E novo `compras-recebimento-manual`.
+
+### 17/12 · Comercial (orçamentos e pedidos de venda) e painel de Compras (local)
+- D71 e D72. Migração `20261217120000_comercial_orcamentos` (só tabelas novas)
+  aplicada no staging; pendente em produção, junto da `20261216120000`.
+- `verificar-orcamentos` 69/69 nos dois modos de RLS; E2E novo
+  `orcamento-cliente` (ciclo completo + 4 larguras de tela).
+- Permissão nova `quotes.manage`: dono e administradores já têm; vendedor
+  existente precisa ser marcado em Usuários.

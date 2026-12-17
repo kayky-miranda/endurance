@@ -10,6 +10,12 @@ import { createProduct, signupWorkspace } from "./helpers";
  * Ela é exercida contra o banco em scripts/verificar-compras.mts com o
  * provedor simulado.
  */
+/** A tela já responde a cliques (hidratou)? Abre e fecha os filtros. */
+const interativa = async (page: import("@playwright/test").Page) => {
+  await page.getByRole("button", { name: "Filtros" }).click();
+  await expect(page.getByRole("dialog", { name: "Filtros" })).toBeVisible();
+  await page.keyboard.press("Escape");
+};
 const prints = async (page: import("@playwright/test").Page, nome: string) => {
   if (process.env.E2E_PRINTS) await page.screenshot({ path: `${process.env.E2E_PRINTS}/${nome}.png`, fullPage: true });
 };
@@ -35,6 +41,7 @@ test("compras: nota importada no quadro até a conferência, com estoque e conta
 
   // ---- Importar XML → coluna Faturado ----
   const chave = `3526121122233300018155001000004521${String(Date.now()).slice(-9)}7`.slice(0, 44);
+  await interativa(page);
   await page.getByLabel("Arquivos XML de notas de entrada").setInputFiles({
     name: "nota.xml",
     mimeType: "application/xml",
@@ -45,8 +52,38 @@ test("compras: nota importada no quadro até a conferência, com estoque e conta
   await expect(faturado.locator("[data-contador]")).toHaveText("1");
   await expect(faturado.getByText("Fornecedor não cadastrado")).toBeVisible();
   await prints(page, "1-quadro-faturado");
+  // O quadro cabe inteiro em notebook e monitor; no celular, uma etapa por vez.
+  for (const [w, h] of [[1280, 800], [1920, 950], [390, 844]] as const) {
+    await page.setViewportSize({ width: w, height: h });
+    await expect(page.locator('[data-coluna="faturado"] [data-cartao]').first()).toBeVisible();
+    const passa = await page.locator("[data-coluna]").first().evaluate((e) => e.parentElement!.scrollWidth - e.parentElement!.clientWidth);
+    expect(passa, `quadro em ${w}px`).toBeLessThanOrEqual(0);
+    await prints(page, `quadro-${w}`);
+  }
+  await page.setViewportSize({ width: 1280, height: 720 });
+
+  // Filtros somam, viram etiqueta e saem um a um.
+  await page.getByRole("button", { name: "Filtros" }).click();
+  await page.getByRole("dialog", { name: "Filtros" }).getByLabel("Pendência").selectOption("sem_pedido");
+  await expect(page).toHaveURL(/situacao=sem_pedido/);
+  await page.getByRole("dialog", { name: "Filtros" }).getByLabel("De", { exact: true }).fill("2026-12-11");
+  await expect(page).toHaveURL(/de=2026-12-11/);
+  await expect(faturado.locator("[data-contador]")).toHaveText("0"); // a nota é de 10/12
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: /^De: 11\/12\/2026/ }).click();
+  await expect(faturado.locator("[data-contador]")).toHaveText("1");
+  await page.getByRole("button", { name: "Limpar tudo" }).click();
+  await expect(page).not.toHaveURL(/situacao=/);
+
+  // Arrastar não pula regra: Faturado → Recebido abre o recebimento, e a nota
+  // continua em Faturado até ele ser registrado.
+  await faturado.locator("[data-cartao]").first().dragTo(page.locator('[data-coluna="recebido"]'));
+  await page.waitForURL(/\/compras\/nota\//, { timeout: 90_000 });
+  await expect(page.locator("[data-etapa]")).toHaveAttribute("data-etapa", "faturado");
+  await page.goto(`/espaco/${slug}/m/compras`);
 
   // Importar o mesmo XML de novo não duplica.
+  await interativa(page);
   await page.getByLabel("Arquivos XML de notas de entrada").setInputFiles({
     name: "nota.xml",
     mimeType: "application/xml",
@@ -164,6 +201,7 @@ test("compras: nota importada no quadro até a conferência, com estoque e conta
 
   // ---- A nota chega depois: vincula sozinha e PERGUNTA de qual carga é ----
   await page.goto(`/espaco/${slug}/m/compras`);
+  await interativa(page);
   await page.getByLabel("Arquivos XML de notas de entrada").setInputFiles({
     name: "nota2.xml",
     mimeType: "application/xml",

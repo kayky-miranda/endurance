@@ -306,14 +306,22 @@ export const MODULES: ModuleDef[] = [
     description: "Margens, sugestão de preços e promoções com IA.",
     scope: ["mercado_varejo"],
   },
+
+  // ---- Comercial: vender para CLIENTES (D71) ----
   {
-    id: "fornecedores",
-    label: "Fornecedores",
-    description: "Cadastro completo de fornecedores e vínculo com produtos.",
+    id: "orcamentos",
+    label: "Orçamentos",
+    description: "Propostas para clientes: valores, validade, envio e aprovação.",
+    scope: ["mercado_varejo"],
+  },
+  {
+    id: "pedidos_venda",
+    label: "Pedidos de venda",
+    description: "Orçamentos aprovados: acompanhamento e faturamento.",
     scope: ["mercado_varejo"],
   },
 
-  // ---- Suprimentos / Compras (mercado/varejo) ----
+  // ---- Suprimentos: comprar de FORNECEDORES (mercado/varejo) ----
   {
     id: "compras",
     label: "Compras",
@@ -322,20 +330,8 @@ export const MODULES: ModuleDef[] = [
   },
   {
     id: "solicitacoes",
-    label: "Solicitações de compra",
-    description: "Requisição de materiais com aprovação em múltiplos níveis.",
-    scope: ["mercado_varejo"],
-  },
-  {
-    id: "aprovacoes",
-    label: "Aprovações de compra",
-    description: "Aprovar, rejeitar ou pedir ajustes nas solicitações.",
-    scope: ["mercado_varejo"],
-  },
-  {
-    id: "cotacoes",
-    label: "Cotações",
-    description: "Cotação com vários fornecedores e comparativo de propostas.",
+    label: "Requisições de compra",
+    description: "Pedidos internos de material, com aprovação em níveis.",
     scope: ["mercado_varejo"],
   },
   {
@@ -345,9 +341,27 @@ export const MODULES: ModuleDef[] = [
     scope: ["mercado_varejo"],
   },
   {
+    id: "aprovacoes",
+    label: "Aprovações de compra",
+    description: "Aprovar, rejeitar ou pedir ajustes nas solicitações.",
+    scope: ["mercado_varejo"],
+  },
+  {
     id: "recebimento",
-    label: "Recebimento de materiais",
+    label: "Recebimentos",
     description: "Conferência de entregas, divergências e entrada no estoque.",
+    scope: ["mercado_varejo"],
+  },
+  {
+    id: "cotacoes",
+    label: "Cotações",
+    description: "Comparar preços entre fornecedores.",
+    scope: ["mercado_varejo"],
+  },
+  {
+    id: "fornecedores",
+    label: "Fornecedores",
+    description: "Cadastro completo de fornecedores e vínculo com produtos.",
     scope: ["mercado_varejo"],
   },
   {
@@ -538,6 +552,7 @@ export function moduleById(id: string): ModuleDef | undefined {
 export const MODULE_CATEGORIES = [
   "Dashboards",
   "Operação",
+  "Comercial",
   "Catálogo & Estoque",
   "Suprimentos",
   "Fiscal & Financeiro",
@@ -577,6 +592,9 @@ const MODULE_CATEGORY: Record<string, ModuleCategory> = {
   equipamentos: "Catálogo & Estoque",
   planos: "Catálogo & Estoque",
   planos_alimentares: "Catálogo & Estoque",
+  // Comercial
+  orcamentos: "Comercial",
+  pedidos_venda: "Comercial",
   // Suprimentos
   compras: "Suprimentos",
   fornecedores: "Suprimentos",

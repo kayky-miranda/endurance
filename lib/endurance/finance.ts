@@ -10,6 +10,7 @@ const round2 = (n: number) => Math.round(n * 100) / 100;
 const PAY_LABEL: Record<string, string> = {
   dinheiro: "Dinheiro",
   credito: "Crédito",
+  prazo: "A prazo",
   debito: "Débito",
   pix: "Pix",
 };
@@ -28,6 +29,8 @@ export interface SaleReceivableInput {
   saleCode: string;
   when: Date;
   payments: { method: string; amount: number }[];
+  /** Vencimentos da parte "a prazo" (pedido de venda faturado, D71). */
+  parcelas?: { venc: string; valor: number }[];
 }
 
 /**
@@ -39,8 +42,20 @@ export async function createReceivablesForSale(
   i: SaleReceivableInput,
   db: Tx | typeof prisma = prisma,
 ): Promise<void> {
+  const aPrazo = (i.parcelas ?? []).map((p, k, l) => ({
+    organizationId: i.organizationId,
+    kind: "receber",
+    description: `Venda ${i.saleCode} · A prazo ${k + 1}/${l.length}`,
+    category: "Vendas",
+    amount: round2(p.valor),
+    status: "pendente",
+    method: "prazo",
+    saleId: i.saleId,
+    dueDate: new Date(`${p.venc}T12:00:00-03:00`),
+  }));
+  if (aPrazo.length) await db.financialEntry.createMany({ data: aPrazo });
   const data = i.payments
-    .filter((p) => p.amount > 0)
+    .filter((p) => p.amount > 0 && !(p.method === "prazo" && aPrazo.length))
     .map((p) => {
       const days = SETTLE_DAYS[p.method] ?? 0;
       const due = new Date(i.when);

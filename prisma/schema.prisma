@@ -93,6 +93,11 @@ model Organization {
   documentSettings     DocumentSettings?
   docTemplates         DocumentTemplate[]
   professionalProfiles ProfessionalProfile[]
+  salesQuotes          SalesQuote[]
+  salesQuoteItems      SalesQuoteItem[]
+  salesOrders          SalesOrder[]
+  salesOrderItems      SalesOrderItem[]
+  salesEvents          SalesEvent[]
 }
 
 // Configuração do profissional (isolada do User, que é crítico p/ auth). Guarda
@@ -699,9 +704,9 @@ model PurchaseSettings {
   updatedAt                DateTime @updatedAt
 
   /// Pedido destes centros/categorias sempre passa por gente (D70).
-  centrosObrigatorios    String[] @default([])
-  categoriasObrigatorias String[] @default([])
-  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  centrosObrigatorios    String[]     @default([])
+  categoriasObrigatorias String[]     @default([])
+  organization           Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
 }
 
 /// Quem aprova pedidos de compra e até quanto (0 = sem limite).
@@ -874,14 +879,14 @@ model PurchaseOrder {
 
   /// Centro de custo (D70): vai do pedido à nota e ao título.
   costCenterId  String?
-  createdByName String  @default("")
-  organization Organization            @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  supplier     Supplier                @relation(fields: [supplierId], references: [id], onDelete: Cascade)
-  requisition  PurchaseRequisition?    @relation(fields: [requisitionId], references: [id], onDelete: SetNull)
-  quotation    Quotation?              @relation(fields: [quotationId], references: [id], onDelete: SetNull)
-  items        PurchaseOrderItem[]
-  receipts     Receipt[]
-  approvals    PurchaseOrderApproval[]
+  createdByName String                  @default("")
+  organization  Organization            @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  supplier      Supplier                @relation(fields: [supplierId], references: [id], onDelete: Cascade)
+  requisition   PurchaseRequisition?    @relation(fields: [requisitionId], references: [id], onDelete: SetNull)
+  quotation     Quotation?              @relation(fields: [quotationId], references: [id], onDelete: SetNull)
+  items         PurchaseOrderItem[]
+  receipts      Receipt[]
+  approvals     PurchaseOrderApproval[]
 
   @@index([organizationId])
   @@index([organizationId, status])
@@ -2603,4 +2608,150 @@ model ProductLot {
 
   @@unique([productId, locationId, lote])
   @@index([organizationId, validade])
+}
+
+// ---------------------------------------------------------------------------
+// COMERCIAL (D71): orçamento ao CLIENTE e pedido de venda. Nada a ver com
+// Quotation/PurchaseOrder, que são compras de FORNECEDOR.
+// ---------------------------------------------------------------------------
+
+model SalesQuote {
+  id             String    @id @default(cuid())
+  organizationId String
+  number         String
+  /// rascunho | enviado | aguardando | aprovado | recusado | convertido | cancelado
+  /// "Expirado" não é gravado: é enviado/aguardando com validade vencida.
+  status         String    @default("rascunho")
+  customerId     String
+  /// Retrato do cliente na emissão: o documento não muda se o cadastro mudar.
+  customerName   String
+  customerDoc    String    @default("")
+  customerPhone  String    @default("")
+  customerEmail  String    @default("")
+  sellerId       String?
+  sellerName     String    @default("")
+  issuedAt       DateTime  @default(now())
+  validUntil     DateTime
+  subtotal       Decimal   @default(0) @db.Decimal(12, 2)
+  itemsDiscount  Decimal   @default(0) @db.Decimal(12, 2)
+  /// valor | percentual — como foi digitado; discount guarda o resultado em R$.
+  discountType   String    @default("valor")
+  discountInput  Decimal   @default(0) @db.Decimal(12, 2)
+  discount       Decimal   @default(0) @db.Decimal(12, 2)
+  total          Decimal   @default(0) @db.Decimal(12, 2)
+  /// Tributos aproximados JÁ INCLUÍDOS no preço. Informativo: não soma.
+  taxesIncluded  Decimal   @default(0) @db.Decimal(12, 2)
+  paymentTerm    String    @default("")
+  deliveryTerm   String    @default("")
+  note           String    @default("")
+  rejectReason   String    @default("")
+  /// Link público do PDF (aleatório). Só existe depois de enviado.
+  shareToken     String?   @unique
+  sentAt         DateTime?
+  decidedAt      DateTime?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @default(now()) @updatedAt
+
+  organization Organization     @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  items        SalesQuoteItem[]
+  order        SalesOrder?
+
+  @@unique([organizationId, number])
+  @@index([organizationId, status, createdAt])
+  @@index([organizationId, customerId])
+}
+
+model SalesQuoteItem {
+  id             String  @id @default(cuid())
+  organizationId String
+  quoteId        String
+  position       Int     @default(0)
+  /// Nulo = serviço (linha livre, sem estoque).
+  productId      String?
+  code           String  @default("")
+  name           String
+  unit           String  @default("UN")
+  quantity       Int
+  unitPrice      Decimal @db.Decimal(12, 2)
+  discount       Decimal @default(0) @db.Decimal(12, 2)
+  total          Decimal @db.Decimal(12, 2)
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  quote        SalesQuote   @relation(fields: [quoteId], references: [id], onDelete: Cascade)
+
+  @@index([quoteId])
+}
+
+model SalesOrder {
+  id             String    @id @default(cuid())
+  organizationId String
+  number         String
+  /// aberto | faturado | cancelado
+  status         String    @default("aberto")
+  /// Um orçamento vira no máximo UM pedido.
+  quoteId        String?   @unique
+  customerId     String
+  customerName   String
+  customerDoc    String    @default("")
+  customerPhone  String    @default("")
+  customerEmail  String    @default("")
+  sellerId       String?
+  sellerName     String    @default("")
+  subtotal       Decimal   @default(0) @db.Decimal(12, 2)
+  /// Descontos dos itens + geral, em R$.
+  discount       Decimal   @default(0) @db.Decimal(12, 2)
+  total          Decimal   @db.Decimal(12, 2)
+  paymentTerm    String    @default("")
+  deliveryTerm   String    @default("")
+  note           String    @default("")
+  saleId         String?   @unique
+  /// Sobe quando a venda é cancelada: o token da próxima venda muda.
+  billingAttempt Int       @default(0)
+  invoicedAt     DateTime?
+  canceledAt     DateTime?
+  cancelReason   String    @default("")
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @default(now()) @updatedAt
+
+  organization Organization     @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  quote        SalesQuote?      @relation(fields: [quoteId], references: [id], onDelete: SetNull)
+  items        SalesOrderItem[]
+
+  @@unique([organizationId, number])
+  @@index([organizationId, status, createdAt])
+}
+
+model SalesOrderItem {
+  id             String  @id @default(cuid())
+  organizationId String
+  orderId        String
+  position       Int     @default(0)
+  productId      String?
+  code           String  @default("")
+  name           String
+  unit           String  @default("UN")
+  quantity       Int
+  unitPrice      Decimal @db.Decimal(12, 2)
+  discount       Decimal @default(0) @db.Decimal(12, 2)
+  total          Decimal @db.Decimal(12, 2)
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  order        SalesOrder   @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  @@index([orderId])
+}
+
+/// Histórico de orçamentos e pedidos de venda (refId = orçamento ou pedido).
+model SalesEvent {
+  id             String   @id @default(cuid())
+  organizationId String
+  refId          String
+  action         String
+  detail         String   @default("")
+  actorName      String   @default("")
+  createdAt      DateTime @default(now())
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId, refId, createdAt])
 }

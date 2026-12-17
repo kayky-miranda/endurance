@@ -32,7 +32,17 @@ interface Escopo {
   emTransacao: boolean;
 }
 
-const als = new AsyncLocalStorage<Escopo>();
+/**
+ * UM armazenamento para o processo inteiro. O Next pode carregar este arquivo
+ * mais de uma vez (camadas diferentes do mesmo servidor). Com um
+ * AsyncLocalStorage por cópia, o `comEscopo` de uma rota gravava numa cópia e
+ * a extensão do Prisma lia de outra: a consulta saía sem escopo e, com
+ * DB_RLS=on, voltava VAZIA. Os scripts não pegavam (lá só há uma cópia); as
+ * telas logadas escapavam porque também acham a empresa pelo login. Medido no
+ * link público do orçamento: orgTx devolvia 1, comEscopo + prisma devolvia 0.
+ */
+const globalEscopo = globalThis as unknown as { __enduranceEscopo?: AsyncLocalStorage<Escopo> };
+const als = (globalEscopo.__enduranceEscopo ??= new AsyncLocalStorage<Escopo>());
 
 export const escopoAtual = () => als.getStore();
 

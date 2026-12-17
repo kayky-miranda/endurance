@@ -1839,3 +1839,51 @@ lacunas que a checklist dava como feitas.
 - **Tabela paginada** por etapa; filtros por centro e produto.
 
 **Fora:** NFS-e municipal, webhook do Focus, filtros nos gráficos de pedidos.
+
+## D71 · Comercial separado de Suprimentos: orçamento e pedido de venda
+
+**Separação.** `SalesQuote`/`SalesOrder` (vender para cliente) não tocam em
+`Quotation`/`PurchaseOrder` (comprar de fornecedor): tabelas, serviços, telas,
+permissão (`quotes.manage`) e grupo de menu próprios.
+
+- **Situação.** "Expirado" é calculado (com o cliente + validade vencida), não
+  gravado: não depende de cron. Toda mudança é `updateMany` condicional.
+- **Conta** em `quote-rules.ts`, pura e em centavos, usada pela tela e pelo
+  servidor. O servidor recalcula sempre; nome e código vêm do cadastro.
+- **Impostos** são informativos (já incluídos no preço). O sistema não calcula
+  tributo.
+- **Faturar** usa `registrarVenda` (o mesmo do PDV) com `VendaInterna`, que só
+  código do servidor monta: preço negociado, serviço sem estoque e forma "a
+  prazo" com parcelas. O token da venda vem do pedido + tentativa: dois cliques
+  dão uma venda. Cancelar a venda reabre o pedido.
+- **Serviço** não gera NFC-e/NF-e (seria NFS-e): a emissão recusa.
+- **PDF** por `lib/pdf/mini-pdf.ts`, sem dependência nova. Logo em PNG/JPEG;
+  SVG e WebP saem sem logo.
+- **Link público** `/orcamento/[token]`: 192 bits, limite por IP, só leitura;
+  reabrir ou cancelar apaga o token.
+
+**Armadilha (RLS).** Com o papel restrito, o Postgres não informa QUAL índice
+colidiu (P2002 sem `target`). Não decida por `meta.target`.
+
+## D72 · Painel de Compras: quadro que cabe na tela
+
+Etapa vazia vira faixa fina entre 1024 e 1535 px; no celular, uma etapa por
+vez. `FilterBar` (URL, etiquetas removíveis) serve Compras e Comercial.
+Arrastar chama a mesma ação do botão ou abre o documento; nunca muda etapa
+direto. `tailwind.config.ts`: transparência sobre cor de marca (`/10`) não
+gerava CSS; agora gera.
+
+## D73 · RLS: um só armazenamento de escopo no servidor Next
+
+**Defeito (medido).** Dentro do servidor Next, `comEscopo` + `prisma` lia vazio
+com `DB_RLS=on`: o Next carregava `db-rls.ts` mais de uma vez e cada cópia
+tinha o seu AsyncLocalStorage. As telas logadas escapavam (acham a empresa
+pelo JWT); as rotas SEM login não — webhooks de cobrança e PIX, crons de
+resumo e o link público do orçamento. Os scripts não pegavam: neles só há uma
+cópia. Com RLS desligado (o estado da produção hoje) nada disso acontece.
+
+**Correção.** O AsyncLocalStorage fica em `globalThis`. Prova: o E2E do link
+público do orçamento com `DB_RLS=on` (antes 404, agora 200).
+
+**Lição.** Verificador de RLS em script não prova o comportamento dentro do
+Next: o que roda sem sessão precisa de E2E com `DB_RLS=on`.

@@ -1,5 +1,5 @@
 import "server-only";
-import { prisma, orgTx } from "@/lib/db";
+import { prisma, orgTx, type Tx } from "@/lib/db";
 import { FinalizeSaleSchema, firstError } from "@/lib/validation";
 import { getOpenSession } from "./cash";
 import { resolveUserLocation } from "./locations";
@@ -69,6 +69,20 @@ export type FinalizeResult =
 const VALID_METHODS = ["dinheiro", "credito", "debito", "pix"];
 const round2 = (n: number) => Math.round(n * 100) / 100;
 
+/**
+ * Venda que nasce de um PEDIDO DE VENDA (D71). Só código do servidor monta
+ * isto — a action do PDV não repassa este parâmetro, então o navegador continua
+ * sem poder escolher preço. Aqui vale o preço negociado no orçamento.
+ */
+export interface VendaInterna {
+  /** productId nulo = serviço: entra na venda, não mexe em estoque. */
+  linhas: { productId: string | null; name: string; qty: number; unitPrice: number }[];
+  payments: (PaymentInput & { parcelas?: { venc: string; valor: number }[] })[];
+  /** Roda na MESMA transação da venda (marca o pedido como faturado). */
+  naTransacao: (tx: Tx, saleId: string) => Promise<void>;
+}
+export class PedidoIndisponivelError extends Error {}
+
 /** Caixa fechado no meio da venda (outro terminal, outra aba). */
 class CaixaFechadoError extends Error {}
 
@@ -80,12 +94,16 @@ class CaixaFechadoError extends Error {}
 export async function registrarVenda(
   s: SaleActor,
   raw: FinalizeInput,
+  interno?: VendaInterna,
 ): Promise<FinalizeResult> {
   // Higiene de dados na porta: NaN, quantidade fracionária/absurda, método de
   // pagamento desconhecido etc. param aqui com mensagem clara (não com 500).
-  const v = FinalizeSaleSchema.safeParse(raw);
-  if (!v.success) return { ok: false, error: firstError(v.error) };
-  const input: FinalizeInput = { ...raw, ...v.data };
+  let input: FinalizeInput = raw;
+  if (!interno) {
+    const v = FinalizeSaleSchema.safeParse(raw);
+    if (!v.success) return { ok: false, error: firstError(v.error) };
+    input = { ...raw, ...v.data };
+  }
 
   const { token } = input;
   if (!token) return { ok: false, error: "Token de venda ausente." };
@@ -144,10 +162,14 @@ export async function registrarVenda(
     }
   }
 
-  const clean = (input.items ?? []).filter(
-    (i) => i && i.productId && Number.isFinite(i.qty) && i.qty > 0,
-  );
-  if (clean.length === 0) return { ok: false, error: "Carrinho vazio." };
+  // O que mexe em estoque. No pedido de venda, os serviços ficam de fora daqui.
+  const clean: CartItem[] = interno
+    ? interno.linhas.flatMap((l) => (l.productId ? [{ productId: l.productId, qty: l.qty }] : []))
+    : (input.items ?? []).filter(
+        (i) => i && i.productId && Number.isFinite(i.qty) && i.qty > 0,
+      );
+  if (interno ? interno.linhas.length === 0 : clean.length === 0)
+    return { ok: false, error: "Carrinho vazio." };
 
   const ids = clean.map((i) => i.productId);
   // A venda baixa o estoque DO LOCAL em que o operador trabalha — a checagem
@@ -181,19 +203,29 @@ export async function registrarVenda(
       };
   }
 
-  // Preço SEMPRE do cadastro (nunca do navegador); conta em centavos.
+  // Preço SEMPRE do cadastro (nunca do navegador); conta em centavos. No
+  // pedido de venda, o preço é o do orçamento aprovado, lido do banco.
+  const linhas = interno
+    ? interno.linhas
+    : clean.map((it) => {
+        const p = byId.get(it.productId)!;
+        return { productId: p.id as string | null, name: p.name, qty: it.qty, unitPrice: money(p.price) };
+      });
   const subtotal =
-    clean.reduce(
-      (sum, it) => sum + centavos(money(byId.get(it.productId)!.price)) * it.qty,
-      0,
-    ) / 100;
+    linhas.reduce((sum, l) => sum + centavos(l.unitPrice) * l.qty, 0) / 100;
   const discount = Math.min(Math.max(0, round2(input.discount ?? 0)), subtotal);
   const total = round2(subtotal - discount);
-  const itemsCount = clean.reduce((n, it) => n + it.qty, 0);
+  const itemsCount = linhas.reduce((n, l) => n + l.qty, 0);
+  const temServico = linhas.some((l) => !l.productId);
 
   // Pagamentos (split). Se nenhum informado, assume dinheiro à vista.
-  const informados = (input.payments ?? [])
-    .filter((p) => p && VALID_METHODS.includes(p.method) && p.amount > 0)
+  const informados = (interno ? interno.payments : (input.payments ?? []))
+    .filter(
+      (p) =>
+        p &&
+        (VALID_METHODS.includes(p.method) || (interno && p.method === "prazo")) &&
+        p.amount > 0,
+    )
     .map((p) => ({ method: p.method, amount: round2(p.amount) }));
   const pag = conferirPagamentos(total, informados);
   if (!pag.ok) return { ok: false, error: pag.error };
@@ -263,15 +295,12 @@ export async function registrarVenda(
           change,
           itemsCount,
           items: {
-            create: clean.map((it) => {
-              const p = byId.get(it.productId)!;
-              return {
-                productId: p.id,
-                name: p.name,
-                quantity: it.qty,
-                unitPrice: p.price,
-              };
-            }),
+            create: linhas.map((l) => ({
+              productId: l.productId,
+              name: l.name,
+              quantity: l.qty,
+              unitPrice: l.unitPrice,
+            })),
           },
           payments: { create: payments },
         },
@@ -301,9 +330,11 @@ export async function registrarVenda(
           saleCode: `#${sale.id.slice(-6).toUpperCase()}`,
           when: new Date(),
           payments,
+          parcelas: interno?.payments.find((p) => p.method === "prazo")?.parcelas,
         },
         tx,
       );
+      await interno?.naTransacao(tx, sale.id);
 
       // Conciliação imediata da parcela PIX. Condicional: a mesma cobrança
       // não pode fechar duas vendas (dois cliques com tokens diferentes).
@@ -321,8 +352,9 @@ export async function registrarVenda(
         });
       }
 
-      // Nota fiscal PEDIDA na mesma transação (não transmitida).
-      if (autoFiscal)
+      // Nota fiscal PEDIDA na mesma transação (não transmitida). Venda com
+      // serviço não vira NFC-e/NF-e: serviço é NFS-e.
+      if (autoFiscal && !temServico)
         await solicitarEmissaoNaVenda(tx, {
           org: s.org,
           saleId: sale.id,
@@ -335,6 +367,8 @@ export async function registrarVenda(
   } catch (e) {
     if (e instanceof InsufficientStockError)
       return { ok: false, error: e.message };
+    if (e instanceof PedidoIndisponivelError)
+      return { ok: false, error: "O pedido já foi faturado ou cancelado. Recarregue a página." };
     if (e instanceof CaixaFechadoError)
       return {
         ok: false,
@@ -361,7 +395,7 @@ export async function registrarVenda(
     total,
     saleId,
     change,
-    fiscal: autoFiscal ? { automatica: true, modelo } : undefined,
+    fiscal: autoFiscal && !temServico ? { automatica: true, modelo } : undefined,
   };
 }
 
@@ -501,6 +535,28 @@ export async function cancelarVenda(
         data: { status: "cancelado" },
       });
 
+      // Veio de um pedido de venda (D71): o pedido volta a ficar aberto e pode
+      // ser faturado de novo (a tentativa nova muda o token da venda).
+      const pedidos = await tx.salesOrder.findMany({
+        where: { organizationId: s.org, saleId },
+        select: { id: true },
+      });
+      for (const o of pedidos) {
+        await tx.salesOrder.update({
+          where: { id: o.id },
+          data: { status: "aberto", saleId: null, invoicedAt: null, billingAttempt: { increment: 1 } },
+        });
+        await tx.salesEvent.create({
+          data: {
+            organizationId: s.org,
+            refId: o.id,
+            action: "venda_cancelada",
+            detail: `Venda #${saleId.slice(-6).toUpperCase()} cancelada: ${motivo}`.slice(0, 300),
+            actorName: s.name.slice(0, 120),
+          },
+        });
+      }
+
       // Nota ainda não emitida: sai da fila (o reenvio não pode emitir
       // nota para venda cancelada).
       await tx.fiscalEmission.updateMany({
@@ -537,7 +593,9 @@ export async function cancelarVenda(
     );
   for (const p of outros)
     avisos.push(
-      p.method === "pix"
+      p.method === "prazo"
+        ? `${brl(money(p.amount))} a prazo: os títulos foram cancelados. Se alguma parcela já foi paga, devolva ao cliente.`
+        : p.method === "pix"
         ? `Estorne ${brl(money(p.amount))} do PIX pelo banco ou aplicativo de cobrança.`
         : `Estorne ${brl(money(p.amount))} no ${p.method === "credito" ? "crédito" : "débito"} pela maquininha.`,
     );

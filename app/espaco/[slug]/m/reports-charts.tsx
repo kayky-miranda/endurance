@@ -17,12 +17,14 @@ const axisTick = { fill: "#94a3b8", fontSize: 11 };
 const PAY_LABEL: Record<string, string> = {
   dinheiro: "Dinheiro",
   credito: "Crédito",
+  prazo: "A prazo",
   debito: "Débito",
   pix: "Pix",
 };
 const PAY_COLOR: Record<string, string> = {
   dinheiro: "#10b981",
   credito: "#06b6d4",
+  prazo: "#f59e0b",
   debito: "#8b5cf6",
   pix: "#f59e0b",
 };

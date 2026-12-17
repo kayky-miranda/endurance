@@ -18,6 +18,7 @@ export type PermissionId =
   | "pdv.sell"
   | "pdv.cancel"
   | "customers.manage"
+  | "quotes.manage"
   | "suppliers.manage"
   | "purchasing.request"
   | "purchasing.approve"
@@ -131,6 +132,14 @@ export const PERMISSIONS: PermissionDef[] = [
     label: "Avaliação física",
     description: "Registrar avaliações físicas e acompanhar a evolução.",
     group: "Operação",
+  },
+  // ---- Comercial ----
+  {
+    id: "quotes.manage",
+    label: "Orçamentos e pedidos de venda",
+    description:
+      "Criar, enviar e converter orçamentos de clientes. Faturar o pedido exige também a permissão de vender no PDV.",
+    group: "Comercial",
   },
   // ---- Catálogo & Estoque ----
   {
@@ -309,6 +318,7 @@ export const PROFILES: ProfileDef[] = [
       "pdv.sell",
       "pdv.cancel",
       "customers.manage",
+      "quotes.manage",
       "products.manage",
       "stock.manage",
       "count.manage",
@@ -363,9 +373,9 @@ export const PROFILES: ProfileDef[] = [
   {
     id: "vendedor",
     label: "Vendedor",
-    description: "Vendas no PDV e atendimento (sem o painel de faturamento).",
+    description: "Vendas, orçamentos e atendimento (sem o painel de faturamento).",
     baseRole: "MEMBER",
-    permissions: ["pdv.sell", "customers.manage"],
+    permissions: ["pdv.sell", "customers.manage", "quotes.manage"],
   },
   {
     id: "operador",
@@ -437,6 +447,8 @@ export const MODULE_PERMISSION: Record<string, PermissionId> = {
   caixa: "pdv.sell",
   pdv: "pdv.sell",
   crm: "customers.manage",
+  orcamentos: "quotes.manage",
+  pedidos_venda: "quotes.manage",
   agenda_consultas: "agenda.manage",
   prontuario: "prontuario.manage",
   evolucao: "evolucao.manage",

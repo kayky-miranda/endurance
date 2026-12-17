@@ -21,6 +21,7 @@ import { dhEmiBrasilia } from "../fiscal-datetime";
 const PAG_TPAG: Record<string, string> = {
   dinheiro: "01",
   credito: "03",
+  prazo: "05",
   debito: "04",
   pix: "17",
 };

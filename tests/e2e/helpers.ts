@@ -215,3 +215,11 @@ export async function preencherCartaoDeTeste(page: Page, email: string): Promise
   await page.getByLabel("CEP").fill("13010001");
   await page.getByLabel("Número", { exact: true }).fill("100");
 }
+
+/** Abre o caixa do operador pela tela de Fechamento de caixa. */
+export async function abrirCaixa(page: Page, slug: string, fundo: string): Promise<void> {
+  await page.goto(`/espaco/${slug}/m/caixa`);
+  await page.getByLabel("Fundo de troco (abertura)").fill(fundo);
+  await page.getByRole("button", { name: "Abrir caixa" }).click();
+  await expect(page.getByText("Caixa aberto")).toBeVisible();
+}
