@@ -1077,3 +1077,8 @@ custo, pedido sem aprovação). `verificar-compras.mts` 83/83 no staging (com
 - Verificadores de banco sem falhas nos dois modos; unitários 1.288/1.288.
 - E2E com RLS: 17/18 na rodada; o restante (salão) parou no cadastro por
   timeout do sandbox do Asaas e passou ao repetir, com e sem RLS.
+
+### 16/12 · Compras: lacunas da especificação (local)
+- D70. Migração `20261216120000_compras_centro_custo` (aditiva) aplicada só no
+  staging; pendente em produção.
+- `verificar-compras` 144/144; E2E novo `compras-recebimento-manual`.

@@ -616,6 +616,7 @@ model ImportedInvoice {
   dfeVersao     BigInt?
   updatedAt     DateTime  @default(now()) @updatedAt
 
+  costCenterId String?
   organization Organization          @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   items        ImportedInvoiceItem[]
   receipts     Receipt[]
@@ -697,6 +698,9 @@ model PurchaseSettings {
   entradaAntecipada        Boolean  @default(false)
   updatedAt                DateTime @updatedAt
 
+  /// Pedido destes centros/categorias sempre passa por gente (D70).
+  centrosObrigatorios    String[] @default([])
+  categoriasObrigatorias String[] @default([])
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
 }
 
@@ -868,6 +872,9 @@ model PurchaseOrder {
   /// Local de entrega (loja/depósito). Nulo = local padrão da empresa.
   deliveryLocationId String?
 
+  /// Centro de custo (D70): vai do pedido à nota e ao título.
+  costCenterId  String?
+  createdByName String  @default("")
   organization Organization            @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   supplier     Supplier                @relation(fields: [supplierId], references: [id], onDelete: Cascade)
   requisition  PurchaseRequisition?    @relation(fields: [requisitionId], references: [id], onDelete: SetNull)
@@ -962,6 +969,7 @@ model FinancialEntry {
   bloqueado         Boolean   @default(false)
   createdAt         DateTime  @default(now())
 
+  costCenterId String?
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
 
   @@unique([organizationId, importedInvoiceId, parcela])

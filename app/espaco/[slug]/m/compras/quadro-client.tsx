@@ -23,6 +23,7 @@ import {
 } from "lucide-react";
 import type { Cartao, Coluna } from "@/lib/endurance/purchasing-board";
 import {
+  aprovarEmLoteAction,
   decidirPedidoAction,
   importarXmlEntradaAction,
   reenviarAprovacaoAction,
@@ -50,7 +51,11 @@ interface Props {
   vista: "quadro" | "tabela" | "painel";
   colunas: Coluna[];
   fornecedores: { id: string; name: string }[];
-  filtros: { q: string; fornecedor: string; de: string; ate: string };
+  centros: { id: string; name: string }[];
+  produtos: { id: string; name: string }[];
+  filtros: { q: string; fornecedor: string; de: string; ate: string; centro: string; produto: string };
+  etapa: string;
+  pagina: number;
   dfe: { disponivel: boolean; motivo: string; ultimaConsulta: string | null; ultimoErro: string; ambiente: string | null };
   podeGerenciar: boolean;
   podeAprovar: boolean;
@@ -64,9 +69,11 @@ export default function QuadroCompras(p: Props) {
   const [importando, setImportando] = useState(false);
   const arquivo = useRef<HTMLInputElement>(null);
 
-  const url = (vista: string) => {
+  const url = (vista: string, etapa = "", pagina = 1) => {
     const q = new URLSearchParams();
     if (vista !== "quadro") q.set("vista", vista);
+    if (etapa) q.set("etapa", etapa);
+    if (pagina > 1) q.set("pagina", String(pagina));
     for (const [k, v] of Object.entries(p.filtros)) if (v) q.set(k, v);
     const s = q.toString();
     return `/espaco/${p.slug}/m/compras${s ? `?${s}` : ""}`;
@@ -107,7 +114,43 @@ export default function QuadroCompras(p: Props) {
     router.refresh();
   }
 
-  const total = p.colunas.reduce((a, c) => a + c.total, 0);
+  const [lote, setLote] = useState(false);
+  async function aprovarTodos(cs: Cartao[]) {
+    const soma = brl(cs.reduce((a, k) => a + k.valor, 0));
+    if (!window.confirm(`Aprovar ${cs.length} pedido(s), no total de ${soma}?`)) return;
+    setLote(true);
+    setMsg(null);
+    const r = await aprovarEmLoteAction(cs.map((k) => k.id)).catch(() => ({
+      ok: false as const,
+      error: "Sem resposta do servidor. Recarregue antes de tentar de novo.",
+    }));
+    setLote(false);
+    if (!r.ok) return setMsg({ tom: "erro", texto: r.error });
+    const nome = new Map(cs.map((k) => [k.id, k.numero]));
+    setMsg({
+      tom: r.recusados.length ? "erro" : "ok",
+      texto: [
+        `${r.aprovados.length} aprovado(s)`,
+        r.pendentes.length ? `${r.pendentes.length} aguardam outra aprovação` : "",
+        ...r.recusados.map((x) => `${nome.get(x.id) ?? "Pedido"}: ${x.error}`),
+      ]
+        .filter(Boolean)
+        .join(" · "),
+    });
+    router.refresh();
+  }
+
+  const naTabela = p.etapa ? p.colunas.filter((c) => c.id === p.etapa) : p.colunas;
+  const total = naTabela.reduce((a, c) => a + c.cartoes.length, 0);
+  const paginas = p.etapa ? Math.max(1, Math.ceil((naTabela[0]?.total ?? 0) / 30)) : 1;
+  const base = `/espaco/${p.slug}/m`;
+  const rodape: Record<string, { href: string; texto: string }> = p.podeGerenciar
+    ? {
+        requisicao: { href: `${base}/solicitacoes`, texto: "Nova requisição" },
+        pedido: { href: `${base}/pedidos_compra`, texto: "Novo pedido" },
+        faturado: { href: `${base}/compras/novo-recebimento`, texto: "Novo recebimento" },
+      }
+    : {};
 
   return (
     <div className="space-y-4">
@@ -206,7 +249,7 @@ export default function QuadroCompras(p: Props) {
         {p.vista !== "quadro" && <input type="hidden" name="vista" value={p.vista} />}
         <div className="relative">
           <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-          <input name="q" defaultValue={p.filtros.q} placeholder="Número, fornecedor, CNPJ ou chave" aria-label="Pesquisar" className="w-64 rounded-lg border border-slate-200 bg-white py-1.5 pl-8 pr-3 text-sm outline-none focus:border-brand-500 dark:border-ink-600 dark:bg-ink-950 dark:text-slate-100" />
+          <input name="q" defaultValue={p.filtros.q} placeholder="Número, fornecedor, CNPJ, chave…" aria-label="Pesquisar" className="w-64 rounded-lg border border-slate-200 bg-white py-1.5 pl-8 pr-3 text-sm outline-none focus:border-brand-500 dark:border-ink-600 dark:bg-ink-950 dark:text-slate-100" />
         </div>
         <select name="fornecedor" defaultValue={p.filtros.fornecedor} aria-label="Fornecedor" className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-sm dark:border-ink-600 dark:bg-ink-950 dark:text-slate-100">
           <option value="">Todos os fornecedores</option>
@@ -214,10 +257,32 @@ export default function QuadroCompras(p: Props) {
             <option key={f.id} value={f.id}>{f.name}</option>
           ))}
         </select>
+        {p.centros.length > 0 && (
+          <select name="centro" defaultValue={p.filtros.centro} aria-label="Centro de custo" className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-sm dark:border-ink-600 dark:bg-ink-950 dark:text-slate-100">
+            <option value="">Todos os centros de custo</option>
+            {p.centros.map((c) => (
+              <option key={c.id} value={c.id}>{c.name}</option>
+            ))}
+          </select>
+        )}
+        <select name="produto" defaultValue={p.filtros.produto} aria-label="Produto" className="w-44 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-sm dark:border-ink-600 dark:bg-ink-950 dark:text-slate-100">
+          <option value="">Todos os produtos</option>
+          {p.produtos.map((c) => (
+            <option key={c.id} value={c.id}>{c.name}</option>
+          ))}
+        </select>
+        {p.vista === "tabela" && (
+          <select name="etapa" defaultValue={p.etapa} aria-label="Etapa" className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-sm dark:border-ink-600 dark:bg-ink-950 dark:text-slate-100">
+            <option value="">Todas as etapas</option>
+            {p.colunas.map((c) => (
+              <option key={c.id} value={c.id}>{c.titulo}</option>
+            ))}
+          </select>
+        )}
         <input type="date" name="de" defaultValue={p.filtros.de} aria-label="De" className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-sm dark:border-ink-600 dark:bg-ink-950 dark:text-slate-100" />
         <input type="date" name="ate" defaultValue={p.filtros.ate} aria-label="Até" className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-sm dark:border-ink-600 dark:bg-ink-950 dark:text-slate-100" />
         <button type="submit" className="rounded-lg bg-slate-800 px-3 py-1.5 text-sm text-white hover:bg-slate-700 dark:bg-ink-700">Filtrar</button>
-        {(p.filtros.q || p.filtros.fornecedor || p.filtros.de || p.filtros.ate) && (
+        {Object.values(p.filtros).some(Boolean) && (
           <Link href={`/espaco/${p.slug}/m/compras${p.vista !== "quadro" ? `?vista=${p.vista}` : ""}`} className="text-xs text-slate-500 underline">limpar</Link>
         )}
       </form>
@@ -225,7 +290,7 @@ export default function QuadroCompras(p: Props) {
       {p.vista === "quadro" && (
         <div className="-mx-1 flex snap-x gap-3 overflow-x-auto px-1 pb-3">
           {p.colunas.map((c) => (
-            <section key={c.id} aria-label={c.titulo} data-coluna={c.id} className={`flex w-72 shrink-0 snap-start flex-col rounded-2xl border border-t-4 border-slate-200 bg-slate-50 dark:border-ink-700 dark:bg-ink-950/40 ${COR[c.id]}`}>
+            <section key={c.id} aria-label={c.titulo} data-coluna={c.id} className={`flex min-w-60 flex-1 snap-start flex-col rounded-2xl border border-t-4 border-slate-200 bg-slate-50 dark:border-ink-700 dark:bg-ink-950/40 ${COR[c.id]}`}>
               <header className="px-3 py-2.5">
                 <h2 className="flex items-center justify-between text-sm font-semibold text-slate-800 dark:text-slate-100">
                   {c.titulo}
@@ -241,11 +306,22 @@ export default function QuadroCompras(p: Props) {
                   <CartaoView key={k.id} k={k} coluna={c.id} podeAprovar={p.podeAprovar} podeGerenciar={p.podeGerenciar} onMsg={setMsg} />
                 ))}
                 {c.total > c.cartoes.length && (
-                  <Link href={url("tabela")} className="px-2 py-1 text-center text-xs text-brand-600 underline">
+                  <Link href={url("tabela", c.id)} className="px-2 py-1 text-center text-xs text-brand-600 underline">
                     + {c.total - c.cartoes.length} na vista em tabela
                   </Link>
                 )}
               </div>
+              {rodape[c.id] && (
+                <Link href={rodape[c.id].href} className="m-2 mt-auto inline-flex items-center justify-center gap-1.5 rounded-lg border border-brand-500/40 px-3 py-1.5 text-xs font-semibold text-brand-600 hover:bg-brand-500/10 dark:text-brand-300">
+                  <Plus className="h-3.5 w-3.5" /> {rodape[c.id].texto}
+                </Link>
+              )}
+              {c.id === "aprovacao" && p.podeAprovar && c.cartoes.length > 1 && (
+                <button type="button" disabled={lote} onClick={() => aprovarTodos(c.cartoes)} className="m-2 mt-auto inline-flex items-center justify-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700 disabled:opacity-50">
+                  {lote ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <ThumbsUp className="h-3.5 w-3.5" />}
+                  Aprovar todos ({c.cartoes.length})
+                </button>
+              )}
             </section>
           ))}
         </div>
@@ -270,7 +346,7 @@ export default function QuadroCompras(p: Props) {
                 {total === 0 && (
                   <tr><td colSpan={7} className="px-4 py-10 text-center text-slate-400">Nada encontrado.</td></tr>
                 )}
-                {p.colunas.flatMap((c) =>
+                {naTabela.flatMap((c) =>
                   c.cartoes.map((k) => (
                     <tr key={`${c.id}-${k.id}`} className="border-b border-slate-100 last:border-0 dark:border-ink-800">
                       <td className="px-4 py-2.5 text-xs font-medium text-slate-500">{c.titulo}</td>
@@ -288,9 +364,19 @@ export default function QuadroCompras(p: Props) {
               </tbody>
             </table>
           </div>
-          <p className="px-4 py-2 text-[11px] text-slate-400">
-            Até 30 documentos por etapa, dos mais recentes; use os filtros para refinar.
-          </p>
+          {p.etapa ? (
+            <nav aria-label="Páginas" className="flex items-center justify-between px-4 py-2 text-xs text-slate-500">
+              <span>{naTabela[0]?.total ?? 0} documento(s) · página {p.pagina} de {paginas}</span>
+              <span className="flex gap-3">
+                {p.pagina > 1 && <Link href={url("tabela", p.etapa, p.pagina - 1)} className="text-brand-600 underline">Anterior</Link>}
+                {p.pagina < paginas && <Link href={url("tabela", p.etapa, p.pagina + 1)} className="text-brand-600 underline">Próxima</Link>}
+              </span>
+            </nav>
+          ) : (
+            <p className="px-4 py-2 text-[11px] text-slate-400">
+              Os 30 mais recentes de cada etapa. Escolha uma etapa no filtro para ver todos, com páginas.
+            </p>
+          )}
         </div>
       )}
     </div>
@@ -340,6 +426,7 @@ function CartaoView({
           {k.itens > 0 && <span>{k.itens} {k.itens === 1 ? "item" : "itens"}</span>}
           {k.previsao && <span>entrega {k.previsao}</span>}
           {k.condicao && <span>{k.condicao}</span>}
+          {k.vencimento && <span>vence {k.vencimento}</span>}
           {k.responsavel && <span>· {k.responsavel}</span>}
         </p>
       </Link>

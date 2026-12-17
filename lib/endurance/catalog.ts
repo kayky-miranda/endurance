@@ -316,8 +316,8 @@ export const MODULES: ModuleDef[] = [
   // ---- Suprimentos / Compras (mercado/varejo) ----
   {
     id: "compras",
-    label: "Compras (painel)",
-    description: "Painel de suprimentos: KPIs, gastos e desempenho de compras.",
+    label: "Compras",
+    description: "Da requisição à conferência da nota: pedidos, aprovação, recebimento e custos.",
     scope: ["mercado_varejo"],
   },
   {

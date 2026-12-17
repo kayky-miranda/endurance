@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
+import { prisma } from "@/lib/db";
 import { hasPermission } from "@/lib/endurance/permissions";
 import { getPurchaseSettings } from "@/lib/endurance/purchase-docs";
 import { listarAprovadores } from "@/lib/endurance/order-approval";
@@ -14,9 +15,21 @@ export default async function ConfigComprasPage({ params }: { params: Promise<{ 
   if (!session) return <EmptyCard>Sessão expirada.</EmptyCard>;
   if (!hasPermission(session.role, session.permissions, "settings.general"))
     return <EmptyCard>Só quem administra as configurações da empresa altera as regras de compras.</EmptyCard>;
-  const [cfg, aprovadores] = await Promise.all([
+  const [cfg, aprovadores, centros, categorias] = await Promise.all([
     getPurchaseSettings(session.org),
     listarAprovadores(session.org),
+    prisma.costCenter.findMany({
+      where: { organizationId: session.org },
+      select: { id: true, name: true },
+      orderBy: { name: "asc" },
+    }),
+    prisma.product.findMany({
+      where: { organizationId: session.org, category: { not: "" } },
+      distinct: ["category"],
+      select: { category: true },
+      orderBy: { category: "asc" },
+      take: 200,
+    }),
   ]);
   return (
     <div className="space-y-5">
@@ -35,8 +48,12 @@ export default async function ConfigComprasPage({ params }: { params: Promise<{ 
           bloquearDivergenciaValor: cfg.bloquearDivergenciaValor,
           cienciaAutomatica: cfg.cienciaAutomatica,
           entradaAntecipada: cfg.entradaAntecipada,
+          centrosObrigatorios: cfg.centrosObrigatorios,
+          categoriasObrigatorias: cfg.categoriasObrigatorias,
         }}
         aprovadores={aprovadores}
+        centros={centros}
+        categorias={categorias.map((c) => c.category)}
       />
     </div>
   );

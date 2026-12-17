@@ -24,7 +24,7 @@ export async function estadoDoPedido(
   orderId: string,
 ): Promise<{ estado: EstadoAprovacao; total: number } | null> {
   const [o, cfg, dec] = await Promise.all([
-    prisma.purchaseOrder.findUnique({ where: { id: orderId }, select: { organizationId: true, total: true } }),
+    prisma.purchaseOrder.findUnique({ where: { id: orderId }, select: { organizationId: true, total: true, costCenterId: true, items: { select: { productId: true } } } }),
     getPurchaseSettings(org),
     prisma.purchaseOrderApproval.findMany({
       where: { organizationId: org, orderId },
@@ -33,7 +33,44 @@ export async function estadoDoPedido(
   ]);
   if (!o || o.organizationId !== org) return null;
   const total = money(o.total);
-  return { estado: estadoAprovacao(total, cfg, dec), total };
+  return { estado: estadoAprovacao(total, (await sempreExige(org, cfg, o)) ? { ...cfg, autoAprovarAte: 0 } : cfg, dec), total };
+}
+
+/** Centro de custo ou categoria que nunca passa pela aprovação automática (D70). */
+async function sempreExige(
+  org: string,
+  cfg: Awaited<ReturnType<typeof getPurchaseSettings>>,
+  o: { costCenterId: string | null; items: { productId: string | null }[] },
+): Promise<boolean> {
+  if (!cfg.exigeAprovacao) return false;
+  if (o.costCenterId && cfg.centrosObrigatorios.includes(o.costCenterId)) return true;
+  const ids = o.items.map((i) => i.productId).filter((x): x is string => Boolean(x));
+  if (!cfg.categoriasObrigatorias.length || !ids.length) return false;
+  return (
+    (await prisma.product.count({
+      where: { organizationId: org, id: { in: ids }, category: { in: cfg.categoriasObrigatorias } },
+    })) > 0
+  );
+}
+
+/**
+ * Aprova vários pedidos. Cada um passa pelas MESMAS regras do clique individual
+ * (alçada, aprovações múltiplas): o que não puder fica de fora, com o motivo.
+ */
+export async function aprovarEmLote(
+  org: string,
+  ids: string[],
+  actor: { id: string; name: string; fullAccess: boolean },
+) {
+  const aprovados: string[] = [];
+  const pendentes: string[] = [];
+  const recusados: { id: string; error: string }[] = [];
+  for (const id of [...new Set(ids ?? [])].slice(0, 50)) {
+    const r = await decidirPedido(org, id, "aprovado", "Aprovado em lote", actor);
+    if (!r.ok) recusados.push({ id, error: r.error });
+    else (r.estado === "aprovada" ? aprovados : pendentes).push(id);
+  }
+  return { aprovados, pendentes, recusados };
 }
 
 /** O pedido pode ir ao fornecedor? (usado por enviar/confirmar) */
@@ -224,6 +261,8 @@ export interface PoliticaInput {
   cienciaAutomatica: boolean;
   /** Entrada fiscal antes da conferência física, no estoque bloqueado (D67). */
   entradaAntecipada?: boolean;
+  centrosObrigatorios?: string[];
+  categoriasObrigatorias?: string[];
 }
 
 export async function salvarPolitica(org: string, p: PoliticaInput) {
@@ -238,6 +277,13 @@ export async function salvarPolitica(org: string, p: PoliticaInput) {
     bloquearDivergenciaValor: Boolean(p.bloquearDivergenciaValor),
     cienciaAutomatica: Boolean(p.cienciaAutomatica),
     entradaAntecipada: Boolean(p.entradaAntecipada),
+    centrosObrigatorios: (
+      await prisma.costCenter.findMany({
+        where: { organizationId: org, id: { in: (p.centrosObrigatorios ?? []).slice(0, 200) } },
+        select: { id: true },
+      })
+    ).map((c) => c.id),
+    categoriasObrigatorias: [...new Set((p.categoriasObrigatorias ?? []).map((c) => String(c).trim()).filter(Boolean))].slice(0, 200),
   };
   await prisma.purchaseSettings.upsert({
     where: { organizationId: org },

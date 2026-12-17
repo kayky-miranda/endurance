@@ -10,6 +10,7 @@ export default function NovoPedidoDireto(props: {
   products: ProductPick[];
   suggestion: SuggestedItem[];
   locations: { id: string; name: string }[];
+  costCenters: { id: string; name: string }[];
 }) {
   const router = useRouter();
   return <NewOrder {...props} onSaved={() => router.refresh()} />;

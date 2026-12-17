@@ -3,6 +3,7 @@ import {
   listPurchaseOrders,
   listOrderableQuotations,
 } from "@/lib/endurance/purchase-orders";
+import { prisma } from "@/lib/db";
 import { parsePage } from "@/lib/endurance/pagination";
 import PurchaseOrdersClient from "../purchase-orders-client";
 import NovoPedidoDireto from "./novo-pedido";
@@ -47,7 +48,7 @@ export default async function PedidosCompraPage({
   // purchasing-client.tsx, mas nenhuma página o usava: só dava para criar
   // pedido a partir de uma cotação vencedora.
   const podeCriar = hasPermission(session.role, session.permissions, "purchasing.manage");
-  const [data, orderable, overview, locations] = await Promise.all([
+  const [data, orderable, overview, locations, costCenters] = await Promise.all([
     listPurchaseOrders(session.org, {
       status: sp.status,
       page: parsePage(sp.pagina),
@@ -55,6 +56,13 @@ export default async function PedidosCompraPage({
     listOrderableQuotations(session.org),
     podeCriar ? getPurchasingOverview(session.org) : Promise.resolve(null),
     podeCriar ? listLocations(session.org) : Promise.resolve([]),
+    podeCriar
+      ? prisma.costCenter.findMany({
+          where: { organizationId: session.org, active: true },
+          select: { id: true, name: true },
+          orderBy: { name: "asc" },
+        })
+      : Promise.resolve([]),
   ]);
 
   return (
@@ -100,6 +108,7 @@ export default async function PedidosCompraPage({
           suppliers={overview.suppliers}
           products={overview.products}
           suggestion={overview.suggestion}
+          costCenters={costCenters}
           locations={locations.map((l) => ({ id: l.id, name: l.name }))}
         />
       )}

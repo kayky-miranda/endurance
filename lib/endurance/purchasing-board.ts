@@ -32,6 +32,8 @@ export interface Cartao {
   criadoEm: string;
   previsao: string | null;
   condicao: string;
+  /** Primeiro vencimento (notas). */
+  vencimento?: string | null;
   responsavel: string;
   status: string;
   alertas: { tom: "erro" | "aviso" | "info"; texto: string }[];
@@ -48,20 +50,35 @@ export interface Coluna {
   cartoes: Cartao[];
 }
 
+export const ETAPAS: ColunaId[] = ["requisicao", "pedido", "aprovacao", "faturado", "recebido", "conferido"];
+
 export interface FiltrosQuadro {
   q?: string;
   fornecedor?: string;
   de?: string;
   ate?: string;
+  centro?: string;
+  produto?: string;
+  /** Etapa paginada na vista em tabela. */
+  etapa?: string;
+  pagina?: number;
 }
 
 const POR_COLUNA = 30;
 const dia = (d: Date) =>
   d.toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit", year: "2-digit" });
+function primeiroVencimento(dups: unknown): string | null {
+  if (!Array.isArray(dups)) return null;
+  const v = (dups as { venc?: string }[])
+    .map((d) => d.venc ?? "")
+    .filter((x) => /^\d{4}-\d{2}-\d{2}$/.test(x))
+    .sort()[0];
+  return v ? `${v.slice(8)}/${v.slice(5, 7)}/${v.slice(2, 4)}` : null;
+}
 const cnpjFmt = (c: string) =>
   c.length === 14 ? c.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/, "$1.$2.$3/$4-$5") : c;
 
-function periodo(f: FiltrosQuadro) {
+export function periodo(f: FiltrosQuadro) {
   const ok = (s?: string) => (s && /^\d{4}-\d{2}-\d{2}$/.test(s) ? s : null);
   const de = ok(f.de);
   const ate = ok(f.ate);
@@ -77,10 +94,15 @@ export async function getQuadroCompras(org: string, f: FiltrosQuadro = {}, slug 
   const qd = q.replace(/\D/g, "");
   const criado = periodo(f);
   const agora = new Date();
+  const comProduto = f.produto ? { items: { some: { productId: f.produto } } } : {};
+  const pula = (id: ColunaId) => (f.etapa === id ? Math.max(0, Math.trunc(f.pagina ?? 1) - 1) * POR_COLUNA : 0);
 
   const whereReq: Prisma.PurchaseRequisitionWhereInput = {
     organizationId: org,
     status: { in: ["aberta", "em_aprovacao", "aprovada"] },
+    ...(f.fornecedor ? { suggestedSupplierId: f.fornecedor } : {}),
+    ...(f.centro ? { costCenterId: f.centro } : {}),
+    ...comProduto,
     ...(criado ? { createdAt: criado } : {}),
     ...(q ? { OR: [{ number: { contains: q, mode: "insensitive" } }, { requesterName: { contains: q, mode: "insensitive" } }] } : {}),
   };
@@ -88,13 +110,16 @@ export async function getQuadroCompras(org: string, f: FiltrosQuadro = {}, slug 
     organizationId: org,
     status: { in: status },
     ...(f.fornecedor ? { supplierId: f.fornecedor } : {}),
+    ...(f.centro ? { costCenterId: f.centro } : {}),
+    ...comProduto,
     ...(criado ? { createdAt: criado } : {}),
     ...(q
       ? {
           OR: [
             { supplier: { name: { contains: q, mode: "insensitive" } } },
             ...(qd ? [{ supplier: { cnpj: { contains: qd } } }] : []),
-            { id: { endsWith: q.toLowerCase() } },
+            { id: { endsWith: q.toLowerCase().replace(/^pc-/, "") } },
+            { createdByName: { contains: q, mode: "insensitive" } },
           ],
         }
       : {}),
@@ -103,6 +128,8 @@ export async function getQuadroCompras(org: string, f: FiltrosQuadro = {}, slug 
     organizationId: org,
     etapa,
     ...(f.fornecedor ? { supplierId: f.fornecedor } : {}),
+    ...(f.centro ? { costCenterId: f.centro } : {}),
+    ...comProduto,
     ...(criado ? { dhEmi: criado } : {}),
     ...(q
       ? {
@@ -133,17 +160,17 @@ export async function getQuadroCompras(org: string, f: FiltrosQuadro = {}, slug 
     sReq, sPed, sApr, sFat, sRec, sConf,
   ] = await Promise.all([
     prisma.purchaseRequisition.count({ where: whereReq }),
-    prisma.purchaseRequisition.findMany({ where: whereReq, orderBy: { createdAt: "desc" }, take: POR_COLUNA, include: { _count: { select: { items: true } } } }),
+    prisma.purchaseRequisition.findMany({ where: whereReq, orderBy: [{ createdAt: "desc" }, { id: "desc" }], skip: pula("requisicao"), take: POR_COLUNA, include: { _count: { select: { items: true } } } }),
     prisma.purchaseOrder.count({ where: wPed }),
-    prisma.purchaseOrder.findMany({ where: wPed, orderBy: { createdAt: "desc" }, take: POR_COLUNA, include: incluiPedido }),
+    prisma.purchaseOrder.findMany({ where: wPed, orderBy: [{ createdAt: "desc" }, { id: "desc" }], skip: pula("pedido"), take: POR_COLUNA, include: incluiPedido }),
     prisma.purchaseOrder.count({ where: wApr }),
-    prisma.purchaseOrder.findMany({ where: wApr, orderBy: { createdAt: "desc" }, take: POR_COLUNA, include: incluiPedido }),
+    prisma.purchaseOrder.findMany({ where: wApr, orderBy: [{ createdAt: "desc" }, { id: "desc" }], skip: pula("aprovacao"), take: POR_COLUNA, include: incluiPedido }),
     prisma.importedInvoice.count({ where: wFat }),
-    prisma.importedInvoice.findMany({ where: wFat, orderBy: { dhEmi: "desc" }, take: POR_COLUNA, include: incluiNota }),
+    prisma.importedInvoice.findMany({ where: wFat, orderBy: [{ dhEmi: "desc" }, { id: "desc" }], skip: pula("faturado"), take: POR_COLUNA, include: incluiNota }),
     prisma.importedInvoice.count({ where: wRec }),
-    prisma.importedInvoice.findMany({ where: wRec, orderBy: { recebidoEm: "desc" }, take: POR_COLUNA, include: incluiNota }),
+    prisma.importedInvoice.findMany({ where: wRec, orderBy: [{ recebidoEm: "desc" }, { id: "desc" }], skip: pula("recebido"), take: POR_COLUNA, include: incluiNota }),
     prisma.importedInvoice.count({ where: wConf }),
-    prisma.importedInvoice.findMany({ where: wConf, orderBy: { conferidoEm: "desc" }, take: POR_COLUNA, include: incluiNota }),
+    prisma.importedInvoice.findMany({ where: wConf, orderBy: [{ conferidoEm: "desc" }, { id: "desc" }], skip: pula("conferido"), take: POR_COLUNA, include: incluiNota }),
     prisma.purchaseRequisition.aggregate({ where: whereReq, _sum: { estimatedTotal: true } }),
     prisma.purchaseOrder.aggregate({ where: wPed, _sum: { total: true } }),
     prisma.purchaseOrder.aggregate({ where: wApr, _sum: { total: true } }),
@@ -152,6 +179,17 @@ export async function getQuadroCompras(org: string, f: FiltrosQuadro = {}, slug 
     prisma.importedInvoice.aggregate({ where: wConf, _sum: { total: true } }),
   ]);
 
+  // Faturado em parte: nota do pedido que ainda não foi conferida.
+  const idsPed = [...peds, ...aprs].map((o) => o.id);
+  const comNota = idsPed.length
+    ? await prisma.importedInvoice.groupBy({
+        by: ["orderId"],
+        where: { organizationId: org, orderId: { in: idsPed }, etapa: { in: ["faturado", "recebido"] } },
+        _count: true,
+      })
+    : [];
+  const notasDoPedido = new Map(comNota.map((n) => [n.orderId, n._count]));
+
   const base = `/espaco/${slug}/m`;
   const cartaoPedido = (o: (typeof peds)[number]): Cartao => {
     const alertas: Cartao["alertas"] = [];
@@ -159,9 +197,12 @@ export async function getQuadroCompras(org: string, f: FiltrosQuadro = {}, slug 
       alertas.push({ tom: "erro", texto: "Entrega atrasada" });
     if (o.status === "parcial") alertas.push({ tom: "aviso", texto: "Recebido em parte — saldo pendente" });
     if (o.status === "aguardando_aprovacao") alertas.push({ tom: "info", texto: "Aguardando aprovação" });
+    const nNotas = notasDoPedido.get(o.id);
+    if (nNotas) alertas.push({ tom: "info", texto: `Faturado: ${nNotas} nota(s) a conferir` });
     const reenviar =
       o.status === "reprovado" ||
-      (o.status === "aberto" && cfg.exigeAprovacao && !o.approvedAt && money(o.total) > cfg.autoAprovarAte);
+      (o.status === "aberto" && cfg.exigeAprovacao && !o.approvedAt &&
+        (money(o.total) > cfg.autoAprovarAte || cfg.centrosObrigatorios.length + cfg.categoriasObrigatorias.length > 0));
     if (o.status === "reprovado") alertas.push({ tom: "erro", texto: "Reprovado" });
     else if (reenviar) alertas.push({ tom: "aviso", texto: "Precisa de aprovação" });
     return {
@@ -175,7 +216,7 @@ export async function getQuadroCompras(org: string, f: FiltrosQuadro = {}, slug 
       criadoEm: dia(o.createdAt),
       previsao: o.expectedDate ? dia(o.expectedDate) : null,
       condicao: o.paymentTerm,
-      responsavel: "",
+      responsavel: o.createdByName,
       status: o.status,
       alertas,
       reenviar,
@@ -190,7 +231,7 @@ export async function getQuadroCompras(org: string, f: FiltrosQuadro = {}, slug 
     if (!n.supplierId) alertas.push({ tom: "aviso", texto: "Fornecedor não cadastrado" });
     if (!n.orderId && n.modelo !== "57") alertas.push({ tom: "info", texto: "Sem pedido vinculado" });
     if (!n.completa) alertas.push({ tom: "info", texto: "Só resumo — dar ciência" });
-    const doc = n.modelo === "57" ? "CT-e" : n.modelo === "65" ? "NFC-e" : "NF-e";
+    const doc = n.origem === "manual" ? "Nota manual" : n.modelo === "57" ? "CT-e" : n.modelo === "65" ? "NFC-e" : "NF-e";
     return {
       id: n.id,
       tipo: "nota",
@@ -202,6 +243,7 @@ export async function getQuadroCompras(org: string, f: FiltrosQuadro = {}, slug 
       criadoEm: dia(n.dhEmi),
       previsao: null,
       condicao: Array.isArray(n.duplicatas) && n.duplicatas.length > 1 ? `${n.duplicatas.length} parcelas` : "",
+      vencimento: primeiroVencimento(n.duplicatas),
       responsavel: n.conferidoPor,
       status: n.origem === "dfe" ? "capturada (DF-e)" : n.origem === "xml" ? "importada (XML)" : n.origem,
       alertas,
@@ -224,7 +266,7 @@ export async function getQuadroCompras(org: string, f: FiltrosQuadro = {}, slug 
         valor: money(r.estimatedTotal),
         itens: r._count.items,
         criadoEm: dia(r.createdAt),
-        previsao: null,
+        previsao: r.neededBy ? dia(r.neededBy) : null,
         condicao: "",
         responsavel: r.requesterName,
         status: r.status,

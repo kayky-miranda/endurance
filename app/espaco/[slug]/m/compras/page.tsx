@@ -3,7 +3,7 @@ import { prisma } from "@/lib/db";
 import { comEscopo } from "@/lib/db-rls";
 import { logger } from "@/lib/logger";
 import { hasPermission } from "@/lib/endurance/permissions";
-import { getQuadroCompras } from "@/lib/endurance/purchasing-board";
+import { ETAPAS, getQuadroCompras } from "@/lib/endurance/purchasing-board";
 import { situacaoDfe, sincronizarDfe } from "@/lib/endurance/dfe-service";
 import { loadModule, DeniedModule, ModuleHeader, EmptyCard } from "../module-kit";
 import QuadroCompras from "./quadro-client";
@@ -19,7 +19,9 @@ export default async function ComprasPage({
   searchParams,
 }: {
   params: Promise<{ slug: string }>;
-  searchParams: Promise<{ vista?: string; q?: string; fornecedor?: string; de?: string; ate?: string }>;
+  searchParams: Promise<
+    Partial<Record<"vista" | "q" | "fornecedor" | "de" | "ate" | "centro" | "produto" | "etapa" | "pagina", string>>
+  >;
 }) {
   const { slug } = await params;
   const sp = await searchParams;
@@ -34,8 +36,14 @@ export default async function ComprasPage({
     );
 
   const org = session.org;
-  const filtros = { q: sp.q, fornecedor: sp.fornecedor, de: sp.de, ate: sp.ate };
-  const [colunas, dfe, fornecedores] = await Promise.all([
+  const vista = sp.vista === "tabela" || sp.vista === "painel" ? sp.vista : "quadro";
+  const etapa = vista === "tabela" ? ETAPAS.find((e) => e === sp.etapa) : undefined;
+  const pagina = etapa ? Math.min(10_000, Math.max(1, Math.trunc(Number(sp.pagina)) || 1)) : 1;
+  const filtros = {
+    q: sp.q, fornecedor: sp.fornecedor, de: sp.de, ate: sp.ate,
+    centro: sp.centro, produto: sp.produto, etapa, pagina,
+  };
+  const [colunas, dfe, fornecedores, centros, produtos] = await Promise.all([
     getQuadroCompras(org, filtros, slug),
     situacaoDfe(org),
     prisma.supplier.findMany({
@@ -43,6 +51,17 @@ export default async function ComprasPage({
       select: { id: true, name: true },
       orderBy: { name: "asc" },
       take: 500,
+    }),
+    prisma.costCenter.findMany({
+      where: { organizationId: org },
+      select: { id: true, name: true },
+      orderBy: { name: "asc" },
+    }),
+    prisma.product.findMany({
+      where: { organizationId: org },
+      select: { id: true, name: true },
+      orderBy: { name: "asc" },
+      take: 1000,
     }),
   ]);
 
@@ -57,7 +76,6 @@ export default async function ComprasPage({
 
   const pode = (p: Parameters<typeof hasPermission>[2]) =>
     hasPermission(session.role, session.permissions, p);
-  const vista = sp.vista === "tabela" || sp.vista === "painel" ? sp.vista : "quadro";
 
   return (
     <div className="space-y-6">
@@ -67,13 +85,20 @@ export default async function ComprasPage({
         vista={vista}
         colunas={colunas}
         fornecedores={fornecedores}
-        filtros={{ q: sp.q ?? "", fornecedor: sp.fornecedor ?? "", de: sp.de ?? "", ate: sp.ate ?? "" }}
+        centros={centros}
+        produtos={produtos}
+        filtros={{
+          q: sp.q ?? "", fornecedor: sp.fornecedor ?? "", de: sp.de ?? "", ate: sp.ate ?? "",
+          centro: sp.centro ?? "", produto: sp.produto ?? "",
+        }}
+        etapa={etapa ?? ""}
+        pagina={pagina}
         dfe={dfe}
         podeGerenciar={pode("purchasing.manage")}
         podeAprovar={pode("purchasing.approve")}
         podeConfigurar={pode("settings.general")}
       />
-      {vista === "painel" && <PainelCompras org={org} colunas={colunas} />}
+      {vista === "painel" && <PainelCompras org={org} colunas={colunas} filtros={filtros} />}
     </div>
   );
 }

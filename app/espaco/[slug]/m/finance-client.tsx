@@ -189,6 +189,9 @@ export default function FinanceClient({
                       </td>
                       <td className="px-5 py-3 text-slate-500 dark:text-slate-400">
                         {r.category}
+                        {r.costCenter && (
+                          <span className="block text-xs text-slate-400">{r.costCenter}</span>
+                        )}
                       </td>
                       <td
                         className={`px-5 py-3 ${

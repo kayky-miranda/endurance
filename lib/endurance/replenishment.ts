@@ -221,6 +221,7 @@ export async function gerarComprasDaReposicao(
       data: {
         organizationId: orgId,
         supplierId: forn.id,
+        createdByName: actor.name.slice(0, 120),
         status: "aberto",
         total,
         paymentTerm: forn.prazo > 0 ? `${forn.prazo} dias` : "",

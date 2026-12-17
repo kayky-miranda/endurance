@@ -11,8 +11,11 @@ import {
   concluirConferencia,
   conferirDocumento,
   descartarDocumento,
+  definirCentroDaNota,
   liberarPagamento,
   mapearItem,
+  registrarNotaManual,
+  type NotaManualInput,
   registrarDocumento,
   registrarRecebimento,
   vincularPedido,
@@ -22,6 +25,7 @@ import { manifestarDocumento, resolverDfe, sincronizarDfe } from "@/lib/enduranc
 import type { TipoManifestacao } from "@/lib/endurance/fiscal-providers/focus-dfe";
 import {
   ajustarPedido,
+  aprovarEmLote,
   type AjustePedido,
   decidirPedido,
   reenviarParaAprovacao,
@@ -301,5 +305,37 @@ export async function ajustarPedidoAction(orderId: string, a: AjustePedido) {
     await logActivity(gate.session, "purchase.adjust", `Ajustou o pedido PC-${orderId.slice(-6).toUpperCase()}`, orderId);
     rev(gate.session.slug);
   }
+  return r;
+}
+
+export async function aprovarEmLoteAction(ids: string[]) {
+  const gate = await requirePermission("purchasing.approve");
+  if (!gate.ok) return gate;
+  const s = gate.session;
+  const r = await aprovarEmLote(s.org, ids, { id: s.sub, name: s.name, fullAccess: isFullAccess(s.role) });
+  const n = r.aprovados.length + r.pendentes.length;
+  if (n) {
+    await logActivity(s, "purchase.approval", `Aprovou em lote ${n} pedido(s) de compra`);
+    rev(s.slug);
+  }
+  return { ok: true as const, ...r };
+}
+
+export async function registrarNotaManualAction(n: NotaManualInput) {
+  const gate = await requirePermission("purchasing.manage");
+  if (!gate.ok) return gate;
+  const r = await registrarNotaManual(gate.session.org, n);
+  if (r.ok) {
+    await logActivity(gate.session, "purchase.manual_invoice", `Lançou à mão a nota nº ${n.numero}`, r.id);
+    rev(gate.session.slug);
+  }
+  return r;
+}
+
+export async function definirCentroDaNotaAction(invoiceId: string, costCenterId: string | null): Promise<R> {
+  const gate = await requirePermission("purchasing.manage");
+  if (!gate.ok) return gate;
+  const r = await definirCentroDaNota(gate.session.org, invoiceId, costCenterId);
+  if (r.ok) rev(gate.session.slug);
   return r;
 }

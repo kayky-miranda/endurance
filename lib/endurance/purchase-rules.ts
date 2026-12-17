@@ -155,7 +155,8 @@ export type TipoDivergencia =
   | "excedente"
   | "avaria"
   | "frete"
-  | "desconto";
+  | "desconto"
+  | "condicao_pagamento";
 
 export interface Divergencia {
   tipo: TipoDivergencia;
@@ -176,6 +177,30 @@ const brl = (n: number) =>
   n.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 
 /**
+ * Prazos em dias de uma condição escrita à mão: "30/60 dias" → [30, 60],
+ * "à vista" → [0]. Texto que não dá para entender → null (não se compara).
+ */
+export function prazosDaCondicao(texto: string): number[] | null {
+  const t = (texto ?? "").toLowerCase().replace(/\d+([.,]\d+)?\s*%/g, " ").replace(/\d+\s*(x|vezes|parcelas?)(?![a-z])/g, " ");
+  const n = (t.match(/\d+/g) ?? []).map(Number).filter((d) => d <= 720);
+  if (n.length) return /dia|ddl|\//.test(t) || /^[\s\d,;e+-]+$/.test(t) ? n.sort((a, b) => a - b) : null;
+  return /vista/.test(t) ? [0] : null;
+}
+
+/** A nota cobra ANTES do combinado, ou em menos parcelas? (3 dias de folga) */
+function condicaoPior(condicao: string, emissao: string, duplicatas: Duplicata[]): string | null {
+  const prazos = prazosDaCondicao(condicao);
+  if (!prazos || !duplicatas.length) return null;
+  const base = new Date(`${emissao}T12:00:00Z`).getTime();
+  const dias = duplicatas
+    .map((d) => Math.round((new Date(`${d.venc}T12:00:00Z`).getTime() - base) / 864e5))
+    .sort((a, b) => a - b);
+  if (dias.some((d) => !Number.isFinite(d))) return null;
+  const pior = dias.length < prazos.length || prazos.some((p, i) => dias[i] < p - 3);
+  return pior ? `Combinado ${condicao.trim()}; a nota vence em ${dias.join("/")} dia(s).` : null;
+}
+
+/**
  * Compara as três fontes. Sem pedido, só nota × recebido e vínculo de
  * produto. Devolve TODAS as divergências; `bloqueia` diz quais impedem
  * concluir (pelas regras da empresa).
@@ -186,8 +211,9 @@ export function conferir(input: {
     itens: ItemPedido[];
     frete: number;
     desconto: number;
+    condicao?: string;
   } | null;
-  nota: { frete: number; desconto: number };
+  nota: { frete: number; desconto: number; emissao?: string; duplicatas?: Duplicata[] };
   tol: Tolerancias;
 }): Divergencia[] {
   const { itens, pedido, nota, tol } = input;
@@ -285,6 +311,9 @@ export function conferir(input: {
         detalhe: `Desconto combinado ${brl(pedido.desconto)}, na nota ${brl(nota.desconto)}.`,
         bloqueia: tol.bloquearValor,
       });
+    // Só avisa: vencimento se negocia, e a mercadoria não espera por isso.
+    const cond = condicaoPior(pedido.condicao ?? "", nota.emissao ?? "", nota.duplicatas ?? []);
+    if (cond) out.push({ tipo: "condicao_pagamento", detalhe: cond, bloqueia: false });
   }
   return out;
 }

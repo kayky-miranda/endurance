@@ -98,6 +98,8 @@ export async function createReceivableForAppointment(
 }
 
 export interface FinanceRow {
+  /** Centro de custo do título (contas a pagar de compras, D70). */
+  costCenter?: string;
   id: string;
   description: string;
   category: string;
@@ -251,6 +253,16 @@ export async function getFinanceOverview(
       : list("receber", receberPage),
     pagarPage === pedidaPagar ? pagarPedida : list("pagar", pagarPage),
   ]);
+  const idsCentro = [
+    ...new Set(pagarRows.map((e) => e.costCenterId).filter((x): x is string => Boolean(x))),
+  ];
+  const listaCentros = idsCentro.length
+    ? await prisma.costCenter.findMany({
+        where: { organizationId: org, id: { in: idsCentro } },
+        select: { id: true, name: true },
+      })
+    : [];
+  const centros = new Map(listaCentros.map((c) => [c.id, c.name]));
 
   return {
     kpis: {
@@ -262,7 +274,10 @@ export async function getFinanceOverview(
       pagoMes: sumOf(pagosMes, "pagar"),
     },
     receber: receberRows.map((e) => toRow({ ...e, amount: money(e.amount) })),
-    pagar: pagarRows.map((e) => toRow({ ...e, amount: money(e.amount) })),
+    pagar: pagarRows.map((e) => ({
+      ...toRow({ ...e, amount: money(e.amount) }),
+      costCenter: e.costCenterId ? (centros.get(e.costCenterId) ?? "") : "",
+    })),
     receberMeta: pageMeta(receberPage, receberTotal),
     pagarMeta: pageMeta(pagarPage, pagarTotal),
   };

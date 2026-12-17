@@ -9,7 +9,8 @@ import {
 import { getPurchasingAnalytics } from "@/lib/endurance/purchasing-analytics";
 import { PurchasesByMonthChart, CategoryChart } from "../charts-lazy";
 import { KpiCard, RankList, brl } from "../module-kit";
-import type { Coluna } from "@/lib/endurance/purchasing-board";
+import { getComprasPorNota } from "@/lib/endurance/purchases-by-invoice";
+import type { Coluna, FiltrosQuadro } from "@/lib/endurance/purchasing-board";
 
 /**
  * Painel executivo de Compras (KPIs + gráficos + rankings). Era a página
@@ -19,11 +20,16 @@ import type { Coluna } from "@/lib/endurance/purchasing-board";
 export default async function PainelCompras({
   org,
   colunas,
+  filtros,
 }: {
   org: string;
   colunas: Coluna[];
+  filtros: FiltrosQuadro;
 }) {
-  const a = await getPurchasingAnalytics(org, 6);
+  const [a, n] = await Promise.all([
+    getPurchasingAnalytics(org, 6),
+    getComprasPorNota(org, filtros),
+  ]);
   const col = (id: string) => colunas.find((c) => c.id === id)!;
   const divergencias = [...col("faturado").cartoes, ...col("recebido").cartoes].filter((c) =>
     c.alertas.some((x) => x.tom === "erro" || /divergência/.test(x.texto)),
@@ -58,6 +64,24 @@ export default async function PainelCompras({
           to="to-amber-600"
         />
       </div>
+      <section className="space-y-4" aria-label="Compras por nota conferida">
+        <h2 className="text-sm font-semibold text-slate-800 dark:text-slate-100">
+          Compras efetivadas (notas conferidas) {filtros.de || filtros.ate ? "no período filtrado" : "nos últimos 6 meses"}
+        </h2>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <KpiCard icon={DollarSign} label="Mercadoria comprada" value={brl(n.total)} sub={`${n.notas} nota(s)`} from="from-emerald-500" to="to-emerald-600" />
+          <KpiCard icon={Truck} label="Frete (CT-e)" value={brl(n.frete)} sub={`${n.ctes} conhecimento(s)`} from="from-sky-500" to="to-sky-600" />
+        </div>
+        <div className="grid gap-4 lg:grid-cols-3">
+          <RankList title="Fornecedores (por nota)" rows={n.fornecedores.map((s) => ({ label: s.name, meta: `${s.n} nota(s)`, value: brl(s.value) }))} />
+          <RankList title="Por centro de custo" rows={n.centros.map((s) => ({ label: s.name, meta: `${s.n} nota(s)`, value: brl(s.value) }))} />
+          <RankList title="Variação do preço de compra" rows={n.precos.map((s) => ({ label: s.name, meta: `${brl(s.primeiro)} → ${brl(s.ultimo)}`, value: `${s.pct > 0 ? "+" : ""}${s.pct.toLocaleString("pt-BR")}%` }))} />
+        </div>
+      </section>
+
+      <h2 className="text-sm font-semibold text-slate-800 dark:text-slate-100">
+        Pedidos de compra (toda a empresa, sem filtros)
+      </h2>
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         <KpiCard
           icon={DollarSign}

@@ -276,6 +276,9 @@ export interface POExtras {
   expectedDate?: string | null;
   paymentTerm?: string;
   deliveryLocationId?: string | null;
+  costCenterId?: string | null;
+  /** Quem criou (definido pelo servidor, não pela tela). */
+  criadoPor?: string;
 }
 
 export async function createPurchaseOrder(
@@ -321,6 +324,9 @@ export async function createPurchaseOrder(
     if (!loc) return { ok: false, error: "Local de entrega inválido." };
     deliveryLocationId = loc.id;
   }
+  const { centroValido } = await import("./purchase-docs");
+  const centro = await centroValido(org, extras.costCenterId);
+  if (!centro.ok) return centro;
   // Pedido direto (sem solicitação). Antes nascia "enviado" — sem ter ido a
   // lugar nenhum e sem passar por aprovação. Agora nasce em RASCUNHO
   // ("aberto"): vira "enviado" quando sai de fato (PDF/WhatsApp/e-mail), e a
@@ -335,6 +341,8 @@ export async function createPurchaseOrder(
       desconto,
       expectedDate,
       deliveryLocationId,
+      costCenterId: centro.id,
+      createdByName: (extras.criadoPor ?? "").slice(0, 120),
       paymentTerm: (extras.paymentTerm ?? "").trim().slice(0, 80),
       note: (note ?? "").trim().slice(0, 200),
       items: { create: clean },

@@ -11,15 +11,28 @@ const inp = "w-28 rounded-lg border border-slate-200 px-2.5 py-1.5 text-sm dark:
 export default function ConfigClient({
   inicial,
   aprovadores,
+  centros,
+  categorias,
 }: {
   inicial: PoliticaInput;
   aprovadores: { userId: string; name: string; email: string; aprovador: boolean; limite: number }[];
+  centros: { id: string; name: string }[];
+  categorias: string[];
 }) {
   const [p, setP] = useState(inicial);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState("");
   const [lista, setLista] = useState(aprovadores);
   const set = <K extends keyof PoliticaInput>(k: K, v: PoliticaInput[K]) => setP((x) => ({ ...x, [k]: v }));
+
+  const alterna = (k: "centrosObrigatorios" | "categoriasObrigatorias", v: string) => {
+    const l = p[k] ?? [];
+    set(k, l.includes(v) ? l.filter((x) => x !== v) : [...l, v]);
+  };
+  const grupos = [
+    { k: "centrosObrigatorios" as const, titulo: "Centros de custo que sempre exigem aprovação", ops: centros.map((c) => ({ v: c.id, nome: c.name })) },
+    { k: "categoriasObrigatorias" as const, titulo: "Categorias de produto que sempre exigem aprovação", ops: categorias.map((c) => ({ v: c, nome: c })) },
+  ].filter((g) => g.ops.length > 0);
 
   async function salvar() {
     setBusy(true);
@@ -52,6 +65,18 @@ export default function ConfigClient({
               Aprovações necessárias (pessoas diferentes)
               <input className={`${inp} mt-1 block`} type="number" min={1} max={5} value={p.aprovacoesNecessarias} onChange={(e) => set("aprovacoesNecessarias", Number(e.target.value) || 1)} />
             </label>
+            {grupos.map((g) => (
+              <fieldset key={g.k} className="text-sm text-slate-600 dark:text-slate-300">
+                <legend>{g.titulo}</legend>
+                <div className="mt-1 flex max-h-40 flex-wrap gap-x-4 gap-y-1 overflow-y-auto">
+                  {g.ops.map((o) => (
+                    <label key={o.v} className="flex items-center gap-1.5">
+                      <input type="checkbox" checked={(p[g.k] ?? []).includes(o.v)} onChange={() => alterna(g.k, o.v)} /> {o.nome}
+                    </label>
+                  ))}
+                </div>
+              </fieldset>
+            ))}
           </div>
         )}
       </section>

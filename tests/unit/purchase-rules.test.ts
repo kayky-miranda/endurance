@@ -8,6 +8,7 @@ import {
   lerDuplicatas,
   lerItens,
   lerTotais,
+  prazosDaCondicao,
   sugerirPedido,
   type ItemConferencia,
   type Tolerancias,
@@ -178,5 +179,41 @@ describe("unidadesACobrar", () => {
     [12, 3, 10, 3],
   ])("entrou %i, recebe %i, faturado %i → cobra %i", (a, q, f, r) => {
     expect(unidadesACobrar(a, q, f)).toBe(r);
+  });
+});
+
+describe("condição de pagamento", () => {
+  it.each([
+    ["30/60 dias", [30, 60]],
+    ["28 dias", [28]],
+    ["à vista", [0]],
+    ["2x 30/60 dias", [30, 60]],
+    ["30 dias com 5% de desconto", [30]],
+    ["30/60/90", [30, 60, 90]],
+    ["a combinar", null],
+    ["", null],
+  ])("%s", (t, r) => expect(prazosDaCondicao(t)).toEqual(r));
+
+  const dup = (...v: string[]) => v.map((venc, i) => ({ n: String(i + 1), venc, valor: 10 }));
+  const roda = (condicao: string, duplicatas: ReturnType<typeof dup>) =>
+    conferir({
+      itens: [item()],
+      pedido: { ...pedido(), condicao },
+      nota: { frete: 25, desconto: 10, emissao: "2026-12-01", duplicatas },
+      tol: TOL,
+    });
+  it("vence antes do combinado: avisa sem bloquear", () => {
+    const d = roda("30 dias", dup("2026-12-11"));
+    expect(d).toHaveLength(1);
+    expect(d[0]).toMatchObject({ tipo: "condicao_pagamento", bloqueia: false });
+  });
+  it("menos parcelas que o combinado: avisa", () => expect(roda("30/60 dias", dup("2026-12-31"))).toHaveLength(1));
+  it("no prazo, com folga de 3 dias ou depois: nada", () => {
+    expect(roda("30 dias", dup("2026-12-29"))).toEqual([]);
+    expect(roda("30 dias", dup("2027-01-20"))).toEqual([]);
+  });
+  it("condição que não se entende ou nota sem duplicata: não inventa", () => {
+    expect(roda("a combinar", dup("2026-12-02"))).toEqual([]);
+    expect(roda("30 dias", [])).toEqual([]);
   });
 });

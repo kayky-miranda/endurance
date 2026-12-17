@@ -509,6 +509,87 @@ try {
     check(antesDesc === 3 && depoisDesc === 0, "descartar devolve o que estava em conferência", `${antesDesc} → ${depoisDesc}`);
     await db.purchaseSettings.update({ where: { organizationId: A.org }, data: { entradaAntecipada: false } });
 
+    secao("10e. Centro de custo, aprovação em lote, nota manual e painel por nota (D70)");
+    {
+      const { createPurchaseOrder } = await import("../lib/endurance/purchasing.ts");
+      const { getComprasPorNota } = await import("../lib/endurance/purchases-by-invoice.ts");
+      const obra = await db.costCenter.create({ data: { organizationId: A.org, name: "Obra" } });
+      const alheio = await db.costCenter.create({ data: { organizationId: B.org, name: "Da B" } });
+      const pr = await db.product.create({ data: { organizationId: A.org, name: "CC-PROD", sku: "CC-PROD", price: "20", cost: "8", stock: 0, category: "Elétrica" } });
+      const regra = (x: object) =>
+        apr.salvarPolitica(A.org, {
+          exigeAprovacao: true, autoAprovarAte: 500, aprovacoesNecessarias: 1, toleranciaQtdPct: 0, toleranciaValorPct: 0,
+          bloquearDivergenciaQtd: true, bloquearDivergenciaValor: true, cienciaAutomatica: false, ...x,
+        });
+      const pedir = async (qtd: number, centro: string | null, condicao = "") => {
+        const r = await createPurchaseOrder(A.org, forn.id, [{ productId: pr.id, name: "CC-PROD", quantity: qtd, unitCost: 10 }], "", { costCenterId: centro, criadoPor: "Ana Compradora", paymentTerm: condicao });
+        const o = await db.purchaseOrder.findFirst({ where: { organizationId: A.org }, orderBy: { createdAt: "desc" } });
+        return { r, o: o! };
+      };
+      await regra({});
+      const x1 = await pedir(5, obra.id);
+      check(x1.r.ok && x1.o.status === "aberto" && x1.o.costCenterId === obra.id && x1.o.createdByName === "Ana Compradora", "R$ 50 passa sozinho; centro e responsável gravados", x1.o.status);
+      check(!(await pedir(5, alheio.id)).r.ok, "centro de custo de outra empresa é recusado");
+      await regra({ centrosObrigatorios: [obra.id, alheio.id] });
+      const cfg1 = await docs.getPurchaseSettings(A.org);
+      check(cfg1.centrosObrigatorios.length === 1, "regra só guarda centro da própria empresa");
+      const x2 = await pedir(5, obra.id);
+      const x3 = await pedir(5, null);
+      check(x2.o.status === "aguardando_aprovacao" && x3.o.status === "aberto", "centro obrigatório exige aprovação mesmo abaixo do limite", `${x2.o.status}/${x3.o.status}`);
+      await regra({ categoriasObrigatorias: ["Elétrica"] });
+      const x4 = await pedir(5, null);
+      check(x4.o.status === "aguardando_aprovacao", "categoria obrigatória exige aprovação", x4.o.status);
+      const x5 = await pedir(900, null);
+      const lote = await apr.aprovarEmLote(A.org, [x4.o.id, x5.o.id, x4.o.id], { id: A.gerente.id, name: A.gerente.name, fullAccess: false });
+      const [s4, s5] = await Promise.all([x4.o.id, x5.o.id].map((id) => db.purchaseOrder.findUnique({ where: { id } })));
+      check(lote.aprovados.length === 1 && lote.recusados.length === 1 && s4?.status === "aberto" && s5?.status === "aguardando_aprovacao", "lote: aprova o que cabe na alçada (5.000) e recusa o de 9.000", JSON.stringify(lote));
+
+      const hoje = new Date(Date.now() - 3 * 3600_000).toISOString().slice(0, 10);
+      const base = { supplierId: forn.id, numero: 777001, emissao: hoje, vencimento: hoje, itens: [{ productId: pr.id, qty: 4, unitCost: 10 }] };
+      const m1 = await docs.registrarNotaManual(A.org, { ...base, costCenterId: obra.id });
+      const idM = m1.ok ? m1.id : "";
+      const antes = (await db.product.findUnique({ where: { id: pr.id } }))!.stock;
+      const tit0 = await db.financialEntry.count({ where: { importedInvoiceId: idM } });
+      check(m1.ok && antes === 0 && tit0 === 0, "nota manual entra no quadro sem mexer em estoque nem financeiro", m1.ok ? "" : m1.error);
+      check(!(await docs.registrarNotaManual(A.org, base)).ok, "mesmo número e fornecedor: recusa a repetida");
+      const dupla = await Promise.all([1, 2].map(() => docs.registrarNotaManual(A.org, { ...base, numero: 777002 })));
+      check(dupla.filter((d) => d.ok).length === 1, "dois cliques criam uma nota só");
+      check(!(await docs.registrarNotaManual(A.org, { ...base, numero: 777003, itens: [{ productId: pr.id, qty: 0, unitCost: 1 }] })).ok, "quantidade zero é recusada");
+      check(!(await docs.registrarNotaManual(B.org, { ...base, numero: 777004 })).ok, "fornecedor de outra empresa é recusado");
+
+      // Condição de pagamento: combinado 30 dias, a nota vence hoje.
+      await regra({});
+      const x6 = await pedir(4, obra.id, "30 dias");
+      check((await docs.vincularPedido(A.org, idM, x6.o.id)).ok, "nota manual vincula ao pedido");
+      const itM = await db.importedInvoiceItem.findMany({ where: { invoiceId: idM } });
+      await docs.registrarRecebimento(A.org, idM, itM.map((i) => ({ itemId: i.id, qtyRecebida: 4 })), ator);
+      const cM = await docs.conferirDocumento(A.org, idM);
+      check(cM.ok && cM.divergencias.some((d) => d.tipo === "condicao_pagamento") && !cM.bloqueia, "vencimento antes do combinado avisa e não trava", cM.ok ? cM.divergencias.map((d) => d.detalhe).join("; ") : "");
+      const fim = await docs.concluirConferencia(A.org, idM, ator);
+      const tit = await db.financialEntry.findMany({ where: { importedInvoiceId: idM } });
+      check(fim.ok && tit.length === 1 && Number(tit[0].amount) === 40 && tit[0].costCenterId === obra.id && !tit[0].bloqueado, "conclusão: título de R$ 40 com o centro de custo", fim.ok ? "" : fim.error);
+      check((await db.product.findUnique({ where: { id: pr.id } }))!.stock === 4, "conclusão: 4 no estoque");
+
+      // A mesma nota chega depois em XML (número 777001).
+      const chX = chaveNova(FORN);
+      const chMesmo = chX.slice(0, 25) + "000777001" + chX.slice(34);
+      const rx = await docs.registrarDocumento(A.org, { origem: "xml", xml: xmlNota({ chave: chMesmo, cnpj: FORN, nome: "Elétrica Fornecedora", itens: [{ cProd: "CC-PROD", nome: "CC-PROD", qtd: 4, unit: 10 }] }) });
+      const idX = rx.ok ? rx.id : "";
+      const itX = await db.importedInvoiceItem.findMany({ where: { invoiceId: idX } });
+      await docs.registrarRecebimento(A.org, idX, itX.map((i) => ({ itemId: i.id, qtyRecebida: 4 })), ator);
+      const fx = await docs.concluirConferencia(A.org, idX, ator);
+      check(!fx.ok && (await db.product.findUnique({ where: { id: pr.id } }))!.stock === 4, "XML da nota já lançada à mão não entra de novo", fx.ok ? "ENTROU" : fx.error);
+      await docs.descartarDocumento(A.org, idX);
+
+      const pn = await getComprasPorNota(A.org, { centro: obra.id });
+      check(pn.total === 40 && pn.notas === 1 && pn.centros[0]?.name === "Obra", "painel por nota filtra por centro de custo", JSON.stringify(pn.centros));
+      const qc = await getQuadroCompras(A.org, { centro: obra.id }, "x");
+      check(qc.find((c) => c.id === "conferido")!.total === 1, "quadro filtra por centro de custo");
+      const qp = await getQuadroCompras(A.org, { produto: pr.id }, "x");
+      check(qp.find((c) => c.id === "conferido")!.total === 1 && qp.find((c) => c.id === "faturado")!.cartoes[0]?.vencimento !== null, "quadro filtra por produto e mostra o vencimento");
+      await regra({ autoAprovarAte: 500, aprovacoesNecessarias: 2 });
+    }
+
     secao("10b. Reposição: estoque mínimo e compra em um clique");
     const { getReplenishment, gerarComprasDaReposicao } = await import("../lib/endurance/replenishment.ts");
     const fita = await db.product.create({ data: { organizationId: A.org, name: "Fita isolante", price: "8", cost: "3", stock: 0, minStock: 20 } });
@@ -569,6 +650,10 @@ try {
     check(ms < 3000, "quadro com 2.000+ notas em menos de 3 s", `${ms.toFixed(0)} ms (máquina local → Neon)`);
     const t1 = performance.now();
     await getQuadroCompras(A.org, { q: "Volume 1999" }, "x");
+    const etapaCheia = q.reduce((m, c) => (c.total > m.total ? c : m)).id;
+    const pg = async (n: number) => (await getQuadroCompras(A.org, { etapa: etapaCheia, pagina: n }, "x")).find((c) => c.id === etapaCheia)!.cartoes.map((c) => c.id);
+    const [p1, p2] = [await pg(1), await pg(2)];
+    check(p1.length === 30 && p2.length === 30 && !p2.some((i) => p1.includes(i)), "tabela pagina sem repetir documento");
     check(performance.now() - t1 < 3000, "pesquisa no volume", `${(performance.now() - t1).toFixed(0)} ms`);
   });
 } catch (e) {

@@ -53,6 +53,8 @@ export async function getPurchaseSettings(org: string) {
     bloquearDivergenciaValor: s?.bloquearDivergenciaValor ?? true,
     cienciaAutomatica: s?.cienciaAutomatica ?? false,
     entradaAntecipada: s?.entradaAntecipada ?? false,
+    centrosObrigatorios: s?.centrosObrigatorios ?? [],
+    categoriasObrigatorias: s?.categoriasObrigatorias ?? [],
   };
 }
 
@@ -320,11 +322,13 @@ async function vincularPedidoSugerido(org: string, invoiceId: string) {
   const abertos = sugerirPedido(c.nota, c.candidatos.filter((p) => p.status !== "recebido"));
   const s = abertos && abertos.score >= 85 ? abertos : sugerirPedido(c.nota, c.candidatos.filter((p) => p.status === "recebido"));
   // Vínculo automático só com confiança alta; abaixo disso fica a sugestão.
-  if (s && s.score >= 85)
+  if (s && s.score >= 85) {
+    const o = await prisma.purchaseOrder.findUnique({ where: { id: s.id }, select: { costCenterId: true } });
     await prisma.importedInvoice.updateMany({
       where: { id: invoiceId, organizationId: org, orderId: null },
-      data: { orderId: s.id },
+      data: { orderId: s.id, ...(o?.costCenterId ? { costCenterId: o.costCenterId } : {}) },
     });
+  }
 }
 
 export async function vincularPedido(
@@ -335,16 +339,18 @@ export async function vincularPedido(
   const doc = await prisma.importedInvoice.findUnique({ where: { id: invoiceId } });
   if (!doc || doc.organizationId !== org) return { ok: false, error: "Documento não encontrado." };
   if (doc.etapa === "conferido") return { ok: false, error: "Documento já conferido — o vínculo não muda mais." };
+  let costCenterId = doc.costCenterId;
   if (orderId) {
-    const o = await prisma.purchaseOrder.findUnique({ where: { id: orderId }, select: { organizationId: true, supplierId: true, status: true } });
+    const o = await prisma.purchaseOrder.findUnique({ where: { id: orderId }, select: { costCenterId: true, organizationId: true, supplierId: true, status: true } });
     if (!o || o.organizationId !== org) return { ok: false, error: "Pedido não encontrado." };
     if (doc.supplierId && o.supplierId !== doc.supplierId)
       return { ok: false, error: "O pedido é de outro fornecedor." };
     const esperaNota = o.status === "recebido" && (await entradasDoPedido(prisma, org, orderId)).semNota.size > 0;
     if (!PEDIDO_ABERTO.includes(o.status) && !esperaNota)
       return { ok: false, error: "O pedido não está em aberto." };
+    costCenterId ??= o.costCenterId; // escolha já feita na nota prevalece
   }
-  await prisma.importedInvoice.update({ where: { id: invoiceId }, data: { orderId } });
+  await prisma.importedInvoice.update({ where: { id: invoiceId }, data: { orderId, costCenterId } });
   return { ok: true };
 }
 
@@ -599,6 +605,168 @@ async function pedidosVinculaveis(org: string, supplierId: string) {
   return pedidos.filter((_, k) => ok[k]);
 }
 
+const diaBr = (d: Date) => new Date(d.getTime() - 3 * 3600_000).toISOString().slice(0, 10);
+
+/**
+ * A mesma nota lançada à mão e depois capturada (ou importada) tem chaves
+ * diferentes, e a unicidade da chave não pega. Concluir as duas dobraria
+ * estoque e contas.
+ */
+async function mesmaNotaPorOutroCaminho(
+  org: string,
+  doc: { id: string; origem: string; supplierId: string | null; numero: number; modelo: string },
+): Promise<string | null> {
+  if (!doc.supplierId || !doc.numero || doc.modelo === "57") return null;
+  const outra = await prisma.importedInvoice.findFirst({
+    where: {
+      organizationId: org,
+      supplierId: doc.supplierId,
+      numero: doc.numero,
+      id: { not: doc.id },
+      modelo: { not: "57" },
+      etapa: "conferido",
+      origem: doc.origem === "manual" ? { not: "manual" } : "manual",
+    },
+    select: { id: true },
+  });
+  return outra ? "Esta nota já foi conferida por outro caminho (lançamento manual ou XML). Descarte a repetida." : null;
+}
+
+export interface NotaManualInput {
+  supplierId: string;
+  numero: number;
+  serie?: number;
+  /** AAAA-MM-DD */
+  emissao: string;
+  vencimento?: string | null;
+  frete?: number;
+  desconto?: number;
+  costCenterId?: string | null;
+  itens: { productId: string; qty: number; unitCost: number }[];
+}
+
+/**
+ * Nota lançada à mão (sem XML). Entra em "Faturado" e segue o mesmo caminho das
+ * outras: receber → conferir → concluir. Nada vai ao estoque aqui.
+ */
+export async function registrarNotaManual(
+  org: string,
+  n: NotaManualInput,
+): Promise<{ ok: true; id: string } | { ok: false; error: string }> {
+  const data = (s: unknown) =>
+    typeof s === "string" && /^\d{4}-\d{2}-\d{2}$/.test(s) && Number.isFinite(Date.parse(s)) ? s : null;
+  const numero = Math.trunc(Number(n.numero));
+  const serie = Math.max(0, Math.trunc(Number(n.serie) || 0));
+  if (!(numero > 0 && numero <= 999_999_999)) return { ok: false, error: "Informe o número da nota." };
+  const emissao = data(n.emissao);
+  if (!emissao) return { ok: false, error: "Data de emissão inválida." };
+  const venc = n.vencimento ? data(n.vencimento) : null;
+  if (n.vencimento && !venc) return { ok: false, error: "Vencimento inválido." };
+  const forn = await prisma.supplier.findFirst({ where: { id: n.supplierId, organizationId: org } });
+  if (!forn) return { ok: false, error: "Escolha o fornecedor." };
+  const centro = await centroValido(org, n.costCenterId);
+  if (!centro.ok) return centro;
+
+  const linhas = (n.itens ?? []).slice(0, 200).map((i) => ({
+    productId: i.productId,
+    qty: Math.trunc(Number(i.qty)),
+    cents: Math.round(Number(i.unitCost) * 100),
+  }));
+  if (!linhas.length) return { ok: false, error: "Adicione ao menos um item." };
+  if (linhas.some((l) => !(l.qty > 0) || !(l.cents >= 0))) return { ok: false, error: "Quantidade ou custo inválido." };
+  const produtos = await prisma.product.findMany({
+    where: { organizationId: org, id: { in: linhas.map((l) => l.productId) } },
+    select: { id: true, name: true, sku: true, barcode: true, ncm: true },
+  });
+  const p = new Map(produtos.map((x) => [x.id, x]));
+  if (linhas.some((l) => !p.has(l.productId))) return { ok: false, error: "Produto não encontrado." };
+
+  const sub = linhas.reduce((a, l) => a + l.qty * l.cents, 0);
+  const frete = Math.max(0, Math.round((Number(n.frete) || 0) * 100));
+  const desc = Math.min(sub, Math.max(0, Math.round((Number(n.desconto) || 0) * 100)));
+  const total = (sub + frete - desc) / 100;
+
+  const igual = await prisma.importedInvoice.findFirst({
+    where: { organizationId: org, supplierId: forn.id, numero, modelo: { not: "57" }, etapa: { not: "descartado" } },
+    select: { id: true },
+  });
+  if (igual) return { ok: false, error: `Já existe a nota nº ${numero} deste fornecedor no quadro.` };
+
+  try {
+    const id = await orgTx(org, async (tx) => {
+      // Lançamento manual descartado libera o número para ser refeito.
+      const chave = `MANUAL-${forn.id}-${serie}-${numero}`;
+      await tx.importedInvoice.deleteMany({ where: { organizationId: org, chave, etapa: "descartado" } });
+      const doc = await tx.importedInvoice.create({
+        data: {
+          organizationId: org,
+          chave,
+          origem: "manual",
+          modelo: "55",
+          serie,
+          numero,
+          emitCnpj: forn.cnpj,
+          emitNome: forn.name.slice(0, 160),
+          supplierId: forn.id,
+          total,
+          itemsCount: linhas.length,
+          dhEmi: new Date(`${emissao}T12:00:00-03:00`),
+          vFrete: frete / 100,
+          vDesc: desc / 100,
+          costCenterId: centro.id,
+          duplicatas: venc ? [{ n: "001", venc, valor: total }] : undefined,
+        },
+      });
+      await tx.importedInvoiceItem.createMany({
+        data: linhas.map((l, i) => {
+          const x = p.get(l.productId)!;
+          return {
+            organizationId: org,
+            invoiceId: doc.id,
+            nItem: i + 1,
+            cProd: x.sku,
+            ean: x.barcode,
+            ncm: x.ncm,
+            name: x.name.slice(0, 200),
+            unit: "UN",
+            qty: l.qty,
+            unitCost: l.cents / 100,
+            total: (l.qty * l.cents) / 100,
+            productId: l.productId,
+          };
+        }),
+      });
+      return doc.id;
+    });
+    await vincularPedidoSugerido(org, id);
+    return { ok: true, id };
+  } catch (e) {
+    if ((e as { code?: string }).code === "P2002")
+      return { ok: false, error: `Já existe a nota nº ${numero} deste fornecedor no quadro.` };
+    throw e;
+  }
+}
+
+/** Centro de custo da própria empresa e ativo (ou nenhum). */
+export async function centroValido(
+  org: string,
+  id: string | null | undefined,
+): Promise<{ ok: true; id: string | null } | { ok: false; error: string }> {
+  if (!id) return { ok: true, id: null };
+  const c = await prisma.costCenter.findFirst({ where: { id, organizationId: org, active: true }, select: { id: true } });
+  return c ? { ok: true, id: c.id } : { ok: false, error: "Centro de custo inválido." };
+}
+
+export async function definirCentroDaNota(org: string, invoiceId: string, costCenterId: string | null) {
+  const c = await centroValido(org, costCenterId);
+  if (!c.ok) return c;
+  const r = await prisma.importedInvoice.updateMany({
+    where: { id: invoiceId, organizationId: org, etapa: { in: ["faturado", "recebido"] } },
+    data: { costCenterId: c.id },
+  });
+  return r.count ? { ok: true as const } : { ok: false as const, error: "Documento já concluído ou não encontrado." };
+}
+
 /** Conferência a três vias, calculada agora (nada é gravado além do resumo). */
 export async function conferirDocumento(
   org: string,
@@ -642,17 +810,32 @@ export async function conferirDocumento(
           })),
           frete: money(pedido.frete),
           desconto: money(pedido.desconto),
+          condicao: pedido.paymentTerm,
         }
       : null,
-    nota: { frete: money(doc.vFrete), desconto: money(doc.vDesc) },
+    nota: {
+      frete: money(doc.vFrete),
+      desconto: money(doc.vDesc),
+      emissao: diaBr(doc.dhEmi),
+      duplicatas: (Array.isArray(doc.duplicatas) ? doc.duplicatas : []) as unknown as Duplicata[],
+    },
     tol: tolerancias(cfg),
   });
+  const repetida = await mesmaNotaPorOutroCaminho(org, doc);
+  if (repetida)
+    divergencias.unshift({ tipo: "sem_vinculo", detalhe: repetida, bloqueia: true });
   if (doc.situacao !== "autorizada")
     divergencias.unshift({ tipo: "sem_vinculo", detalhe: "Nota cancelada na SEFAZ.", bloqueia: true });
   const bloqueia = divergencias.some((d) => d.bloqueia);
+  // Antes do recebimento, "recebido 0" é só mercadoria a caminho: não vira
+  // alerta no cartão (a conclusão continua exigindo o recebimento).
+  const doQuadro = doc.etapa === "faturado" ? divergencias.filter((d) => d.tipo !== "faltante") : divergencias;
   await prisma.importedInvoice.update({
     where: { id: doc.id },
-    data: { divergencias: divergencias.length, bloqueada: bloqueia || doc.bloqueada && doc.situacao !== "autorizada" },
+    data: {
+      divergencias: doQuadro.length,
+      bloqueada: doQuadro.some((d) => d.bloqueia) || (doc.bloqueada && doc.situacao !== "autorizada"),
+    },
   });
   return { ok: true, divergencias, bloqueia };
 }
@@ -835,7 +1018,7 @@ export async function concluirConferencia(
                 valor: money(doc.total),
               },
             ];
-        const label = doc.modelo === "57" ? "CT-e" : "NF-e";
+        const label = doc.modelo === "57" ? "CT-e" : doc.origem === "manual" ? "NF" : "NF-e";
         for (const p of parcelas) {
           await tx.financialEntry.create({
             data: {
@@ -849,6 +1032,7 @@ export async function concluirConferencia(
               supplierId: doc.supplierId,
               purchaseOrderId: doc.orderId,
               importedInvoiceId: doc.id,
+              costCenterId: doc.costCenterId,
               parcela: p.n,
               // Divergência de valor aceita pela regra: título nasce TRAVADO.
               bloqueado: temDivergenciaValor,
@@ -1020,7 +1204,12 @@ export async function getDocumentoDetalhe(org: string, id: string) {
     include: { items: { orderBy: { nItem: "asc" } } },
   });
   if (!doc || doc.organizationId !== org) return null;
-  const [supplier, pedido, candidatos, sugestao, produtos, titulos, conf] = await Promise.all([
+  const [centros, supplier, pedido, candidatos, sugestao, produtos, titulos, conf] = await Promise.all([
+    prisma.costCenter.findMany({
+      where: { organizationId: org, OR: [{ active: true }, { id: doc.costCenterId ?? "" }] },
+      select: { id: true, name: true },
+      orderBy: { name: "asc" },
+    }),
     doc.supplierId
       ? prisma.supplier.findUnique({ where: { id: doc.supplierId }, select: { id: true, name: true, cnpj: true, paymentTermDays: true } })
       : Promise.resolve(null),
@@ -1068,6 +1257,8 @@ export async function getDocumentoDetalhe(org: string, id: string) {
     conferidoPor: doc.conferidoPor,
     conferidoEm: doc.conferidoEm?.toISOString() ?? null,
     temXml: Boolean(doc.xml),
+    costCenterId: doc.costCenterId,
+    centros,
     duplicatas: dups,
     supplier,
     pedido: pedido

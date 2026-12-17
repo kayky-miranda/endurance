@@ -48,7 +48,7 @@ export async function createPurchaseOrderAction(
   const gate = await requirePermission("purchasing.manage");
   if (!gate.ok) return gate;
   const s = gate.session;
-  const res = await createPurchaseOrder(s.org, supplierId, items, note, extras);
+  const res = await createPurchaseOrder(s.org, supplierId, items, note, { ...extras, criadoPor: s.name });
   if (res.ok) {
     rev(s.slug);
     await logActivity(

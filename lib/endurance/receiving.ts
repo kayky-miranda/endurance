@@ -351,6 +351,7 @@ export async function receiveOrder(
               dueDate: due,
               supplierId: order.supplierId,
               purchaseOrderId: orderId,
+              costCenterId: order.costCenterId,
             },
           });
         }

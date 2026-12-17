@@ -109,12 +109,14 @@ export function NewOrder({
   suggestion,
   onSaved,
   locations = [],
+  costCenters = [],
 }: {
   suppliers: SupplierRow[];
   products: ProductPick[];
   suggestion: SuggestedItem[];
   onSaved: () => void;
   locations?: { id: string; name: string }[];
+  costCenters?: { id: string; name: string }[];
 }) {
   const [supplierId, setSupplierId] = useState(suppliers[0]?.id ?? "");
   const [items, setItems] = useState<POItem[]>([]);
@@ -124,6 +126,7 @@ export function NewOrder({
   const [previsao, setPrevisao] = useState("");
   const [condicao, setCondicao] = useState("");
   const [localId, setLocalId] = useState("");
+  const [centroId, setCentroId] = useState("");
   const [pick, setPick] = useState("");
   const [err, setErr] = useState<string | null>(null);
   const [pending, start] = useTransition();
@@ -173,6 +176,7 @@ export function NewOrder({
         expectedDate: previsao || null,
         paymentTerm: condicao,
         deliveryLocationId: localId || null,
+        costCenterId: centroId || null,
       });
       if (res.ok) {
         setItems([]);
@@ -294,6 +298,14 @@ export function NewOrder({
             <input value={desconto} onChange={(e) => setDesconto(e.target.value)} inputMode="decimal" placeholder="Desconto (R$)" aria-label="Desconto" className={inputCls} />
             <input value={condicao} onChange={(e) => setCondicao(e.target.value)} placeholder="Condição de pagamento (ex.: 30/60 dias)" aria-label="Condição de pagamento" className={inputCls} />
             <input type="date" value={previsao} onChange={(e) => setPrevisao(e.target.value)} aria-label="Previsão de entrega" className={inputCls} />
+            {costCenters.length > 0 && (
+              <select value={centroId} onChange={(e) => setCentroId(e.target.value)} aria-label="Centro de custo" className={`${inputCls} sm:col-span-2`}>
+                <option value="">Sem centro de custo</option>
+                {costCenters.map((c) => (
+                  <option key={c.id} value={c.id}>{c.name}</option>
+                ))}
+              </select>
+            )}
             {locations.length > 1 && (
               <select value={localId} onChange={(e) => setLocalId(e.target.value)} aria-label="Local de entrega" className={`${inputCls} sm:col-span-2`}>
                 <option value="">Local de entrega: padrão</option>

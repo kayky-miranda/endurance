@@ -18,6 +18,7 @@ import type { DocumentoDetalhe } from "@/lib/endurance/purchase-docs";
 import {
   cadastrarFornecedorAction,
   concluirConferenciaAction,
+  definirCentroDaNotaAction,
   descartarDocumentoAction,
   liberarPagamentoAction,
   manifestarAction,
@@ -63,7 +64,7 @@ export default function NotaClient({
   const [busy, setBusy] = useState("");
   const [msg, setMsg] = useState<{ tom: "ok" | "erro"; texto: string } | null>(null);
   const aberto = doc.etapa === "faturado" || doc.etapa === "recebido";
-  const docLabel = doc.modelo === "57" ? "CT-e" : doc.modelo === "65" ? "NFC-e" : "NF-e";
+  const docLabel = doc.origem === "manual" ? "Nota manual" : doc.modelo === "57" ? "CT-e" : doc.modelo === "65" ? "NFC-e" : "NF-e";
 
   // Recebimento: começa pelo que a nota diz (o operador corrige o que faltou).
   const [linhas, setLinhas] = useState(() =>
@@ -138,9 +139,11 @@ export default function NotaClient({
             </h1>
             <p className="text-xs text-slate-500">
               CNPJ {doc.emitCnpj || "—"} · emitida em {dataBr(doc.dhEmi)} ·{" "}
-              {doc.origem === "dfe" ? "capturada pelo DF-e" : doc.origem === "xml" ? "XML importado" : "pela chave"}
+              {doc.origem === "dfe" ? "capturada pelo DF-e" : doc.origem === "xml" ? "XML importado" : doc.origem === "manual" ? "lançada à mão" : "pela chave"}
             </p>
-            <p className="mt-1 break-all font-mono text-[11px] text-slate-400">{doc.chave}</p>
+            {doc.origem !== "manual" && (
+              <p className="mt-1 break-all font-mono text-[11px] text-slate-400">{doc.chave}</p>
+            )}
           </div>
           <div className="text-right">
             <p className="text-2xl font-semibold text-slate-800 dark:text-slate-100">{brl(doc.total)}</p>
@@ -158,7 +161,7 @@ export default function NotaClient({
             <span className="rounded bg-red-500/10 px-2 py-1 font-semibold text-red-600">Nota {doc.situacao} na SEFAZ</span>
           )}
           {doc.bloqueada && <span className="rounded bg-red-500/10 px-2 py-1 text-red-600">Bloqueada — revisar</span>}
-          {doc.modelo === "55" && (
+          {doc.modelo === "55" && doc.origem !== "manual" && (
             <span className="rounded bg-slate-100 px-2 py-1 text-slate-600 dark:bg-ink-800 dark:text-slate-300">
               Manifestação: {MANIF[doc.manifestacao] ?? doc.manifestacao}
             </span>
@@ -254,6 +257,23 @@ export default function NotaClient({
             </p>
           ) : (
             <p className="text-sm text-slate-500">Nota sem pedido — pode ser recebida e conferida assim mesmo.</p>
+          )}
+          {doc.centros.length > 0 && (
+            <label className="mt-2 block text-xs text-slate-500">
+              Centro de custo
+              <select
+                aria-label="Centro de custo"
+                value={doc.costCenterId ?? ""}
+                disabled={Boolean(busy) || !aberto || !podeGerenciar}
+                onChange={(e) => rodar("cc", () => definirCentroDaNotaAction(doc.id, e.target.value || null), () => "Centro de custo gravado.")}
+                className="mt-1 w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-sm dark:border-ink-600 dark:bg-ink-950 dark:text-slate-100"
+              >
+                <option value="">Sem centro de custo</option>
+                {doc.centros.map((c) => (
+                  <option key={c.id} value={c.id}>{c.name}</option>
+                ))}
+              </select>
+            </label>
           )}
           {doc.sugestao && !doc.pedido && (
             <p className="mt-1 text-xs text-sky-700 dark:text-sky-300">

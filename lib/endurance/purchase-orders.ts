@@ -69,6 +69,7 @@ export async function generateFromQuotation(
       items: true,
       suppliers: { include: { prices: true } },
       orders: { select: { id: true } },
+      requisition: { select: { costCenterId: true, requesterName: true } },
     },
   });
   if (!q || q.organizationId !== org)
@@ -108,6 +109,8 @@ export async function generateFromQuotation(
       requisitionId: q.requisitionId,
       status: "aberto",
       total,
+      costCenterId: q.requisition?.costCenterId ?? null,
+      createdByName: q.requisition?.requesterName ?? "",
       paymentTerm: winner.paymentTerm,
       expectedDate: expected,
       items: { create: items },

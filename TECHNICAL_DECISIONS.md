@@ -1817,3 +1817,25 @@ não acontecia, o que escondia o problema. Com RLS desligado, nunca ocorreu.
 `check-rls-app.mts`. Os verificadores `check-*` agora abrem escopo e valem nos
 dois modos. A trava do E2E também confere `DATABASE_URL_RLS`, que antes podia
 ser completada pelo `.env` (produção).
+
+## D70 · Compras: o que faltava da especificação
+
+**Por quê.** Conferindo o pedido original item a item contra o código, havia
+lacunas que a checklist dava como feitas.
+
+- **Centro de custo** no pedido, na nota e no título. A nota herda o do pedido
+  ao vincular; a escolha feita na nota prevalece.
+- **Aprovação obrigatória** por centro ou categoria, mesmo abaixo do limite
+  automático. **Aprovar em lote** chama `decidirPedido` um a um: as alçadas
+  valem igual, e o que não cabe volta com o motivo.
+- **Nota manual** (`origem = manual`, chave `MANUAL-fornecedor-série-número`):
+  segue receber → conferir → concluir. Se a mesma nota chegar em XML ou DF-e
+  depois, a conferência bloqueia (fornecedor + número), porque as chaves
+  diferem e a unicidade não pegaria.
+- **Condição de pagamento** comparada com as duplicatas: só avisa. Texto que
+  não dá para interpretar não é comparado.
+- **Painel por nota conferida** (`purchases-by-invoice.ts`): o painel somava
+  só pedidos, e quem compra sem pedido via R$ 0.
+- **Tabela paginada** por etapa; filtros por centro e produto.
+
+**Fora:** NFS-e municipal, webhook do Focus, filtros nos gráficos de pedidos.
