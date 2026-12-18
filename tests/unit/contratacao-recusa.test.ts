@@ -28,10 +28,13 @@ const { prisma, provider } = vi.hoisted(() => ({
     external: true,
     createSubscription: vi.fn(),
     cancelSubscription: vi.fn(),
+    listarAssinaturasAtivas: vi.fn().mockResolvedValue({ ok: true, lista: [] }),
   },
 }));
 
 vi.mock("@/lib/db", () => ({ prisma }));
+// A trava de uma tentativa por vez é coberta em contratacao-idempotente.
+vi.mock("@/lib/rate-limit", () => ({ hit: vi.fn(async () => ({ ok: true, retryAfterSec: 0 })) }));
 vi.mock("@/lib/endurance/billing-provider", () => ({
   resolveBillingProvider: () => provider,
 }));

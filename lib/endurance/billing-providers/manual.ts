@@ -31,6 +31,9 @@ export const manualProvider: BillingProvider = {
   async cancelSubscription(): Promise<{ ok: boolean; error?: string }> {
     return { ok: true };
   },
+  async listarAssinaturasAtivas() {
+    return { ok: true as const, lista: [] };
+  },
 
   /**
    * Sem gateway, não há dinheiro se movendo: a cobrança é um id sintético e

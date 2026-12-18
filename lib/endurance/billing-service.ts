@@ -340,15 +340,18 @@ export async function createExternalSubscription(
 
   // Um checkout novo substitui a assinatura anterior no gateway (se houver):
   // cancela a antiga para não deixar cobrança órfã/duplicada rodando no Asaas.
-  if (
-    existing?.asaasSubscriptionId &&
-    existing.asaasSubscriptionId !== created.subscriptionId
-  ) {
-    const c = await provider.cancelSubscription(existing.asaasSubscriptionId);
+  // Inclui as que ninguém registrou: uma tentativa anterior cuja resposta se
+  // perdeu deixava uma assinatura viva no gateway, gerando cobrança.
+  const ativas = await provider.listarAssinaturasAtivas(org);
+  const sobras = new Set(ativas.ok ? ativas.lista.map((g) => g.id) : []);
+  if (existing?.asaasSubscriptionId) sobras.add(existing.asaasSubscriptionId);
+  sobras.delete(created.subscriptionId);
+  for (const id of sobras) {
+    const c = await provider.cancelSubscription(id);
     if (!c.ok)
       logger.warn("Falha ao cancelar assinatura anterior no gateway", {
         org,
-        subscriptionId: existing.asaasSubscriptionId,
+        subscriptionId: id,
         error: c.error,
       });
   }

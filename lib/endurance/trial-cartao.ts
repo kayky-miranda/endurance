@@ -3,7 +3,31 @@ import { prisma } from "@/lib/db";
 import { logger } from "@/lib/logger";
 import { TRIAL_DAYS, primeiraCobrancaEm } from "./billing";
 import { termosParaContratarComRecuo } from "./plan-contract";
-import { resolveBillingProvider, type CardInput } from "./billing-provider";
+import {
+  resolveBillingProvider,
+  type AssinaturaNoGateway,
+  type CardInput,
+  type CreateSubscriptionResult,
+} from "./billing-provider";
+import { hit } from "@/lib/rate-limit";
+
+/** Pausa entre as conferências depois de uma resposta perdida. */
+const ESPERA_MS = process.env.NODE_ENV === "test" ? 1 : 2000;
+
+const SEM_RESPOSTA =
+  "O provedor de pagamento não respondeu a tempo. Nada foi cobrado em dobro: tente de novo em instantes, com o mesmo cartão.";
+
+/** Assinatura que já existe no gateway, no formato de uma recém-criada. */
+function deAssinatura(g: AssinaturaNoGateway): CreateSubscriptionResult {
+  return {
+    ok: true,
+    subscriptionId: g.id,
+    customerId: g.customerId,
+    firstChargeAt: /^\d{4}-\d{2}-\d{2}$/.test(g.nextDueDate) ? new Date(`${g.nextDueDate}T12:00:00-03:00`) : undefined,
+    cardBrand: g.cardBrand,
+    cardLast4: g.cardLast4,
+  };
+}
 import { isValidBillingDocument, onlyDigits } from "./billing-document";
 
 /**
@@ -86,34 +110,76 @@ export async function contratarComCartao(
   if (!provider.external)
     return { ok: false, error: "Gateway de cobrança não configurado." };
 
-  // Tentativa anterior que criou assinatura no gateway e falhou depois deixaria
-  // uma assinatura órfã cobrando. Cancela antes de criar a próxima.
-  if (sub?.asaasSubscriptionId) {
-    const r = await provider.cancelSubscription(sub.asaasSubscriptionId);
-    if (!r.ok)
-      logger.warn("Contratação: assinatura anterior não cancelada", {
-        orgId,
-        subscriptionId: sub.asaasSubscriptionId,
-      });
+  // Uma tentativa por vez por empresa: dois cliques simultâneos não podem
+  // os dois concluir que "não existe assinatura" e criar duas.
+  if (!(await hit(`contratando:${orgId}`, 1, 30_000)).ok)
+    return {
+      ok: false,
+      error: "Seu cartão ainda está sendo confirmado. Aguarde alguns segundos antes de tentar de novo.",
+    };
+
+  // O que já existe no gateway para esta empresa. Uma tentativa anterior pode
+  // ter criado a assinatura e perdido a resposta (tempo esgotado, rede):
+  // criar outra seria cobrar o cliente duas vezes. Sem conseguir conferir,
+  // não se cria às cegas.
+  const valorC = contrato.recorrenteCents;
+  const conferir = async () => {
+    const r = await provider.listarAssinaturasAtivas(orgId);
+    return r.ok ? r.lista : null;
+  };
+  const reaproveitavel = (l: AssinaturaNoGateway[]) =>
+    l.find((g) => g.billingType === "CREDIT_CARD" && g.valueCents === valorC);
+  const ativas = await conferir();
+  if (!ativas) {
+    logger.warn("Contratação: não foi possível listar assinaturas no gateway", { orgId });
+    return { ok: false, error: SEM_RESPOSTA };
   }
 
-  // O gateway recebe só a parte FIXA. Num plano híbrido o percentual sobre o
-  // faturamento é calculado no fechamento e aparece na fatura do cliente, mas
-  // ainda não tem caminho de cobrança automática — depende da etapa 1.9,
-  // parada por credencial. Ver BLOCKERS B9.
-  const criada = await provider.createSubscription({
-    orgId,
-    planId: plano.planId,
-    valueMonthly: contrato.recorrenteCents / 100,
-    customer: {
-      name: org?.name ?? "Cliente ENDURANCE",
-      email: contatoEmail,
-      cpfCnpj: onlyDigits(doc),
-    },
-    method: "CREDIT_CARD",
-    trialDays: TRIAL_DAYS,
-    card: { ...cartao, holderCpfCnpj: onlyDigits(doc) },
-  });
+  let criada: CreateSubscriptionResult | null = null;
+  const achada = reaproveitavel(ativas);
+  if (achada) {
+    criada = deAssinatura(achada);
+    logger.warn("Contratação: assinatura de tentativa anterior reaproveitada", { orgId, subscriptionId: achada.id });
+  }
+
+  // Sobras (outro plano, outro valor, ou a anterior registrada aqui): cancela
+  // antes de criar, para não deixar cobrança órfã.
+  const sobras = new Set(ativas.filter((g) => g.id !== achada?.id).map((g) => g.id));
+  if (sub?.asaasSubscriptionId && sub.asaasSubscriptionId !== achada?.id) sobras.add(sub.asaasSubscriptionId);
+  for (const id of sobras) {
+    const r = await provider.cancelSubscription(id);
+    if (!r.ok) logger.warn("Contratação: assinatura anterior não cancelada", { orgId, subscriptionId: id });
+  }
+
+  if (!criada) {
+    // O gateway recebe só a parte FIXA. Num plano híbrido o percentual sobre o
+    // faturamento é calculado no fechamento e aparece na fatura do cliente, mas
+    // ainda não tem caminho de cobrança automática — depende da etapa 1.9,
+    // parada por credencial. Ver BLOCKERS B9.
+    criada = await provider.createSubscription({
+      orgId,
+      planId: plano.planId,
+      valueMonthly: valorC / 100,
+      customer: {
+        name: org?.name ?? "Cliente ENDURANCE",
+        email: contatoEmail,
+        cpfCnpj: onlyDigits(doc),
+      },
+      method: "CREDIT_CARD",
+      trialDays: TRIAL_DAYS,
+      card: { ...cartao, holderCpfCnpj: onlyDigits(doc) },
+    });
+    // Resposta perdida: o gateway pode ter criado. Confere antes de dizer que
+    // falhou — senão a próxima tentativa do cliente criaria a segunda.
+    for (let k = 0; criada.incerto && k < 3; k++) {
+      await new Promise((r) => setTimeout(r, ESPERA_MS * (k + 1)));
+      const g = reaproveitavel((await conferir()) ?? []);
+      if (g) {
+        logger.warn("Contratação: assinatura criada apesar da resposta perdida", { orgId, subscriptionId: g.id });
+        criada = deAssinatura(g);
+      }
+    }
+  }
 
   if (!criada.ok || !criada.subscriptionId) {
     // Recusa não é erro de sistema: é resposta esperada do gateway, e o
@@ -124,14 +190,17 @@ export async function contratarComCartao(
       logger.exception(
         "Contratação: falha ao criar assinatura",
         new Error(criada.error ?? "erro desconhecido"),
-        { orgId },
+        { orgId, incerto: Boolean(criada.incerto) },
       );
     return {
       ok: false,
       recusado: criada.declined,
-      error:
-        criada.error ??
-        "Não consegui confirmar o cartão. Confira os dados e tente de novo.",
+      // "network" ou o texto cru do gateway não dizem ao cliente o que fazer.
+      error: criada.incerto
+        ? SEM_RESPOSTA
+        : criada.declined
+          ? (criada.error ?? "Cartão recusado. Confira os dados ou use outro cartão.")
+          : "Não consegui confirmar o cartão. Confira os dados e tente de novo.",
     };
   }
 

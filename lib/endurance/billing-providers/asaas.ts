@@ -5,6 +5,7 @@ import type {
   BillingProvider,
   ChargeInvoiceInput,
   ChargeInvoiceResult,
+  AssinaturaNoGateway,
   CreateSubscriptionInput,
   CreateSubscriptionResult,
   SubStatus,
@@ -48,6 +49,7 @@ async function asaas<T>(
   path: string,
   method: string,
   body?: unknown,
+  timeoutMs = 15_000,
 ): Promise<
   { ok: true; data: T } | { ok: false; status: number; error: string }
 > {
@@ -60,7 +62,7 @@ async function asaas<T>(
         "User-Agent": "ENDURANCE",
       },
       body: body ? JSON.stringify(body) : undefined,
-      signal: AbortSignal.timeout(15_000),
+      signal: AbortSignal.timeout(timeoutMs),
     });
     const json = (await res.json().catch(() => ({}))) as Record<
       string,
@@ -85,6 +87,11 @@ interface AsaasCustomer {
 }
 interface AsaasSubscription {
   id: string;
+  customer?: string;
+  value?: number;
+  billingType?: string;
+  nextDueDate?: string;
+  deleted?: boolean;
   creditCard?: {
     creditCardNumber?: string;
     creditCardBrand?: string;
@@ -126,13 +133,22 @@ export const asaasProvider: BillingProvider = {
     if (!API_KEY) return { ok: false, error: "ASAAS_API_KEY ausente." };
 
     // 1. Cliente (externalReference = orgId, p/ o webhook resolver depois).
-    const cust = await asaas<AsaasCustomer>("/customers", "POST", {
-      name: input.customer.name,
-      email: input.customer.email,
-      cpfCnpj: input.customer.cpfCnpj || undefined,
-      externalReference: input.orgId,
-    });
-    if (!cust.ok) return { ok: false, error: cust.error };
+    // Reaproveita o que já existe: antes, cada tentativa criava outro cliente
+    // da mesma empresa no gateway.
+    const jaTem = await asaas<{ data?: (AsaasCustomer & { deleted?: boolean })[] }>(
+      `/customers?externalReference=${encodeURIComponent(input.orgId)}`,
+      "GET",
+    );
+    const existente = jaTem.ok ? jaTem.data.data?.find((c) => !c.deleted) : undefined;
+    const cust = existente
+      ? ({ ok: true, data: existente } as const)
+      : await asaas<AsaasCustomer>("/customers", "POST", {
+          name: input.customer.name,
+          email: input.customer.email,
+          cpfCnpj: input.customer.cpfCnpj || undefined,
+          externalReference: input.orgId,
+        });
+    if (!cust.ok) return { ok: false, error: cust.error, incerto: cust.status === 0 || cust.status >= 500 };
 
     // 2. Assinatura mensal.
     //
@@ -186,11 +202,13 @@ export const asaasProvider: BillingProvider = {
       nextDueDate: vencimento,
       description: `ENDURANCE — plano ${input.planId}`,
       externalReference: input.orgId,
-    });
+    }, 30_000); // com cartão, a bandeira responde dentro deste pedido
     if (!sub.ok)
       return {
         ok: false,
         error: sub.error,
+        // Rede, tempo esgotado ou 5xx: o Asaas pode ter criado mesmo assim.
+        incerto: sub.status === 0 || sub.status >= 500,
         // 400 com cartão em mãos é recusa ou dado inválido — coisa que o
         // cliente conserta na tela. 5xx é problema do gateway, que ele não
         // conserta tentando de novo no mesmo segundo.
@@ -226,6 +244,41 @@ export const asaasProvider: BillingProvider = {
       cardLast4: (sub.data.creditCard?.creditCardNumber ?? "").slice(-4),
       cardToken: sub.data.creditCard?.creditCardToken,
     };
+  },
+
+  async listarAssinaturasAtivas(orgId: string) {
+    if (!API_KEY) return { ok: false as const, error: "ASAAS_API_KEY ausente." };
+    const r = await asaas<{ data?: AsaasSubscription[] }>(
+      `/subscriptions?externalReference=${encodeURIComponent(orgId)}&status=ACTIVE&limit=100`,
+      "GET",
+    );
+    if (!r.ok) return { ok: false as const, error: r.error };
+    const vivas = (r.data.data ?? []).filter((s) => !s.deleted);
+    // Primeira cobrança em aberto de cada uma (normalmente há uma só assinatura).
+    const primeira = await Promise.all(
+      vivas.map(async (s) => {
+        const p = await asaas<{ data?: { dueDate?: string; status?: string; deleted?: boolean }[] }>(
+          `/subscriptions/${s.id}/payments`,
+          "GET",
+        );
+        const abertas = (p.ok ? (p.data.data ?? []) : [])
+          .filter((x) => !x.deleted && (x.status === "PENDING" || x.status === "OVERDUE"))
+          .map((x) => x.dueDate ?? "")
+          .sort();
+        return abertas[0] ?? "";
+      }),
+    );
+    const lista: AssinaturaNoGateway[] = vivas
+      .map((s, k) => ({
+        id: s.id,
+        customerId: s.customer ?? "",
+        valueCents: Math.round((s.value ?? 0) * 100),
+        billingType: s.billingType ?? "",
+        nextDueDate: primeira[k],
+        cardBrand: s.creditCard?.creditCardBrand ?? "",
+        cardLast4: (s.creditCard?.creditCardNumber ?? "").slice(-4),
+      }));
+    return { ok: true as const, lista };
   },
 
   async cancelSubscription(

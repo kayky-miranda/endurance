@@ -68,7 +68,28 @@ export interface CreateSubscriptionResult {
    * é resposta esperada, e o cliente corrige e tenta de novo.
    */
   declined?: boolean;
+  /**
+   * Sem resposta conclusiva (rede, tempo esgotado, erro 5xx): o gateway PODE
+   * ter criado a assinatura. Quem chama confere antes de tentar de novo.
+   */
+  incerto?: boolean;
   error?: string;
+}
+
+/** Assinatura ATIVA no gateway, como ele a registrou. */
+export interface AssinaturaNoGateway {
+  id: string;
+  customerId: string;
+  valueCents: number;
+  billingType: string;
+  /**
+   * AAAA-MM-DD da PRIMEIRA cobrança ainda em aberto. Não é o `nextDueDate` do
+   * Asaas: medido no sandbox, ele já aponta a cobrança SEGUINTE (a primeira é
+   * gerada na criação).
+   */
+  nextDueDate: string;
+  cardBrand: string;
+  cardLast4: string;
 }
 
 /** Dados mínimos do cartão para tokenizar. NUNCA persistidos. */
@@ -134,6 +155,14 @@ export interface BillingProvider {
   cancelSubscription(
     subscriptionId: string,
   ): Promise<{ ok: boolean; error?: string }>;
+  /**
+   * Assinaturas ativas da empresa no gateway (pela referência externa). É o
+   * que permite reaproveitar uma assinatura criada numa tentativa cuja
+   * resposta se perdeu, em vez de criar a segunda.
+   */
+  listarAssinaturasAtivas(
+    orgId: string,
+  ): Promise<{ ok: true; lista: AssinaturaNoGateway[] } | { ok: false; error: string }>;
   /**
    * Cobra um valor CALCULADO e avulso, vinculado a uma fatura.
    *

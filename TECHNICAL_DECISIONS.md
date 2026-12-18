@@ -1887,3 +1887,26 @@ público do orçamento com `DB_RLS=on` (antes 404, agora 200).
 
 **Lição.** Verificador de RLS em script não prova o comportamento dentro do
 Next: o que roda sem sessão precisa de E2E com `DB_RLS=on`.
+
+## D74 · Cadastro do cartão sem assinatura em dobro
+
+**Defeito.** Se o Asaas demorava mais de 15 s, a resposta se perdia, o cliente
+via "network" e tentava de novo. Nada guardava a assinatura já criada, então a
+segunda tentativa criava OUTRA (e outro cliente no Asaas). As duas cobrariam.
+
+**Correção** (`trial-cartao.ts`, adaptador do Asaas):
+- Antes de criar, lista as assinaturas ATIVAS da empresa no gateway
+  (`externalReference` = org). Com cartão e mesmo valor, reaproveita; as
+  outras são canceladas. Sem conseguir listar, não cria às cegas.
+- Resposta incerta (rede, tempo, 5xx): confere de novo, três vezes, antes de
+  dizer que falhou. A mensagem diz ao cliente o que fazer.
+- Uma tentativa por vez por empresa (trava de 30 s no rate-limit).
+- Cliente do Asaas reaproveitado pela referência.
+- Troca de plano cancela TODAS as outras ativas, não só a registrada.
+
+**Armadilha (medida no sandbox).** O `nextDueDate` da assinatura aponta a
+cobrança SEGUINTE; a primeira é gerada na criação. A data da primeira
+cobrança sai de `/subscriptions/{id}/payments` (a pendente mais antiga).
+
+**Verificação:** `verificar-assinatura-dupla.mts` (sandbox + staging) e
+`contratacao-idempotente.test.ts`.

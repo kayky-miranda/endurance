@@ -34,6 +34,7 @@ const { prisma, provider, termosParaContratarComRecuo, termosDaVersao } =
       external: true,
       createSubscription: vi.fn(),
       cancelSubscription: vi.fn(),
+    listarAssinaturasAtivas: vi.fn().mockResolvedValue({ ok: true, lista: [] }),
     },
     termosParaContratarComRecuo: vi.fn(),
     termosDaVersao: vi.fn(),

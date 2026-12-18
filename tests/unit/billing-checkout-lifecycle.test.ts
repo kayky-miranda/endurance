@@ -32,6 +32,7 @@ const { prisma, provider } = vi.hoisted(() => ({
     external: true,
     createSubscription: vi.fn(),
     cancelSubscription: vi.fn(),
+    listarAssinaturasAtivas: vi.fn().mockResolvedValue({ ok: true, lista: [] }),
   },
 }));
 
