@@ -1090,3 +1090,14 @@ custo, pedido sem aprovação). `verificar-compras.mts` 83/83 no staging (com
   `orcamento-cliente` (ciclo completo + 4 larguras de tela).
 - Permissão nova `quotes.manage`: dono e administradores já têm; vendedor
   existente precisa ser marcado em Usuários.
+
+### 18/12 · RLS ligado em produção ✅
+- Preview configurado com o banco de staging (DB_RLS=on) e testado no Chrome:
+  leitura, gravação, isolamento entre empresas, orçamento até o faturamento
+  (estoque, caixa, financeiro) e link público SEM sessão — todos ok.
+- Produção: `check-rls-sem-escrever` sem falhas; 98 tabelas, todas com RLS
+  forçado e política (exceções de projeto: tokens de e-mail/senha fora do RLS;
+  tabelas da plataforma negadas ao app). `DATABASE_URL_RLS` e `DB_RLS=on` no
+  ambiente Production da Vercel; deploy 278caf0. Conexões do `endurance_app`
+  confirmadas no banco logo após o deploy.
+- Desfazer: `DB_RLS=off` na Vercel (Production) e republicar.

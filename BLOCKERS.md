@@ -838,3 +838,6 @@ Esperado ao fim: 3 versões corrigidas, 4 assinaturas fixadas, 1 pulada
 3 assinaturas fixadas, 1 pulada → pré-voo 0 falhas. Depois disso o script de
 correção passou a **recusar** os mesmos planos ("JÁ PRECIFICOU"), o que
 confirma que a janela fecha sozinha.
+
+
+> **18/12:** B7 resolvido — RLS ligado em produção (DB_RLS=on, papel endurance_app). Ver DEVELOPMENT_PROGRESS 18/12.
