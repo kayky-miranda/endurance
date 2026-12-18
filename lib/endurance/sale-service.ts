@@ -628,6 +628,7 @@ const PAG_LABEL: Record<string, string> = {
   credito: "Crédito",
   debito: "Débito",
   pix: "Pix",
+  prazo: "A prazo",
 };
 
 /** Dia AAAA-MM-DD de Brasília → [início, fim) como instantes reais (T5). */
